@@ -23,6 +23,7 @@ export default {
     assert.ok(parseFloat(widths.minWidth) >= 136 || widths.width >= 136,
       `sidechat tab is narrower than the 136px refinement: ${JSON.stringify(widths)}`)
 
+    await screenshot('00-default-title', 'Official default sidechat title before the first message')
     const side = page.locator('[data-sidebar-right-session]:visible [data-composer-input="true"]').last()
     await side.fill('[MOCK:UNREAD] Generate a title from this first sidechat message.')
     await page.keyboard.press('Enter')

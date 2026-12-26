@@ -5,7 +5,6 @@ export default {
   id: 'install-guide',
   feature: 'install-guide',
   covers: ['install-guide', 'notices'],
-  ignoreConsoleErrors: [/Failed to load resource: the server responded with a status of 404/],
   timeoutMs: 90000,
   async run({ page, screenshot, note }) {
     await page.locator('[data-composer-input="true"]').first().waitFor({ state: 'visible', timeout: 20000 })
@@ -25,6 +24,8 @@ export default {
     assert.doesNotMatch(await page.locator('body').innerText(), /Some side-chat enhancements are unavailable in this DSH version/iu)
     await screenshot('01-panels', 'Installed plugin panels for official Side chat and DSH compatibility')
 
+    await compatPanel.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(500)
     await screenshot('02-compat', 'Compatibility panel reports the target as supported')
     note('Plugins detail page renders the official Side chat panel and DSH compatibility panel; supported target has no unavailable-feature notice')
   },
