@@ -1,5 +1,5 @@
 /** Plugins-page installation/version panel for the official side-chat plugin. */
-import type { ReactElement } from 'react';
+import { useSyncExternalStore, type ReactElement } from 'react';
 import {
   Button, IconCheckCircleOutlineRegular, IconWarningOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client';
@@ -12,6 +12,10 @@ import { OFFICIAL_MIN_VERSION, OFFICIAL_PACKAGE } from './state.ts';
 import { officialStatusText } from './status-copy.ts';
 import { useOfficialSideChatStatus } from './use-official-side-chat-status.ts';
 import { CompatibilityUpdatePanel } from './CompatibilityUpdatePanel.tsx';
+import {
+  getShortcutAdaptationSection, subscribeShortcutAdaptationSection,
+} from '../shortcut-adaptation/controller.ts';
+import { ShortcutAdaptationSection } from '../shortcut-adaptation/Panel.tsx';
 
 export { officialActionText, officialStatusText } from './status-copy.ts';
 
@@ -37,6 +41,10 @@ export function OfficialSideChatPanel({ view, ctx, t }: OfficialSideChatPanelPro
     status, error, checking, checkResult, unavailable, settled,
     actionLabel, canAct, runCheck, runAction,
   } = useOfficialSideChatStatus(ctx, t);
+  const shortcutSection = useSyncExternalStore(
+    subscribeShortcutAdaptationSection,
+    getShortcutAdaptationSection,
+  );
 
   if (view === 'summary') return null;
 
@@ -59,6 +67,7 @@ export function OfficialSideChatPanel({ view, ctx, t }: OfficialSideChatPanelPro
 
   return (
     <div className={css.configPage}>
+      {shortcutSection === undefined ? null : <ShortcutAdaptationSection {...shortcutSection} />}
       <CompatibilityUpdatePanel ctx={ctx} t={t} />
       <section className={css.officialPanel} aria-label={t('officialPanelTitle')}>
         <div className={css.officialHeader}>

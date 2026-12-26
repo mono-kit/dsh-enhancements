@@ -118,3 +118,27 @@ export function focusWithoutRing(_element: unknown, _options?: unknown): void {}
 export function Tooltip(props: { children?: ReactNode }): ReactNode {
   return props.children ?? null;
 }
+
+/** Minimal controlled switch for the shortcut settings section. */
+export function Switch(props: {
+  checked: boolean
+  onChange: (next: boolean) => void
+  label: string
+  disabled?: boolean
+  describedBy?: string
+}): ReactElement {
+  return createElement('button', {
+    type: 'button',
+    role: 'switch',
+    'aria-checked': props.checked,
+    'aria-label': props.label,
+    'aria-describedby': props.describedBy,
+    disabled: props.disabled,
+    onClick: () => { props.onChange(!props.checked); },
+  });
+}
+
+/** Render recorded keycaps as readable test text. */
+export function ShortcutKeys(props: { keys: readonly string[] }): ReactElement {
+  return createElement('span', { 'data-shortcut-keys': props.keys.join(' ') }, props.keys.join(' '));
+}

@@ -1,82 +1,53 @@
 /**
- * Set the official Side conversation shortcut to Command+Shift+; on Web macOS.
+ * Web macOS side-chat shortcut adaptation.
  *
- * The official default is Option+Command+S, which Chrome consumes before the
- * page receives it. DSH's editable Web shortcuts accept Command+Shift+; but
- * reject Command+; (the single-modifier form is unsupported in Web). This
- * feature uses the public shortcut edit API only while the official command is
- * still on its unmodified broken default; a user override is left untouched.
+ * The official Option+Command+S default is consumed by Chrome before the page
+ * receives it. This feature checks once during page load, changes the shortcut
+ * to Command+Shift+; when it is still the untouched broken default, then stops
+ * observing and never reacts to later shortcut changes in the same page. The
+ * setting switch and explicit edit/undo controls live on this bundle's Plugins
+ * settings page.
  *
  * @upstream-gap sidechat-shortcut-web-macos — see upstream-ledger/sidechat-shortcut-web-macos.yaml.
  */
 import type { ClientContext } from './context.ts';
-
-type ShortcutCommandId = Extract<Parameters<ClientContext['shortcuts']['edit']>[0], { type: 'set' }>['id'];
-const SIDECHAT_COMMAND_ID = 'sidechat.new' as ShortcutCommandId;
-const REPLACEMENT_BINDING = { code: 'Semicolon', modifiers: ['primary', 'shift'] } as const;
-
-/**
- * Whether a normalized binding is the official Option+Command+S default.
- * @param binding - current catalog binding.
- * @returns true for KeyS with Alt+Meta and no other modifier.
- */
-function isBrokenDefault(binding: NonNullable<ReturnType<ClientContext['shortcuts']['describeBinding']>['binding']>): boolean {
-  return binding.code === 'KeyS' && binding.secondCode === undefined
-    && binding.modifiers.length === 2
-    && binding.modifiers.includes('alt') && binding.modifiers.includes('meta');
-}
+import { SHORTCUT_NS, shortcutDictionaries } from './shortcut-adaptation/locales.ts';
+import {
+  clearShortcutAdaptationSection, setShortcutAdaptationSection,
+  ShortcutAdaptationController, type Translate,
+} from './shortcut-adaptation/controller.ts';
 
 /**
- * Install the shortcut migration for DSH Web on macOS.
+ * Install the one-shot shortcut adaptation and its settings section for DSH
+ * Web on macOS.
  * @compat-feature shortcut
- * @param ctx - Client root carrying the shortcut service.
+ * @param ctx - Client root carrying the shortcut, slot, and locale services.
  */
 export function installSidechatShortcutSetting(ctx: ClientContext): void {
   const shortcuts = ctx.shortcuts;
   if (shortcuts === undefined || shortcuts.runtime !== 'web' || shortcuts.platform !== 'macos') return;
 
-  let applying = false;
-  let disposed = false;
+  for (const [locale, dictionary] of Object.entries(shortcutDictionaries)) {
+    ctx.effect(
+      () => ctx.locale.register(SHORTCUT_NS, locale, dictionary),
+      `dsh-sidechat-enhancements: shortcut copy ${locale}`,
+    );
+  }
+  const t = ctx.locale.bind(SHORTCUT_NS) as Translate;
+  const controller = new ShortcutAdaptationController(ctx, shortcuts, t);
+
   ctx.effect(() => {
-    const sync = (): void => {
-      if (disposed || applying) return;
-      const config = shortcuts.config.getSnapshot();
-      if (config.status !== 'ready') return;
-      const entry = shortcuts.catalog.getSnapshot().find(candidate => candidate.id === SIDECHAT_COMMAND_ID);
-      if (entry === undefined || entry.modified || entry.issue !== null || entry.conflicts.length > 0) return;
-      const binding = entry.binding;
-      if (binding === null || binding === undefined || !isBrokenDefault(binding)) return;
+    controller.start();
+    return () => { controller.dispose(); };
+  }, 'side-chat: one-shot Command+Shift+; shortcut adaptation');
 
-      const desired = shortcuts.describeBinding(REPLACEMENT_BINDING);
-      if (desired.binding === null || desired.issue !== null || desired.conflicts.length > 0) return;
-
-      applying = true;
-      void shortcuts.edit({
-        type: 'set',
-        id: SIDECHAT_COMMAND_ID,
-        binding: REPLACEMENT_BINDING,
-      }, config.revision).then((result) => {
-        applying = false;
-        if (disposed) return;
-        if (result.status === 'saved') return;
-        if (result.status === 'stale') {
-          sync();
-          return;
-        }
-        ctx.logger.warn(`dsh-sidechat-enhancements: could not change the Side conversation shortcut (${result.status})`);
-      }).catch((error: unknown) => {
-        applying = false;
-        if (!disposed) ctx.logger.warn(`dsh-sidechat-enhancements: shortcut edit failed (${String(error)})`);
-      });
-    };
-
-    const offCatalog = shortcuts.catalog.subscribe(sync);
-    const offConfig = shortcuts.config.subscribe(sync);
-    sync();
-    return () => {
-      disposed = true;
-      offCatalog();
-      offConfig();
-    };
-  }, 'side-chat: Command+Shift+; side conversation shortcut');
+  // The existing bundle settings page is registered through the older
+  // `plugins.bundle.config` slot, which is available across the whole declared
+  // DSH range. Publishing the mounted services here lets that page render the
+  // section only while this Web macOS feature is actually active.
+  const section = { controller, shortcuts, t };
+  ctx.effect(() => {
+    setShortcutAdaptationSection(section);
+    return () => { clearShortcutAdaptationSection(section); };
+  }, 'side-chat: shortcut adaptation settings source');
 }

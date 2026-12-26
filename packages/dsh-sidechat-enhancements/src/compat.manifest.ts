@@ -22,11 +22,14 @@ export default defineDshCompatManifest({
       },
       shortcut: {
         policy: 'optional',
-        requires: ['shortcuts'],
+        requires: ['shortcuts', 'locale'],
         capabilities: {
           required: {
             'shortcuts.config': ['getSnapshot', 'subscribe'],
             'shortcuts.catalog': ['getSnapshot', 'subscribe'],
+          },
+          optional: {
+            pluginNavigation: ['openBundle'],
           },
         },
       },

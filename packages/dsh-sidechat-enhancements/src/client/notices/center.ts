@@ -14,6 +14,7 @@ export const INSTALL_FEEDBACK_ID = 'sidechat.install-feedback';
 /** Priority order: immediate feedback, then release and compatibility warnings. */
 export const NOTICE_PRIORITY = {
   installFeedback: 100,
+  shortcutAdaptation: 70,
   version: 60,
   compat: 50,
 } as const;

@@ -1,0 +1,157 @@
+/* Shortcut adaptation section on the bundle's Plugins settings page. */
+.panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 0 8px;
+  font-size: 13px;
+}
+
+.header,
+.headingText,
+.autoBlock,
+.keyCard,
+.restoreCopy,
+.recorder {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.keyCard,
+.recorder {
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.description,
+.hint,
+.status,
+.warning,
+.error {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.description {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.autoRow,
+.keyRow,
+.recorderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.autoLabel,
+.currentLabel {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+
+.keyCard {
+  padding: 12px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+}
+
+.keyValue,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.unset {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.keyBadge {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.status {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.warning {
+  color: var(--dsw-alias-state-warn-primary);
+  font-size: 12px;
+}
+
+.error {
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+}
+
+.restoreCopy {
+  justify-items: start;
+}
+
+.recorder {
+  min-width: 0;
+}
+
+.recorderRow {
+  justify-content: flex-start;
+}
+
+.recordButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.recordButton:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.recordButton:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
+  outline-offset: 1px;
+}
+
+.recordButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.recordButtonInvalid {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+@media (max-width: 560px) {
+  .autoRow,
+  .keyRow {
+    align-items: flex-start;
+  }
+}

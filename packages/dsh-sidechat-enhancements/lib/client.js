@@ -4,8 +4,8 @@ window.__ModuleLoader__.load({
 		var module = { exports: {} };
 		var exports = module.exports;
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-		let _deepseek_ai_dsh_client_ui_primitives_client = require("@deepseek-ai/dsh-client-ui-primitives/client");
 		let react = require("react");
+		let _deepseek_ai_dsh_client_ui_primitives_client = require("@deepseek-ai/dsh-client-ui-primitives/client");
 		let react_jsx_runtime = require("react/jsx-runtime");
 		//#region ../../libs/dsh-compat/lib/runtime-checks.js
 		/**
@@ -1663,12 +1663,12 @@ window.__ModuleLoader__.load({
 		/** Localized copy for the official-plugin status and install UI. */
 		/** Client locale namespace of this bundle. */
 		const NS = "sideChatEnhancements";
-		const zh = messages$7;
-		const en = messages$6;
+		const zh$1 = messages$7;
+		const en$1 = messages$6;
 		/** Dictionaries registered for every built-in locale. */
 		const dictionaries = {
-			zh,
-			en,
+			zh: zh$1,
+			en: en$1,
 			ja: messages$5,
 			es: messages$4,
 			fr: messages$3,
@@ -2491,7 +2491,10 @@ window.__ModuleLoader__.load({
 			};
 		}
 		function sameNotice(left, right) {
-			return left !== void 0 && left.policy === right.policy && left.message === right.message && left.tone === right.tone && left.priority === right.priority && left.dismissible === right.dismissible && left.title === right.title && left.action?.label === right.action?.label && left.action?.onClick === right.action?.onClick;
+			return left !== void 0 && left.policy === right.policy && left.message === right.message && left.tone === right.tone && left.priority === right.priority && left.dismissible === right.dismissible && left.title === right.title && left.action?.label === right.action?.label && left.action?.onClick === right.action?.onClick && (left.actions?.length ?? 0) === (right.actions?.length ?? 0) && (left.actions ?? []).every((action, index) => {
+				const other = right.actions?.[index];
+				return other !== void 0 && action.label === other.label && action.onClick === other.onClick;
+			});
 		}
 		function sameSnapshot(left, right) {
 			if (left.length !== right.length) return false;
@@ -2506,7 +2509,8 @@ window.__ModuleLoader__.load({
 				priority: stored.priority,
 				dismissible: stored.dismissible,
 				...stored.title === void 0 ? {} : { title: stored.title },
-				...stored.action === void 0 ? {} : { action: stored.action }
+				...stored.action === void 0 ? {} : { action: stored.action },
+				...stored.actions === void 0 ? {} : { actions: stored.actions }
 			};
 		}
 		/**
@@ -2551,11 +2555,13 @@ window.__ModuleLoader__.load({
 					priority: input.priority ?? 0,
 					dismissible: input.dismissible ?? false,
 					...input.title === void 0 ? {} : { title: input.title },
-					...input.action === void 0 ? {} : { action: input.action }
+					...input.action === void 0 ? {} : { action: input.action },
+					...input.actions === void 0 || input.actions.length === 0 ? {} : { actions: input.actions }
 				};
 				notices.set(id, stored);
 				dismissed.delete(id);
-				const ttlMs = input.ttlMs ?? (input.action === void 0 ? 4200 : 9e3);
+				const hasAction = input.action !== void 0 || (input.actions?.length ?? 0) > 0;
+				const ttlMs = input.ttlMs ?? (hasAction ? 9e3 : 4200);
 				if (ttlMs > 0) {
 					const timer = setTimeout(() => {
 						timers.delete(id);
@@ -2580,7 +2586,8 @@ window.__ModuleLoader__.load({
 					priority: input.priority ?? 0,
 					dismissible: input.dismissible ?? true,
 					...input.title === void 0 ? {} : { title: input.title },
-					...input.action === void 0 ? {} : { action: input.action }
+					...input.action === void 0 ? {} : { action: input.action },
+					...input.actions === void 0 || input.actions.length === 0 ? {} : { actions: input.actions }
 				};
 				notices.set(input.id, stored);
 				refresh();
@@ -2636,6 +2643,7 @@ window.__ModuleLoader__.load({
 		/** Priority order: immediate feedback, then release and compatibility warnings. */
 		const NOTICE_PRIORITY = {
 			installFeedback: 100,
+			shortcutAdaptation: 70,
 			version: 60,
 			compat: 50
 		};
@@ -2661,7 +2669,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0dsh-css-module:src/client/install-guide/panel.module.css.mjs
-		var panel_module_css_default = {
+		var panel_module_css_default$1 = {
 			"configPage": "r2hSOW_configPage",
 			"officialCard": "r2hSOW_officialCard",
 			"officialCheckArea": "r2hSOW_officialCheckArea",
@@ -2932,7 +2940,7 @@ window.__ModuleLoader__.load({
 		* @param t - bundle translator for the fallback error text.
 		* @returns the current status, including a missing-manager or list error.
 		*/
-		async function inspectOfficialSideChat(ctx, t = (key) => en[key]) {
+		async function inspectOfficialSideChat(ctx, t = (key) => en$1[key]) {
 			const read = ctx.get.bind(ctx);
 			const active = hasOfficialSideChatRemote(ctx);
 			const manager = read("remote.pluginManager");
@@ -3305,14 +3313,14 @@ window.__ModuleLoader__.load({
 									})
 								]
 							}),
-							notice.action === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							[...notice.action === void 0 ? [] : [notice.action], ...notice.actions ?? []].map((action, index) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 								type: "button",
 								className: notices_module_css_default.noticeAction,
 								onClick: () => {
-									notice.action?.onClick();
+									action.onClick();
 								},
-								children: notice.action.label
-							}),
+								children: action.label
+							}, `${action.label}:${index}`)),
 							notice.dismissible ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 								type: "button",
 								className: notices_module_css_default.noticeAction,
@@ -3637,7 +3645,855 @@ window.__ModuleLoader__.load({
 			});
 		}
 		//#endregion
+		//#region src/client/shortcut-adaptation/controller.ts
+		const SIDECHAT_COMMAND_ID = "sidechat.new";
+		const ADAPTED_BINDING = {
+			code: "Semicolon",
+			modifiers: ["primary", "shift"]
+		};
+		const AUTO_ADAPT_STORAGE_KEY = "dsh-sidechat-enhancements.shortcut-auto-adapt.v1";
+		const SHORTCUT_ADAPTATION_NOTICE_ID = "monozx-sidechat-enhancements.shortcut-adaptation";
+		const SHORTCUT_ADAPTATION_FAILED_ID = "monozx-sidechat-enhancements.shortcut-adaptation-failed";
+		const SHORTCUT_ADAPTATION_UNDONE_ID = "monozx-sidechat-enhancements.shortcut-adaptation-undone";
+		const ADAPTATION_NOTICE_TTL_MS = 2e4;
+		const UNDONE_NOTICE_TTL_MS = 6500;
+		const MAX_STALE_RETRIES = 32;
+		let memoryAutoAdapt = true;
+		let activeSection;
+		const sectionListeners = /* @__PURE__ */ new Set();
+		/** @returns the active section source, if this page mounted the shortcut feature. */
+		function getShortcutAdaptationSection() {
+			return activeSection;
+		}
+		/**
+		* @param listener - called when the shortcut feature mounts or unmounts.
+		* @returns disposer removing the listener.
+		*/
+		function subscribeShortcutAdaptationSection(listener) {
+			sectionListeners.add(listener);
+			return () => {
+				sectionListeners.delete(listener);
+			};
+		}
+		/**
+		* Publish the section to the existing bundle settings page.
+		* @param source - mounted shortcut services and copy, or undefined when unmounted.
+		*/
+		function setShortcutAdaptationSection(source) {
+			activeSection = source;
+			for (const listener of [...sectionListeners]) listener();
+		}
+		/**
+		* Clear only the source this owner published, so an old cleanup cannot remove
+		* a newer mount's section.
+		* @param source - the exact source previously published by this owner.
+		*/
+		function clearShortcutAdaptationSection(source) {
+			if (activeSection !== source) return;
+			activeSection = void 0;
+			for (const listener of [...sectionListeners]) listener();
+		}
+		/**
+		* Read the browser-local auto-adapt preference. Missing or damaged values use
+		* the recommended default (on).
+		* @returns whether the next load may adapt the shortcut.
+		*/
+		function readAutoAdaptPreference() {
+			try {
+				if (typeof localStorage === "undefined") return memoryAutoAdapt;
+				const raw = localStorage.getItem(AUTO_ADAPT_STORAGE_KEY);
+				if (raw === null) return true;
+				const parsed = JSON.parse(raw);
+				if (typeof parsed === "object" && parsed !== null && typeof parsed.autoAdapt === "boolean") {
+					memoryAutoAdapt = parsed.autoAdapt;
+					return parsed.autoAdapt;
+				}
+			} catch {}
+			return memoryAutoAdapt;
+		}
+		/**
+		* Persist the preference for later page loads without changing any shortcut.
+		* @param auto - whether later loads may adapt the shortcut automatically.
+		* @returns whether the browser accepted the write.
+		*/
+		function writeAutoAdaptPreference(auto) {
+			memoryAutoAdapt = auto;
+			try {
+				if (typeof localStorage === "undefined") return false;
+				localStorage.setItem(AUTO_ADAPT_STORAGE_KEY, JSON.stringify({
+					schemaVersion: 1,
+					autoAdapt: auto
+				}));
+				return true;
+			} catch {
+				return false;
+			}
+		}
+		/** Whether a normalized binding is the official macOS default that Chrome consumes. */
+		function isBrokenDefault(binding) {
+			return binding.code === "KeyS" && binding.secondCode === void 0 && binding.modifiers.length === 2 && binding.modifiers.includes("alt") && binding.modifiers.includes("meta");
+		}
+		/** The official macOS default, used only to explain the adaptation. */
+		function isOfficialDefault(binding) {
+			return binding !== null && isBrokenDefault(binding);
+		}
+		/**
+		* Owns the one-shot check, the persisted switch, explicit edits, and the
+		* one-time notices around the adaptation.
+		*/
+		var ShortcutAdaptationController = class {
+			ctx;
+			shortcuts;
+			t;
+			snapshot;
+			listeners = /* @__PURE__ */ new Set();
+			started = false;
+			attempted = false;
+			stopWaiting;
+			/**
+			* @param ctx - Client root used to open this bundle's Plugins settings page.
+			* @param shortcuts - public shortcut service.
+			* @param t - localized copy from the shortcut-adaptation namespace.
+			*/
+			constructor(ctx, shortcuts, t) {
+				this.ctx = ctx;
+				this.shortcuts = shortcuts;
+				this.t = t;
+				this.snapshot = {
+					auto: readAutoAdaptPreference(),
+					phase: "checking",
+					failure: null,
+					preferenceSaved: true,
+					editRequest: 0
+				};
+			}
+			/** @returns the stable snapshot consumed by React. */
+			getSnapshot = () => this.snapshot;
+			/**
+			* @param listener - called after each visible state change.
+			* @returns disposer removing the listener.
+			*/
+			subscribe = (listener) => {
+				this.listeners.add(listener);
+				return () => {
+					this.listeners.delete(listener);
+				};
+			};
+			/**
+			* Begin the sole automatic attempt for this page load. Safe to call once.
+			*/
+			start() {
+				if (this.started) return;
+				this.started = true;
+				const auto = readAutoAdaptPreference();
+				this.update({
+					auto,
+					phase: auto ? "checking" : "off",
+					failure: null
+				});
+				if (!auto) return;
+				const tryOnce = () => {
+					if (this.attempted) return;
+					const config = this.shortcuts.config.getSnapshot();
+					if (config.status !== "loading" && config.status !== "ready") {
+						this.attempted = true;
+						this.stopWaiting?.();
+						this.stopWaiting = void 0;
+						this.update({
+							phase: "idle",
+							failure: null
+						});
+						return;
+					}
+					if (config.status !== "ready") return;
+					const entry = this.entry();
+					if (entry === void 0) return;
+					this.attempted = true;
+					this.stopWaiting?.();
+					this.stopWaiting = void 0;
+					this.adapt(entry, config.revision);
+				};
+				const offCatalog = this.shortcuts.catalog.subscribe(tryOnce);
+				const offConfig = this.shortcuts.config.subscribe(tryOnce);
+				this.stopWaiting = () => {
+					offCatalog();
+					offConfig();
+				};
+				tryOnce();
+			}
+			/** Stop waiting for initial shortcut data and remove transient plugin notices. */
+			dispose() {
+				this.stopWaiting?.();
+				this.stopWaiting = void 0;
+				noticeCenter.dismiss(SHORTCUT_ADAPTATION_NOTICE_ID);
+				noticeCenter.dismiss(SHORTCUT_ADAPTATION_FAILED_ID);
+				noticeCenter.dismiss(SHORTCUT_ADAPTATION_UNDONE_ID);
+				this.listeners.clear();
+			}
+			/**
+			* Change the persisted switch. Already-applied shortcut keys stay unchanged;
+			* the new value governs later page loads.
+			* @param auto - requested auto-adaptation preference.
+			*/
+			setAuto(auto) {
+				const preferenceSaved = writeAutoAdaptPreference(auto);
+				const phase = this.snapshot.phase === "off" && auto ? "idle" : this.snapshot.phase === "idle" && !auto ? "off" : this.snapshot.phase;
+				this.update({
+					auto,
+					phase,
+					preferenceSaved
+				});
+			}
+			/**
+			* Ask the bundle's settings section to focus its recorder, then open that
+			* bundle's Plugins page.
+			*/
+			requestEdit() {
+				this.update({ editRequest: this.snapshot.editRequest + 1 });
+				this.openSettings();
+			}
+			/** Mark a pending editor request as handled by the mounted settings section. */
+			consumeEditRequest() {
+				if (this.snapshot.editRequest !== 0) this.update({ editRequest: 0 });
+			}
+			/** Open this bundle's Plugins settings page without focusing a control. */
+			openSettings() {
+				this.ctx.get("pluginNavigation")?.openBundle?.(PLUGIN_ID);
+			}
+			/**
+			* Validate a candidate key combination without saving it.
+			* @param binding - combination captured from the keyboard.
+			* @returns normalized binding, keycaps, or the reason it cannot be used.
+			*/
+			describeCandidate(binding) {
+				let described;
+				try {
+					described = this.shortcuts.describeBinding(binding);
+				} catch {
+					return {
+						binding: null,
+						keys: [],
+						message: this.t("unsupportedKey")
+					};
+				}
+				if (described.issue !== null) return {
+					binding: described.binding,
+					keys: described.keys,
+					message: this.issueMessage(described.issue)
+				};
+				const conflict = described.conflicts.find((id) => id !== SIDECHAT_COMMAND_ID);
+				if (conflict !== void 0) return {
+					binding: described.binding,
+					keys: described.keys,
+					message: this.t("occupied", { command: this.commandLabel(conflict) })
+				};
+				return {
+					binding: described.binding,
+					keys: described.keys,
+					message: null
+				};
+			}
+			/**
+			* Save a user-selected side-chat shortcut. The user owns this edit even when
+			* the value happens to equal the adapted default.
+			* @param binding - candidate captured from the keyboard.
+			* @returns whether the Host accepted the edit and an error copy otherwise.
+			*/
+			async saveShortcut(binding) {
+				const candidate = this.describeCandidate(binding);
+				if (candidate.message !== null) return {
+					ok: false,
+					message: candidate.message
+				};
+				const config = this.shortcuts.config.getSnapshot();
+				if (config.status !== "ready") return {
+					ok: false,
+					message: this.t("notReady")
+				};
+				let result;
+				try {
+					result = await this.shortcuts.edit({
+						type: "set",
+						id: SIDECHAT_COMMAND_ID,
+						binding
+					}, config.revision);
+				} catch {
+					return {
+						ok: false,
+						message: this.t("saveFailed")
+					};
+				}
+				if (result.status === "stale") return {
+					ok: false,
+					message: this.t("stale")
+				};
+				if (result.status !== "saved") return {
+					ok: false,
+					message: this.t("saveFailed")
+				};
+				this.dismissAdaptationNotices();
+				this.update({
+					phase: "idle",
+					failure: null
+				});
+				return { ok: true };
+			}
+			/**
+			* Remove the side-chat binding explicitly chosen by the user.
+			* @returns whether the Host accepted the removal.
+			*/
+			async clearShortcut() {
+				const config = this.shortcuts.config.getSnapshot();
+				if (config.status !== "ready") return {
+					ok: false,
+					message: this.t("notReady")
+				};
+				let result;
+				try {
+					result = await this.shortcuts.edit({
+						type: "set",
+						id: SIDECHAT_COMMAND_ID,
+						binding: null
+					}, config.revision);
+				} catch {
+					return {
+						ok: false,
+						message: this.t("saveFailed")
+					};
+				}
+				if (result.status === "stale") return {
+					ok: false,
+					message: this.t("stale")
+				};
+				if (result.status !== "saved") return {
+					ok: false,
+					message: this.t("saveFailed")
+				};
+				this.dismissAdaptationNotices();
+				this.update({
+					phase: "idle",
+					failure: null
+				});
+				return { ok: true };
+			}
+			/**
+			* Undo the adaptation at the user's request: turn auto-adaptation off first,
+			* then restore the official shortcut default.
+			* @returns whether the official shortcut was restored.
+			*/
+			async undoAdaptation() {
+				this.setAuto(false);
+				this.dismissAdaptationNotices();
+				const config = this.shortcuts.config.getSnapshot();
+				let result;
+				try {
+					result = await this.shortcuts.edit({
+						type: "reset",
+						id: SIDECHAT_COMMAND_ID
+					}, config.revision);
+				} catch {
+					result = void 0;
+				}
+				if (result?.status === "saved") {
+					this.update({
+						phase: "idle",
+						failure: null
+					});
+					noticeCenter.notify({
+						id: SHORTCUT_ADAPTATION_UNDONE_ID,
+						message: this.t("undoDone"),
+						tone: "neutral",
+						priority: NOTICE_PRIORITY.shortcutAdaptation,
+						dismissible: true,
+						ttlMs: UNDONE_NOTICE_TTL_MS
+					});
+					return true;
+				}
+				this.update({
+					phase: "idle",
+					failure: null
+				});
+				noticeCenter.notify({
+					id: SHORTCUT_ADAPTATION_UNDONE_ID,
+					message: this.t("undoFailed"),
+					tone: "error",
+					priority: NOTICE_PRIORITY.shortcutAdaptation,
+					dismissible: true,
+					ttlMs: 0,
+					action: {
+						label: this.t("openSettings"),
+						onClick: () => {
+							noticeCenter.dismiss(SHORTCUT_ADAPTATION_UNDONE_ID);
+							this.openSettings();
+						}
+					}
+				});
+				return false;
+			}
+			update(patch) {
+				this.snapshot = {
+					...this.snapshot,
+					...patch
+				};
+				for (const listener of [...this.listeners]) listener();
+			}
+			entry() {
+				return this.shortcuts.catalog.getSnapshot().find((row) => row.id === SIDECHAT_COMMAND_ID);
+			}
+			commandLabel(id) {
+				const editable = this.shortcuts.catalog.getSnapshot().find((row) => row.id === id);
+				if (editable !== void 0) return editable.label;
+				return (this.shortcuts.fixedCatalog?.getSnapshot?.().find((row) => row.id === id))?.label ?? id;
+			}
+			issueMessage(issue) {
+				switch (issue) {
+					case "modifier-required": return this.t("modifierRequired");
+					case "reserved": return this.t("reserved");
+					case "unsupported-key": return this.t("unsupportedKey");
+					case "unsupported-browser": return this.t("unsupportedBrowser");
+					default: return this.t("unsupportedKey");
+				}
+			}
+			async adapt(entry, revision) {
+				const eligible = (row) => row !== void 0 && !row.modified && row.issue === null && row.conflicts.length === 0 && row.binding !== null && isBrokenDefault(row.binding);
+				if (!eligible(entry)) {
+					this.update({
+						phase: "idle",
+						failure: null
+					});
+					return;
+				}
+				const desired = this.describeCandidate(ADAPTED_BINDING);
+				if (desired.binding === null || desired.message !== null) {
+					const conflict = this.shortcuts.describeBinding(ADAPTED_BINDING).conflicts.find((id) => id !== SIDECHAT_COMMAND_ID);
+					const failure = conflict === void 0 ? { kind: "unavailable" } : {
+						kind: "occupied",
+						command: this.commandLabel(conflict)
+					};
+					this.fail(failure);
+					return;
+				}
+				let attemptRevision = revision;
+				for (let attempt = 0; attempt <= MAX_STALE_RETRIES; attempt += 1) {
+					let result;
+					try {
+						result = await this.shortcuts.edit({
+							type: "set",
+							id: SIDECHAT_COMMAND_ID,
+							binding: ADAPTED_BINDING
+						}, attemptRevision);
+					} catch (error) {
+						this.ctx.logger.warn(`dsh-sidechat-enhancements: shortcut edit failed (${String(error)})`);
+						this.fail({ kind: "save-failed" });
+						return;
+					}
+					if (result.status === "saved") {
+						this.update({
+							phase: "applied",
+							failure: null
+						});
+						this.showAdaptedNotice();
+						return;
+					}
+					if (result.status === "stale") {
+						const currentConfig = this.shortcuts.config.getSnapshot();
+						const current = this.entry();
+						if (currentConfig.status !== "ready" || !eligible(current)) {
+							this.update({
+								phase: "idle",
+								failure: null
+							});
+							return;
+						}
+						attemptRevision = currentConfig.revision;
+						await new Promise((resolve) => {
+							setTimeout(resolve, 0);
+						});
+						continue;
+					}
+					this.ctx.logger.warn(`dsh-sidechat-enhancements: could not change the Side conversation shortcut (${result.status})`);
+					this.fail({ kind: "save-failed" });
+					return;
+				}
+				this.ctx.logger.warn("dsh-sidechat-enhancements: shortcut adaptation kept conflicting with startup revisions");
+				this.fail({ kind: "save-failed" });
+			}
+			fail(failure) {
+				this.update({
+					phase: "failed",
+					failure
+				});
+				const message = failure.kind === "occupied" ? this.t("adaptFailedOccupied", { command: failure.command }) : failure.kind === "unavailable" ? this.t("adaptFailedUnavailable") : this.t("adaptFailedSave");
+				const actions = this.openSettingsAvailable() ? [{
+					label: this.t("openSettings"),
+					onClick: () => {
+						noticeCenter.dismiss(SHORTCUT_ADAPTATION_FAILED_ID);
+						this.openSettings();
+					}
+				}] : void 0;
+				noticeCenter.notify({
+					id: SHORTCUT_ADAPTATION_FAILED_ID,
+					message,
+					tone: "warning",
+					priority: NOTICE_PRIORITY.shortcutAdaptation,
+					dismissible: true,
+					ttlMs: 0,
+					...actions === void 0 ? {} : { actions }
+				});
+			}
+			showAdaptedNotice() {
+				const actions = [{
+					label: this.t("undoAction"),
+					onClick: () => {
+						noticeCenter.dismiss(SHORTCUT_ADAPTATION_NOTICE_ID);
+						this.undoAdaptation();
+					}
+				}];
+				if (this.openSettingsAvailable()) actions.unshift({
+					label: this.t("editAction"),
+					onClick: () => {
+						noticeCenter.dismiss(SHORTCUT_ADAPTATION_NOTICE_ID);
+						this.requestEdit();
+					}
+				});
+				noticeCenter.notify({
+					id: SHORTCUT_ADAPTATION_NOTICE_ID,
+					message: this.t("adaptedNotice"),
+					tone: "neutral",
+					priority: NOTICE_PRIORITY.shortcutAdaptation,
+					dismissible: true,
+					ttlMs: ADAPTATION_NOTICE_TTL_MS,
+					actions
+				});
+			}
+			dismissAdaptationNotices() {
+				noticeCenter.dismiss(SHORTCUT_ADAPTATION_NOTICE_ID);
+				noticeCenter.dismiss(SHORTCUT_ADAPTATION_FAILED_ID);
+			}
+			openSettingsAvailable() {
+				return typeof this.ctx.get("pluginNavigation")?.openBundle === "function";
+			}
+		};
+		//#endregion
+		//#region \0dsh-css-module:src/client/shortcut-adaptation/panel.module.css.mjs
+		var panel_module_css_default = {
+			"actions": "_1eYLdW_actions",
+			"autoBlock": "_1eYLdW_autoBlock",
+			"autoLabel": "_1eYLdW_autoLabel",
+			"autoRow": "_1eYLdW_autoRow",
+			"currentLabel": "_1eYLdW_currentLabel",
+			"description": "_1eYLdW_description",
+			"error": "_1eYLdW_error",
+			"header": "_1eYLdW_header",
+			"headingText": "_1eYLdW_headingText",
+			"hint": "_1eYLdW_hint",
+			"keyBadge": "_1eYLdW_keyBadge",
+			"keyCard": "_1eYLdW_keyCard",
+			"keyRow": "_1eYLdW_keyRow",
+			"keyValue": "_1eYLdW_keyValue",
+			"panel": "_1eYLdW_panel",
+			"recordButton": "_1eYLdW_recordButton",
+			"recordButtonInvalid": "_1eYLdW_recordButtonInvalid",
+			"recorder": "_1eYLdW_recorder",
+			"recorderRow": "_1eYLdW_recorderRow",
+			"restoreCopy": "_1eYLdW_restoreCopy",
+			"status": "_1eYLdW_status",
+			"title": "_1eYLdW_title",
+			"unset": "_1eYLdW_unset",
+			"warning": "_1eYLdW_warning"
+		};
+		//#endregion
+		//#region src/client/shortcut-adaptation/Panel.tsx
+		/** Side-chat shortcut adaptation section on this bundle's Plugins settings page. */
+		function failureText(failure, t) {
+			switch (failure.kind) {
+				case "occupied": return t("adaptFailedOccupied", { command: failure.command });
+				case "unavailable": return t("adaptFailedUnavailable");
+				case "save-failed": return t("adaptFailedSave");
+			}
+		}
+		/**
+		* Render the persistent auto-adapt switch, the effective side-chat shortcut,
+		* and direct edit / remove / restore controls.
+		* @param props - bundle subject plus injected shortcut services and copy.
+		* @returns the section rendered on this bundle's Plugins settings page.
+		*/
+		function ShortcutAdaptationSection({ controller, shortcuts, t }) {
+			const state = (0, react.useSyncExternalStore)(controller.subscribe, controller.getSnapshot);
+			const catalog = (0, react.useSyncExternalStore)(shortcuts.catalog.subscribe, shortcuts.catalog.getSnapshot);
+			const config = (0, react.useSyncExternalStore)(shortcuts.config.subscribe, shortcuts.config.getSnapshot);
+			const [editing, setEditing] = (0, react.useState)(false);
+			const [actionBusy, setActionBusy] = (0, react.useState)(false);
+			const [actionError, setActionError] = (0, react.useState)("");
+			const headingId = (0, react.useId)();
+			const descriptionId = (0, react.useId)();
+			const hintId = (0, react.useId)();
+			(0, react.useEffect)(() => {
+				if (state.editRequest > 0) {
+					setEditing(true);
+					setActionError("");
+					controller.consumeEditRequest();
+				}
+			}, [controller, state.editRequest]);
+			const closeEditor = (0, react.useCallback)(() => {
+				setEditing(false);
+				setActionError("");
+			}, []);
+			const entry = catalog.find((row) => row.id === SIDECHAT_COMMAND_ID);
+			const binding = entry?.binding ?? null;
+			const ready = entry !== void 0 && config.status === "ready";
+			const status = !state.auto ? t("statusOff") : state.phase === "checking" ? t("statusChecking") : state.phase === "applied" ? t("statusApplied") : state.phase === "failed" && state.failure !== null ? failureText(state.failure, t) : null;
+			const clear = async () => {
+				if (!ready || actionBusy) return;
+				setActionBusy(true);
+				setActionError("");
+				const result = await controller.clearShortcut();
+				setActionBusy(false);
+				if (!result.ok) setActionError(result.message);
+			};
+			const restore = async () => {
+				if (actionBusy) return;
+				setActionBusy(true);
+				setActionError("");
+				const restored = await controller.undoAdaptation();
+				setActionBusy(false);
+				if (!restored) setActionError(t("undoFailed"));
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+				className: panel_module_css_default.panel,
+				"aria-labelledby": headingId,
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: panel_module_css_default.header,
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: panel_module_css_default.headingText,
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h3", {
+								id: headingId,
+								className: panel_module_css_default.title,
+								children: t("sectionTitle")
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+								id: descriptionId,
+								className: panel_module_css_default.description,
+								children: t("sectionDescription")
+							})]
+						})
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: panel_module_css_default.autoBlock,
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: panel_module_css_default.autoRow,
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: panel_module_css_default.autoLabel,
+								children: t("autoLabel")
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Switch, {
+								checked: state.auto,
+								onChange: (next) => {
+									controller.setAuto(next);
+								},
+								label: t("autoLabel"),
+								describedBy: `${descriptionId} ${hintId}`
+							})]
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+							id: hintId,
+							className: panel_module_css_default.hint,
+							children: t("autoHint")
+						})]
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: panel_module_css_default.keyCard,
+						children: [
+							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: panel_module_css_default.keyRow,
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: panel_module_css_default.currentLabel,
+									children: t("currentLabel")
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: panel_module_css_default.keyValue,
+									children: binding === null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: panel_module_css_default.unset,
+										children: t("unset")
+									}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.ShortcutKeys, {
+										keys: entry?.keys ?? [],
+										className: panel_module_css_default.keyBadge
+									})
+								})]
+							}),
+							editing ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ShortcutRecorder, {
+								controller,
+								shortcuts,
+								t,
+								onClose: closeEditor
+							}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: panel_module_css_default.actions,
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
+									size: "sm",
+									variant: "outline",
+									disabled: !ready,
+									onClick: () => {
+										setEditing(true);
+										setActionError("");
+									},
+									children: t("edit")
+								}), binding !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
+									size: "sm",
+									variant: "ghost",
+									disabled: !ready || actionBusy,
+									onClick: () => {
+										clear();
+									},
+									children: t("remove")
+								})]
+							}),
+							actionError !== "" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+								className: panel_module_css_default.error,
+								role: "alert",
+								children: actionError
+							})
+						]
+					}),
+					binding !== null && !isOfficialDefault(binding) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: panel_module_css_default.restoreRow,
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: panel_module_css_default.restoreCopy,
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
+								size: "sm",
+								variant: "ghost",
+								disabled: !ready || actionBusy || editing,
+								onClick: () => {
+									restore();
+								},
+								children: t("restore")
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+								className: panel_module_css_default.hint,
+								children: t("restoreHint")
+							})]
+						})
+					}),
+					status !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: panel_module_css_default.status,
+						role: "status",
+						"aria-live": "polite",
+						children: status
+					}),
+					!state.preferenceSaved && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: panel_module_css_default.warning,
+						role: "status",
+						children: t("statusPreferenceUnsaved")
+					})
+				]
+			});
+		}
+		/**
+		* Minimal inline recorder for the single side-chat command. Validation and
+		* conflict checks reuse the public shortcut service so official rules still
+		* decide which Web combinations are accepted.
+		*/
+		function ShortcutRecorder({ controller, shortcuts, t, onClose }) {
+			const [candidate, setCandidate] = (0, react.useState)(null);
+			const [message, setMessage] = (0, react.useState)("");
+			const [busy, setBusy] = (0, react.useState)(false);
+			const recorder = (0, react.useRef)(null);
+			const visible = busy || shortcuts.config.getSnapshot().status === "ready";
+			(0, react.useEffect)(() => {
+				const element = recorder.current;
+				if (element !== null && typeof element.focus === "function") element.focus();
+			}, []);
+			(0, react.useEffect)(() => {
+				const down = (event) => {
+					if (event.isComposing || event.keyCode === 229 || event.getModifierState("AltGraph")) return;
+					if (document.activeElement !== recorder.current) return;
+					if (event.code === "Escape" && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+						event.preventDefault();
+						event.stopPropagation();
+						if (!busy) onClose();
+						return;
+					}
+					if (/^(Control|Alt|Shift|Meta)(Left|Right)$/u.test(event.code)) {
+						event.preventDefault();
+						event.stopPropagation();
+						return;
+					}
+					event.preventDefault();
+					event.stopPropagation();
+					if (busy || event.repeat) return;
+					const modifiers = [];
+					if (event.ctrlKey) modifiers.push("control");
+					if (event.altKey) modifiers.push("alt");
+					if (event.shiftKey) modifiers.push("shift");
+					if (event.metaKey) modifiers.push("meta");
+					const binding = {
+						code: event.code,
+						modifiers
+					};
+					const described = controller.describeCandidate(binding);
+					setCandidate(described.keys.length === 0 ? null : described.keys);
+					if (described.message !== null) {
+						setMessage(described.message);
+						return;
+					}
+					setMessage("");
+					setBusy(true);
+					controller.saveShortcut(binding).then((result) => {
+						setBusy(false);
+						if (result.ok) {
+							onClose();
+							return;
+						}
+						setMessage(result.message);
+					});
+				};
+				document.addEventListener("keydown", down, true);
+				return () => {
+					document.removeEventListener("keydown", down, true);
+				};
+			}, [
+				busy,
+				controller,
+				onClose,
+				shortcuts
+			]);
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: panel_module_css_default.recorder,
+				role: "group",
+				"aria-label": t("edit"),
+				"aria-busy": busy,
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: panel_module_css_default.recorderRow,
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							ref: recorder,
+							type: "button",
+							className: message === "" ? panel_module_css_default.recordButton : `${panel_module_css_default.recordButton} ${panel_module_css_default.recordButtonInvalid}`,
+							disabled: busy || !visible,
+							"aria-invalid": message !== "",
+							onClick: () => {
+								setMessage("");
+								setCandidate(null);
+							},
+							children: candidate !== null && message === "" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.ShortcutKeys, { keys: candidate }) : t("recordPrompt")
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
+							size: "sm",
+							variant: "ghost",
+							disabled: busy,
+							onClick: onClose,
+							children: t("cancel")
+						})]
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: panel_module_css_default.hint,
+						children: t("recordHint")
+					}),
+					message !== "" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: panel_module_css_default.error,
+						role: "alert",
+						children: message
+					})
+				]
+			});
+		}
+		//#endregion
 		//#region src/client/install-guide/Panel.tsx
+		/** Plugins-page installation/version panel for the official side-chat plugin. */
 		/**
 		* Render the official plugin's version/install state on the bundle page.
 		* @param props - requested view, root context and translator.
@@ -3645,6 +4501,7 @@ window.__ModuleLoader__.load({
 		*/
 		function OfficialSideChatPanel({ view, ctx, t }) {
 			const { status, error, checking, checkResult, unavailable, settled, actionLabel, canAct, runCheck, runAction } = useOfficialSideChatStatus(ctx, t);
+			const shortcutSection = (0, react.useSyncExternalStore)(subscribeShortcutAdaptationSection, getShortcutAdaptationSection);
 			if (view === "summary") return null;
 			const checkStatus = async () => {
 				const result = await runCheck();
@@ -3652,135 +4509,139 @@ window.__ModuleLoader__.load({
 				else showInstallFeedback(`${t("officialCheckedFailed")}: ${result.error ?? t("officialCheckedUnknownError")}`, void 0, "error");
 			};
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				className: panel_module_css_default.configPage,
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(CompatibilityUpdatePanel, {
-					ctx,
-					t
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
-					className: panel_module_css_default.officialPanel,
-					"aria-label": t("officialPanelTitle"),
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: panel_module_css_default.officialHeader,
+				className: panel_module_css_default$1.configPage,
+				children: [
+					shortcutSection === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ShortcutAdaptationSection, { ...shortcutSection }),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(CompatibilityUpdatePanel, {
+						ctx,
+						t
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+						className: panel_module_css_default$1.officialPanel,
+						"aria-label": t("officialPanelTitle"),
 						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-							className: panel_module_css_default.officialTitleGroup,
-							children: [
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h3", { children: t("officialPanelTitle") }),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
-									className: panel_module_css_default.officialPackage,
-									children: OFFICIAL_PACKAGE
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("officialPanelHint") })
-							]
+							className: panel_module_css_default$1.officialHeader,
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: panel_module_css_default$1.officialTitleGroup,
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h3", { children: t("officialPanelTitle") }),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
+										className: panel_module_css_default$1.officialPackage,
+										children: OFFICIAL_PACKAGE
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("officialPanelHint") })
+								]
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: panel_module_css_default$1.officialCheckArea,
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
+										size: "sm",
+										variant: "outline",
+										onClick: () => {
+											officialSideChatGuide.open();
+										},
+										children: t("installGuideOpen")
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
+										size: "sm",
+										variant: "outline",
+										disabled: checking,
+										onClick: () => {
+											checkStatus();
+										},
+										children: checking ? t("officialChecking") : t("officialActionRefresh")
+									}),
+									checkResult === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+										className: checkResult === "success" ? panel_module_css_default$1.officialCheckSuccess : panel_module_css_default$1.officialCheckError,
+										role: "status",
+										"aria-live": "polite",
+										children: [checkResult === "success" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCheckCircleOutlineRegular, {
+											size: 13,
+											"aria-hidden": true
+										}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconWarningOutlineRegular, {
+											size: 13,
+											"aria-hidden": true
+										}), checkResult === "success" ? t("officialCheckedSuccess") : t("officialCheckedFailed")]
+									})
+								]
+							})]
 						}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-							className: panel_module_css_default.officialCheckArea,
+							className: panel_module_css_default$1.officialCard,
 							children: [
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
-									size: "sm",
-									variant: "outline",
-									onClick: () => {
-										officialSideChatGuide.open();
-									},
-									children: t("installGuideOpen")
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: panel_module_css_default$1.officialRow,
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: panel_module_css_default$1.officialRowMain,
+										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("strong", {
+											className: panel_module_css_default$1.officialLabel,
+											children: t("officialExpectedVersion")
+										})
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
+										className: panel_module_css_default$1.officialValue,
+										children: status?.expected ?? "…"
+									})]
 								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
-									size: "sm",
-									variant: "outline",
-									disabled: checking,
-									onClick: () => {
-										checkStatus();
-									},
-									children: checking ? t("officialChecking") : t("officialActionRefresh")
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: panel_module_css_default$1.officialRow,
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: panel_module_css_default$1.officialRowMain,
+										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("strong", {
+											className: panel_module_css_default$1.officialLabel,
+											children: t("officialMinimumVersion")
+										})
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
+										className: panel_module_css_default$1.officialValue,
+										children: OFFICIAL_MIN_VERSION
+									})]
 								}),
-								checkResult === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-									className: checkResult === "success" ? panel_module_css_default.officialCheckSuccess : panel_module_css_default.officialCheckError,
-									role: "status",
-									"aria-live": "polite",
-									children: [checkResult === "success" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCheckCircleOutlineRegular, {
-										size: 13,
-										"aria-hidden": true
-									}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconWarningOutlineRegular, {
-										size: 13,
-										"aria-hidden": true
-									}), checkResult === "success" ? t("officialCheckedSuccess") : t("officialCheckedFailed")]
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: panel_module_css_default$1.officialRow,
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: panel_module_css_default$1.officialRowMain,
+										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("strong", {
+											className: panel_module_css_default$1.officialLabel,
+											children: t("officialInstalledVersion")
+										})
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
+										className: panel_module_css_default$1.officialValue,
+										children: status?.version ?? (status?.installed === false ? t("officialStatusNotInstalled") : "…")
+									})]
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: panel_module_css_default$1.officialRow,
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+										className: panel_module_css_default$1.officialRowMain,
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("strong", {
+											className: panel_module_css_default$1.officialLabel,
+											children: t("officialStatus")
+										}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: settled ? panel_module_css_default$1.officialStateOn : panel_module_css_default$1.officialState,
+											children: status === null ? t("officialChecking") : officialStatusText(status, t)
+										})]
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
+										size: "sm",
+										variant: settled || unavailable ? "outline" : "primary",
+										disabled: !canAct,
+										onClick: () => {
+											runAction();
+										},
+										children: actionLabel
+									})]
+								}),
+								error === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: panel_module_css_default$1.officialError,
+									role: "alert",
+									children: error
+								}),
+								status?.error === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: panel_module_css_default$1.officialError,
+									role: "alert",
+									children: status.error
 								})
 							]
 						})]
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: panel_module_css_default.officialCard,
-						children: [
-							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								className: panel_module_css_default.officialRow,
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: panel_module_css_default.officialRowMain,
-									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("strong", {
-										className: panel_module_css_default.officialLabel,
-										children: t("officialExpectedVersion")
-									})
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
-									className: panel_module_css_default.officialValue,
-									children: status?.expected ?? "…"
-								})]
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								className: panel_module_css_default.officialRow,
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: panel_module_css_default.officialRowMain,
-									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("strong", {
-										className: panel_module_css_default.officialLabel,
-										children: t("officialMinimumVersion")
-									})
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
-									className: panel_module_css_default.officialValue,
-									children: OFFICIAL_MIN_VERSION
-								})]
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								className: panel_module_css_default.officialRow,
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: panel_module_css_default.officialRowMain,
-									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("strong", {
-										className: panel_module_css_default.officialLabel,
-										children: t("officialInstalledVersion")
-									})
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
-									className: panel_module_css_default.officialValue,
-									children: status?.version ?? (status?.installed === false ? t("officialStatusNotInstalled") : "…")
-								})]
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								className: panel_module_css_default.officialRow,
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-									className: panel_module_css_default.officialRowMain,
-									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("strong", {
-										className: panel_module_css_default.officialLabel,
-										children: t("officialStatus")
-									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										className: settled ? panel_module_css_default.officialStateOn : panel_module_css_default.officialState,
-										children: status === null ? t("officialChecking") : officialStatusText(status, t)
-									})]
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
-									size: "sm",
-									variant: settled || unavailable ? "outline" : "primary",
-									disabled: !canAct,
-									onClick: () => {
-										runAction();
-									},
-									children: actionLabel
-								})]
-							}),
-							error === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-								className: panel_module_css_default.officialError,
-								role: "alert",
-								children: error
-							}),
-							status?.error === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-								className: panel_module_css_default.officialError,
-								role: "alert",
-								children: status.error
-							})
-						]
-					})]
-				})]
+					})
+				]
 			});
 		}
 		//#endregion
@@ -6052,69 +6913,331 @@ window.__ModuleLoader__.load({
 			}, "dsh-sidechat-enhancements: notice center cleanup");
 		}
 		//#endregion
-		//#region src/client/sidechat-shortcut-setting.ts
-		const SIDECHAT_COMMAND_ID = "sidechat.new";
-		const REPLACEMENT_BINDING = {
-			code: "Semicolon",
-			modifiers: ["primary", "shift"]
+		//#region src/client/shortcut-adaptation/locales.ts
+		/** Localized copy for the side-chat shortcut adaptation settings and notices. */
+		const SHORTCUT_NS = "sideChatShortcut";
+		/** One dictionary per built-in DSH locale. */
+		const shortcutDictionaries = {
+			zh: {
+				sectionTitle: "侧聊快捷键适配",
+				sectionDescription: "在 macOS Web 上，浏览器会截获侧聊的官方默认快捷键 ⌥⌘S。开启自动适配后，每次加载页面最多将侧聊快捷键改为 ⇧⌘; 一次。",
+				autoLabel: "自动适配侧聊快捷键",
+				autoHint: "修改后需刷新页面生效。关闭只停止以后的自动适配，不会撤回已经改好的快捷键。",
+				currentLabel: "当前侧聊快捷键",
+				unset: "未设置",
+				edit: "修改快捷键",
+				recordPrompt: "请按下新的快捷键…",
+				recordHint: "按下组合键后立即保存，按 Esc 取消。",
+				cancel: "取消",
+				remove: "移除快捷键",
+				restore: "恢复官方快捷键并关闭自动适配",
+				restoreHint: "官方默认的 ⌥⌘S 在浏览器中可能仍无法触发。",
+				statusChecking: "正在检查快捷键配置…",
+				statusApplied: "本次页面加载已自动适配。",
+				statusOff: "自动适配已关闭；下次加载页面时不会自动调整侧聊快捷键。",
+				statusPreferenceUnsaved: "无法把开关状态保存到此浏览器；本次页面内仍然生效。",
+				modifierRequired: "请同时按下 Command、Ctrl 或 Alt 修饰键。",
+				reserved: "这个组合由系统或文本编辑操作保留。",
+				unsupportedKey: "不支持这个按键。",
+				unsupportedBrowser: "当前浏览器不支持这个组合。",
+				occupied: "已被「{command}」占用，请换一个组合。",
+				saveFailed: "保存失败，请重试。",
+				stale: "快捷键设置刚刚更新，请重新按下组合键。",
+				notReady: "快捷键设置尚未就绪，请稍后再试。",
+				adaptedNotice: "侧聊快捷键已从 ⌥⌘S 调整为 ⇧⌘;，因为原组合在 macOS 浏览器中会被占用。",
+				undoAction: "撤销适配",
+				editAction: "修改快捷键",
+				openSettings: "查看快捷键设置",
+				undoDone: "已恢复官方快捷键并关闭自动适配。原组合在浏览器中可能仍无法触发。",
+				undoFailed: "未能恢复官方快捷键。自动适配已关闭，请到插件设置重试。",
+				adaptFailedOccupied: "侧聊快捷键未能自动适配：⇧⌘; 已被「{command}」占用。",
+				adaptFailedUnavailable: "侧聊快捷键未能自动适配：目标组合当前不可用。",
+				adaptFailedSave: "侧聊快捷键未能自动适配，设置没有保存成功。"
+			},
+			en: {
+				sectionTitle: "Side chat shortcut adaptation",
+				sectionDescription: "On macOS Web, browsers intercept the official side-chat shortcut ⌥⌘S. When automatic adaptation is on, each page load changes the side-chat shortcut to ⇧⌘; at most once.",
+				autoLabel: "Adapt the side-chat shortcut automatically",
+				autoHint: "Reload the page to apply a switch change. Turning this off only stops future adaptations; it does not undo a shortcut that was already changed.",
+				currentLabel: "Current side-chat shortcut",
+				unset: "Not set",
+				edit: "Edit shortcut",
+				recordPrompt: "Press the new shortcut…",
+				recordHint: "Saves as soon as you press a key combination. Press Esc to cancel.",
+				cancel: "Cancel",
+				remove: "Remove shortcut",
+				restore: "Restore official shortcut and turn off auto-adaptation",
+				restoreHint: "The official default ⌥⌘S may still be intercepted by the browser.",
+				statusChecking: "Checking the shortcut configuration…",
+				statusApplied: "Adapted automatically during this page load.",
+				statusOff: "Automatic adaptation is off. The side-chat shortcut will not change automatically on the next page load.",
+				statusPreferenceUnsaved: "Could not save the switch in this browser. It still applies until this page closes.",
+				modifierRequired: "Include Command, Ctrl, or Alt in the combination.",
+				reserved: "This combination is reserved by the system or text editing.",
+				unsupportedKey: "This key is not supported.",
+				unsupportedBrowser: "This browser does not support this combination yet.",
+				occupied: "Already used by “{command}”. Choose another combination.",
+				saveFailed: "Could not save. Try again.",
+				stale: "The shortcut settings changed. Press the combination again.",
+				notReady: "Shortcut settings are not ready yet. Try again shortly.",
+				adaptedNotice: "The side chat shortcut was changed from ⌥⌘S to ⇧⌘; because the original combination is intercepted by browsers on macOS.",
+				undoAction: "Undo adaptation",
+				editAction: "Edit shortcut",
+				openSettings: "View shortcut settings",
+				undoDone: "The official shortcut was restored and automatic adaptation was turned off. The original combination may still not work in the browser.",
+				undoFailed: "Could not restore the official shortcut. Automatic adaptation was turned off; retry in the plugin settings.",
+				adaptFailedOccupied: "The side-chat shortcut could not be adapted automatically: ⇧⌘; is already used by “{command}”.",
+				adaptFailedUnavailable: "The side-chat shortcut could not be adapted automatically: the target combination is unavailable.",
+				adaptFailedSave: "The side-chat shortcut could not be adapted automatically because the setting was not saved."
+			},
+			ja: {
+				sectionTitle: "サイド会話のショートカット調整",
+				sectionDescription: "macOS の Web では、ブラウザーが公式のサイド会話ショートカット ⌥⌘S を横取りします。自動調整を有効にすると、ページを読み込むたびに最大 1 回、サイド会話のショートカットを ⇧⌘; に変更します。",
+				autoLabel: "サイド会話のショートカットを自動調整する",
+				autoHint: "切り替えを反映するにはページを再読み込みしてください。オフにすると今後の自動調整だけを停止し、すでに変更済みのショートカットは元に戻しません。",
+				currentLabel: "現在のサイド会話ショートカット",
+				unset: "未設定",
+				edit: "ショートカットを変更",
+				recordPrompt: "新しいショートカットを押してください…",
+				recordHint: "キーの組み合わせを押すと保存されます。Esc でキャンセルします。",
+				cancel: "キャンセル",
+				remove: "ショートカットを削除",
+				restore: "公式ショートカットに戻して自動調整をオフにする",
+				restoreHint: "公式の既定値 ⌥⌘S はブラウザーで引き続き横取りされる可能性があります。",
+				statusChecking: "ショートカット設定を確認しています…",
+				statusApplied: "このページの読み込み時に自動調整しました。",
+				statusOff: "自動調整はオフです。次回ページを読み込んでもサイド会話のショートカットは自動で変更されません。",
+				statusPreferenceUnsaved: "このブラウザーに切り替えを保存できませんでした。このページを閉じるまでは有効です。",
+				modifierRequired: "Command、Ctrl、または Alt キーも同時に押してください。",
+				reserved: "この組み合わせはシステムまたはテキスト編集用に予約されています。",
+				unsupportedKey: "このキーには対応していません。",
+				unsupportedBrowser: "このブラウザーはこの組み合わせにまだ対応していません。",
+				occupied: "「{command}」ですでに使われています。別の組み合わせを選んでください。",
+				saveFailed: "保存できませんでした。もう一度お試しください。",
+				stale: "ショートカット設定が更新されました。もう一度組み合わせを押してください。",
+				notReady: "ショートカット設定の準備がまだできていません。少し待ってからお試しください。",
+				adaptedNotice: "元の組み合わせが macOS のブラウザーに横取りされるため、サイド会話のショートカットを ⌥⌘S から ⇧⌘; に変更しました。",
+				undoAction: "調整を取り消す",
+				editAction: "ショートカットを変更",
+				openSettings: "ショートカット設定を見る",
+				undoDone: "公式ショートカットに戻し、自動調整をオフにしました。元の組み合わせはブラウザーで引き続き動作しない可能性があります。",
+				undoFailed: "公式ショートカットに戻せませんでした。自動調整はオフにしました。プラグイン設定でもう一度お試しください。",
+				adaptFailedOccupied: "サイド会話のショートカットを自動調整できませんでした。⇧⌘; は「{command}」で使われています。",
+				adaptFailedUnavailable: "サイド会話のショートカットを自動調整できませんでした。対象の組み合わせは現在利用できません。",
+				adaptFailedSave: "設定を保存できなかったため、サイド会話のショートカットを自動調整できませんでした。"
+			},
+			es: {
+				sectionTitle: "Adaptación del atajo de conversación lateral",
+				sectionDescription: "En macOS Web, los navegadores interceptan el atajo oficial ⌥⌘S de la conversación lateral. Con la adaptación automática activada, cada carga de página cambia el atajo a ⇧⌘; como máximo una vez.",
+				autoLabel: "Adaptar automáticamente el atajo de conversación lateral",
+				autoHint: "Recarga la página para aplicar el cambio. Desactivarlo solo detiene las adaptaciones futuras; no revierte un atajo que ya se haya cambiado.",
+				currentLabel: "Atajo actual de conversación lateral",
+				unset: "Sin configurar",
+				edit: "Editar atajo",
+				recordPrompt: "Pulsa el nuevo atajo…",
+				recordHint: "Se guarda al pulsar una combinación de teclas. Pulsa Esc para cancelar.",
+				cancel: "Cancelar",
+				remove: "Quitar atajo",
+				restore: "Restaurar el atajo oficial y desactivar la adaptación automática",
+				restoreHint: "Es posible que el navegador siga interceptando el valor oficial ⌥⌘S.",
+				statusChecking: "Comprobando la configuración de atajos…",
+				statusApplied: "Se adaptó automáticamente durante esta carga de página.",
+				statusOff: "La adaptación automática está desactivada. El atajo de conversación lateral no cambiará solo en la próxima carga.",
+				statusPreferenceUnsaved: "No se pudo guardar el interruptor en este navegador. Sigue aplicándose hasta cerrar esta página.",
+				modifierRequired: "Incluye Command, Ctrl o Alt en la combinación.",
+				reserved: "Esta combinación está reservada por el sistema o la edición de texto.",
+				unsupportedKey: "Esta tecla no es compatible.",
+				unsupportedBrowser: "Este navegador aún no admite esta combinación.",
+				occupied: "Ya la usa «{command}». Elige otra combinación.",
+				saveFailed: "No se pudo guardar. Inténtalo de nuevo.",
+				stale: "La configuración de atajos cambió. Vuelve a pulsar la combinación.",
+				notReady: "La configuración de atajos aún no está lista. Inténtalo de nuevo en unos instantes.",
+				adaptedNotice: "El atajo de conversación lateral se cambió de ⌥⌘S a ⇧⌘; porque los navegadores de macOS interceptan la combinación original.",
+				undoAction: "Deshacer adaptación",
+				editAction: "Editar atajo",
+				openSettings: "Ver ajustes de atajos",
+				undoDone: "Se restauró el atajo oficial y se desactivó la adaptación automática. Puede que la combinación original siga sin funcionar en el navegador.",
+				undoFailed: "No se pudo restaurar el atajo oficial. La adaptación automática se desactivó; vuelve a intentarlo en los ajustes del plugin.",
+				adaptFailedOccupied: "No se pudo adaptar el atajo de conversación lateral: ⇧⌘; ya lo usa «{command}».",
+				adaptFailedUnavailable: "No se pudo adaptar el atajo de conversación lateral: la combinación de destino no está disponible.",
+				adaptFailedSave: "No se pudo adaptar el atajo de conversación lateral porque no se guardó la configuración."
+			},
+			fr: {
+				sectionTitle: "Adaptation du raccourci de conversation latérale",
+				sectionDescription: "Sur macOS Web, les navigateurs interceptent le raccourci officiel ⌥⌘S de la conversation latérale. Quand l’adaptation automatique est active, chaque chargement de page remplace le raccourci par ⇧⌘;, au plus une fois.",
+				autoLabel: "Adapter automatiquement le raccourci de conversation latérale",
+				autoHint: "Rechargez la page pour appliquer le changement. Le désactiver arrête seulement les adaptations futures ; il ne rétablit pas un raccourci déjà modifié.",
+				currentLabel: "Raccourci actuel de conversation latérale",
+				unset: "Non défini",
+				edit: "Modifier le raccourci",
+				recordPrompt: "Appuyez sur le nouveau raccourci…",
+				recordHint: "Enregistré dès que vous appuyez sur une combinaison. Appuyez sur Échap pour annuler.",
+				cancel: "Annuler",
+				remove: "Supprimer le raccourci",
+				restore: "Rétablir le raccourci officiel et désactiver l’adaptation automatique",
+				restoreHint: "La valeur officielle ⌥⌘S peut toujours être interceptée par le navigateur.",
+				statusChecking: "Vérification des paramètres de raccourci…",
+				statusApplied: "Adapté automatiquement pendant ce chargement de page.",
+				statusOff: "L’adaptation automatique est désactivée. Le raccourci de conversation latérale ne changera pas seul au prochain chargement.",
+				statusPreferenceUnsaved: "Impossible d’enregistrer l’interrupteur dans ce navigateur. Il reste actif jusqu’à la fermeture de cette page.",
+				modifierRequired: "Incluez Command, Ctrl ou Alt dans la combinaison.",
+				reserved: "Cette combinaison est réservée par le système ou l’édition de texte.",
+				unsupportedKey: "Cette touche n’est pas prise en charge.",
+				unsupportedBrowser: "Ce navigateur ne prend pas encore en charge cette combinaison.",
+				occupied: "Déjà utilisée par « {command} ». Choisissez une autre combinaison.",
+				saveFailed: "Impossible d’enregistrer. Réessayez.",
+				stale: "Les paramètres de raccourci ont changé. Appuyez de nouveau sur la combinaison.",
+				notReady: "Les paramètres de raccourci ne sont pas encore prêts. Réessayez dans un instant.",
+				adaptedNotice: "Le raccourci de conversation latérale est passé de ⌥⌘S à ⇧⌘;, car les navigateurs sur macOS interceptent la combinaison d’origine.",
+				undoAction: "Annuler l’adaptation",
+				editAction: "Modifier le raccourci",
+				openSettings: "Voir les paramètres de raccourci",
+				undoDone: "Le raccourci officiel a été rétabli et l’adaptation automatique désactivée. La combinaison d’origine peut toujours ne pas fonctionner dans le navigateur.",
+				undoFailed: "Impossible de rétablir le raccourci officiel. L’adaptation automatique a été désactivée ; réessayez dans les paramètres du plugin.",
+				adaptFailedOccupied: "Le raccourci de conversation latérale n’a pas pu être adapté automatiquement : ⇧⌘; est déjà utilisé par « {command} ».",
+				adaptFailedUnavailable: "Le raccourci de conversation latérale n’a pas pu être adapté automatiquement : la combinaison cible est indisponible.",
+				adaptFailedSave: "Le raccourci de conversation latérale n’a pas pu être adapté automatiquement, car le paramètre n’a pas été enregistré."
+			},
+			de: {
+				sectionTitle: "Anpassung des Seitengespräch-Tastenkürzels",
+				sectionDescription: "Unter macOS Web fangen Browser das offizielle Tastenkürzel ⌥⌘S für Seitengespräche ab. Bei aktivierter automatischer Anpassung ändert jeder Seitenaufruf das Tastenkürzel höchstens einmal in ⇧⌘;.",
+				autoLabel: "Seitengespräch-Tastenkürzel automatisch anpassen",
+				autoHint: "Lade die Seite neu, um eine Änderung am Schalter anzuwenden. Ausschalten beendet nur künftige Anpassungen; bereits geänderte Kürzel werden nicht zurückgesetzt.",
+				currentLabel: "Aktuelles Seitengespräch-Tastenkürzel",
+				unset: "Nicht festgelegt",
+				edit: "Tastenkürzel ändern",
+				recordPrompt: "Drücke das neue Tastenkürzel…",
+				recordHint: "Wird sofort gespeichert, sobald du eine Tastenkombination drückst. Mit Esc abbrechen.",
+				cancel: "Abbrechen",
+				remove: "Tastenkürzel entfernen",
+				restore: "Offizielles Tastenkürzel wiederherstellen und automatische Anpassung ausschalten",
+				restoreHint: "Der offizielle Standard ⌥⌘S kann im Browser weiterhin abgefangen werden.",
+				statusChecking: "Tastenkürzel-Konfiguration wird geprüft…",
+				statusApplied: "Bei diesem Seitenaufruf automatisch angepasst.",
+				statusOff: "Die automatische Anpassung ist aus. Das Seitengespräch-Tastenkürzel ändert sich beim nächsten Seitenaufruf nicht automatisch.",
+				statusPreferenceUnsaved: "Der Schalter konnte in diesem Browser nicht gespeichert werden. Er gilt trotzdem, bis die Seite geschlossen wird.",
+				modifierRequired: "Drücke zusätzlich Command, Ctrl oder Alt.",
+				reserved: "Diese Kombination ist für System- oder Textbearbeitungsfunktionen reserviert.",
+				unsupportedKey: "Diese Taste wird nicht unterstützt.",
+				unsupportedBrowser: "Dieser Browser unterstützt diese Kombination noch nicht.",
+				occupied: "Wird bereits von „{command}“ verwendet. Wähle eine andere Kombination.",
+				saveFailed: "Speichern fehlgeschlagen. Versuche es erneut.",
+				stale: "Die Tastenkürzel-Einstellungen wurden geändert. Drücke die Kombination erneut.",
+				notReady: "Die Tastenkürzel-Einstellungen sind noch nicht bereit. Versuche es gleich noch einmal.",
+				adaptedNotice: "Das Seitengespräch-Tastenkürzel wurde von ⌥⌘S zu ⇧⌘; geändert, weil Browser unter macOS die ursprüngliche Kombination abfangen.",
+				undoAction: "Anpassung rückgängig machen",
+				editAction: "Tastenkürzel ändern",
+				openSettings: "Tastenkürzel-Einstellungen ansehen",
+				undoDone: "Das offizielle Tastenkürzel wurde wiederhergestellt und die automatische Anpassung ausgeschaltet. Die ursprüngliche Kombination funktioniert im Browser eventuell weiterhin nicht.",
+				undoFailed: "Das offizielle Tastenkürzel konnte nicht wiederhergestellt werden. Die automatische Anpassung ist aus; versuche es in den Plugin-Einstellungen erneut.",
+				adaptFailedOccupied: "Das Seitengespräch-Tastenkürzel konnte nicht automatisch angepasst werden: ⇧⌘; wird bereits von „{command}“ verwendet.",
+				adaptFailedUnavailable: "Das Seitengespräch-Tastenkürzel konnte nicht automatisch angepasst werden: Die gewünschte Kombination ist nicht verfügbar.",
+				adaptFailedSave: "Das Seitengespräch-Tastenkürzel konnte nicht automatisch angepasst werden, weil die Einstellung nicht gespeichert wurde."
+			},
+			ru: {
+				sectionTitle: "Адаптация сочетания клавиш бокового чата",
+				sectionDescription: "В macOS Web браузеры перехватывают официальное сочетание ⌥⌘S для бокового чата. При включённой адаптации каждая загрузка страницы не более одного раза меняет сочетание на ⇧⌘;.",
+				autoLabel: "Автоматически адаптировать сочетание клавиш бокового чата",
+				autoHint: "Перезагрузите страницу, чтобы применить переключатель. Выключение только останавливает будущие адаптации и не отменяет уже изменённое сочетание.",
+				currentLabel: "Текущее сочетание клавиш бокового чата",
+				unset: "Не задано",
+				edit: "Изменить сочетание",
+				recordPrompt: "Нажмите новое сочетание клавиш…",
+				recordHint: "Сохраняется сразу после нажатия сочетания. Нажмите Esc для отмены.",
+				cancel: "Отмена",
+				remove: "Удалить сочетание",
+				restore: "Вернуть официальное сочетание и отключить адаптацию",
+				restoreHint: "Официальное сочетание ⌥⌘S всё равно может перехватываться браузером.",
+				statusChecking: "Проверка настроек сочетаний клавиш…",
+				statusApplied: "Автоматически адаптировано при этой загрузке страницы.",
+				statusOff: "Автоматическая адаптация выключена. При следующей загрузке страницы сочетание бокового чата не изменится автоматически.",
+				statusPreferenceUnsaved: "Не удалось сохранить переключатель в этом браузере. Он действует до закрытия страницы.",
+				modifierRequired: "Добавьте к сочетанию Command, Ctrl или Alt.",
+				reserved: "Это сочетание зарезервировано системой или редактированием текста.",
+				unsupportedKey: "Эта клавиша не поддерживается.",
+				unsupportedBrowser: "Этот браузер пока не поддерживает такое сочетание.",
+				occupied: "Уже используется командой «{command}». Выберите другое сочетание.",
+				saveFailed: "Не удалось сохранить. Повторите попытку.",
+				stale: "Настройки сочетаний изменились. Нажмите сочетание ещё раз.",
+				notReady: "Настройки сочетаний ещё не готовы. Повторите попытку чуть позже.",
+				adaptedNotice: "Сочетание бокового чата изменено с ⌥⌘S на ⇧⌘;, поскольку браузеры в macOS перехватывают исходное сочетание.",
+				undoAction: "Отменить адаптацию",
+				editAction: "Изменить сочетание",
+				openSettings: "Открыть настройки сочетаний",
+				undoDone: "Официальное сочетание восстановлено, автоматическая адаптация отключена. Исходное сочетание может по-прежнему не работать в браузере.",
+				undoFailed: "Не удалось восстановить официальное сочетание. Автоматическая адаптация отключена; повторите попытку в настройках плагина.",
+				adaptFailedOccupied: "Не удалось адаптировать сочетание бокового чата: ⇧⌘; уже используется командой «{command}».",
+				adaptFailedUnavailable: "Не удалось адаптировать сочетание бокового чата: целевое сочетание сейчас недоступно.",
+				adaptFailedSave: "Не удалось адаптировать сочетание бокового чата, потому что настройка не сохранилась."
+			},
+			pt: {
+				sectionTitle: "Adaptação do atalho da conversa lateral",
+				sectionDescription: "No macOS Web, os navegadores interceptam o atalho oficial ⌥⌘S da conversa lateral. Com a adaptação automática ativada, cada carregamento de página muda o atalho para ⇧⌘; no máximo uma vez.",
+				autoLabel: "Adaptar automaticamente o atalho da conversa lateral",
+				autoHint: "Recarregue a página para aplicar a alteração. Desativar apenas interrompe adaptações futuras; não desfaz um atalho que já foi alterado.",
+				currentLabel: "Atalho atual da conversa lateral",
+				unset: "Não definido",
+				edit: "Editar atalho",
+				recordPrompt: "Pressione o novo atalho…",
+				recordHint: "Salvo assim que você pressionar uma combinação de teclas. Pressione Esc para cancelar.",
+				cancel: "Cancelar",
+				remove: "Remover atalho",
+				restore: "Restaurar o atalho oficial e desativar a adaptação automática",
+				restoreHint: "O valor oficial ⌥⌘S ainda pode ser interceptado pelo navegador.",
+				statusChecking: "Verificando a configuração de atalhos…",
+				statusApplied: "Adaptado automaticamente durante este carregamento de página.",
+				statusOff: "A adaptação automática está desativada. O atalho da conversa lateral não mudará sozinho no próximo carregamento.",
+				statusPreferenceUnsaved: "Não foi possível salvar o interruptor neste navegador. Ele continua valendo até a página ser fechada.",
+				modifierRequired: "Inclua Command, Ctrl ou Alt na combinação.",
+				reserved: "Esta combinação é reservada pelo sistema ou pela edição de texto.",
+				unsupportedKey: "Esta tecla não é compatível.",
+				unsupportedBrowser: "Este navegador ainda não suporta esta combinação.",
+				occupied: "Já usada por “{command}”. Escolha outra combinação.",
+				saveFailed: "Não foi possível salvar. Tente novamente.",
+				stale: "As configurações de atalhos mudaram. Pressione a combinação novamente.",
+				notReady: "As configurações de atalhos ainda não estão prontas. Tente novamente em instantes.",
+				adaptedNotice: "O atalho da conversa lateral foi alterado de ⌥⌘S para ⇧⌘;, porque os navegadores no macOS interceptam a combinação original.",
+				undoAction: "Desfazer adaptação",
+				editAction: "Editar atalho",
+				openSettings: "Ver configurações de atalhos",
+				undoDone: "O atalho oficial foi restaurado e a adaptação automática foi desativada. A combinação original ainda pode não funcionar no navegador.",
+				undoFailed: "Não foi possível restaurar o atalho oficial. A adaptação automática foi desativada; tente novamente nas configurações do plugin.",
+				adaptFailedOccupied: "Não foi possível adaptar o atalho da conversa lateral: ⇧⌘; já é usado por “{command}”.",
+				adaptFailedUnavailable: "Não foi possível adaptar o atalho da conversa lateral: a combinação de destino não está disponível.",
+				adaptFailedSave: "O atalho da conversa lateral não pôde ser adaptado automaticamente porque a configuração não foi salva."
+			}
 		};
+		//#endregion
+		//#region src/client/sidechat-shortcut-setting.ts
 		/**
-		* Whether a normalized binding is the official Option+Command+S default.
-		* @param binding - current catalog binding.
-		* @returns true for KeyS with Alt+Meta and no other modifier.
-		*/
-		function isBrokenDefault(binding) {
-			return binding.code === "KeyS" && binding.secondCode === void 0 && binding.modifiers.length === 2 && binding.modifiers.includes("alt") && binding.modifiers.includes("meta");
-		}
-		/**
-		* Install the shortcut migration for DSH Web on macOS.
+		* Install the one-shot shortcut adaptation and its settings section for DSH
+		* Web on macOS.
 		* @compat-feature shortcut
-		* @param ctx - Client root carrying the shortcut service.
+		* @param ctx - Client root carrying the shortcut, slot, and locale services.
 		*/
 		function installSidechatShortcutSetting(ctx) {
 			const shortcuts = ctx.shortcuts;
 			if (shortcuts === void 0 || shortcuts.runtime !== "web" || shortcuts.platform !== "macos") return;
-			let applying = false;
-			let disposed = false;
+			for (const [locale, dictionary] of Object.entries(shortcutDictionaries)) ctx.effect(() => ctx.locale.register(SHORTCUT_NS, locale, dictionary), `dsh-sidechat-enhancements: shortcut copy ${locale}`);
+			const t = ctx.locale.bind(SHORTCUT_NS);
+			const controller = new ShortcutAdaptationController(ctx, shortcuts, t);
 			ctx.effect(() => {
-				const sync = () => {
-					if (disposed || applying) return;
-					const config = shortcuts.config.getSnapshot();
-					if (config.status !== "ready") return;
-					const entry = shortcuts.catalog.getSnapshot().find((candidate) => candidate.id === SIDECHAT_COMMAND_ID);
-					if (entry === void 0 || entry.modified || entry.issue !== null || entry.conflicts.length > 0) return;
-					const binding = entry.binding;
-					if (binding === null || binding === void 0 || !isBrokenDefault(binding)) return;
-					const desired = shortcuts.describeBinding(REPLACEMENT_BINDING);
-					if (desired.binding === null || desired.issue !== null || desired.conflicts.length > 0) return;
-					applying = true;
-					shortcuts.edit({
-						type: "set",
-						id: SIDECHAT_COMMAND_ID,
-						binding: REPLACEMENT_BINDING
-					}, config.revision).then((result) => {
-						applying = false;
-						if (disposed) return;
-						if (result.status === "saved") return;
-						if (result.status === "stale") {
-							sync();
-							return;
-						}
-						ctx.logger.warn(`dsh-sidechat-enhancements: could not change the Side conversation shortcut (${result.status})`);
-					}).catch((error) => {
-						applying = false;
-						if (!disposed) ctx.logger.warn(`dsh-sidechat-enhancements: shortcut edit failed (${String(error)})`);
-					});
-				};
-				const offCatalog = shortcuts.catalog.subscribe(sync);
-				const offConfig = shortcuts.config.subscribe(sync);
-				sync();
+				controller.start();
 				return () => {
-					disposed = true;
-					offCatalog();
-					offConfig();
+					controller.dispose();
 				};
-			}, "side-chat: Command+Shift+; side conversation shortcut");
+			}, "side-chat: one-shot Command+Shift+; shortcut adaptation");
+			const section = {
+				controller,
+				shortcuts,
+				t
+			};
+			ctx.effect(() => {
+				setShortcutAdaptationSection(section);
+				return () => {
+					clearShortcutAdaptationSection(section);
+				};
+			}, "side-chat: shortcut adaptation settings source");
 		}
 		//#endregion
 		//#region src/client/compat.client.ts
@@ -6132,11 +7255,14 @@ window.__ModuleLoader__.load({
 			"shortcut": {
 				policy: "optional",
 				mount: installSidechatShortcutSetting,
-				requires: ["shortcuts"],
-				capabilities: { "required": {
-					"shortcuts.config": ["getSnapshot", "subscribe"],
-					"shortcuts.catalog": ["getSnapshot", "subscribe"]
-				} }
+				requires: ["shortcuts", "locale"],
+				capabilities: {
+					"required": {
+						"shortcuts.config": ["getSnapshot", "subscribe"],
+						"shortcuts.catalog": ["getSnapshot", "subscribe"]
+					},
+					"optional": { "pluginNavigation": ["openBundle"] }
+				}
 			},
 			"closed-history": {
 				policy: "optional",
@@ -6207,11 +7333,12 @@ window.__ModuleLoader__.load({
 	},
 	meta: () => ({ stylesheets: {
 		"src/client/install-guide/panel.module.css": { text: () => ".r2hSOW_configPage{gap:28px;min-width:0;display:grid}.r2hSOW_officialPanel{gap:12px;min-width:0;font-size:13px;display:grid}.r2hSOW_officialHeader{grid-template-columns:minmax(0,1fr) auto;align-items:flex-start;gap:16px;display:grid}.r2hSOW_officialTitleGroup{gap:2px;min-width:0;display:grid}.r2hSOW_officialPanel h3{margin:0;font-size:14px;font-weight:600}.r2hSOW_officialPanel p{color:var(--dsw-alias-label-secondary);margin:4px 0 0;line-height:1.6}.r2hSOW_officialPackage{color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere;font-size:11px;font-weight:400;line-height:18px}.r2hSOW_officialCheckArea{flex-wrap:wrap;flex:none;justify-content:flex-end;align-items:center;gap:8px 12px;display:flex}.r2hSOW_officialCheckSuccess,.r2hSOW_officialCheckError{align-items:center;gap:4px;font-size:12px;line-height:18px;display:inline-flex}.r2hSOW_officialCheckSuccess{color:var(--dsw-alias-state-success-primary)}.r2hSOW_officialCheckError{color:var(--dsw-alias-state-error-primary)}.r2hSOW_officialCard{border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);min-width:0}.r2hSOW_officialCard>*+*{border-top:.5px solid var(--dsw-alias-border-l3)}.r2hSOW_officialRow{box-sizing:border-box;flex-wrap:wrap;align-items:center;gap:12px;min-height:64px;padding:16px;display:flex}.r2hSOW_officialRowMain{flex:1;gap:2px;min-width:140px;display:grid}.r2hSOW_officialLabel{color:var(--dsw-alias-label-primary);font-weight:500}.r2hSOW_officialValue{color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}.r2hSOW_officialState,.r2hSOW_officialStateOn{color:var(--dsw-alias-label-secondary)}.r2hSOW_officialStateOn{color:var(--dsw-alias-state-success-primary)}.r2hSOW_officialError{padding:12px 16px;color:var(--dsw-alias-state-error-primary)!important;margin:0!important}@media (width<=560px){.r2hSOW_officialHeader{grid-template-columns:minmax(0,1fr)}}" },
+		"src/client/shortcut-adaptation/panel.module.css": { text: () => "._1eYLdW_panel{gap:14px;min-width:0;padding:4px 0 8px;font-size:13px;display:grid}._1eYLdW_header,._1eYLdW_headingText,._1eYLdW_autoBlock,._1eYLdW_keyCard,._1eYLdW_restoreCopy,._1eYLdW_recorder{gap:4px;min-width:0;display:grid}._1eYLdW_keyCard,._1eYLdW_recorder{gap:12px}._1eYLdW_title{color:var(--dsw-alias-label-primary);margin:0;font-size:14px;font-weight:600;line-height:1.5}._1eYLdW_description,._1eYLdW_hint,._1eYLdW_status,._1eYLdW_warning,._1eYLdW_error{margin:0;line-height:1.6}._1eYLdW_description{color:var(--dsw-alias-label-secondary)}._1eYLdW_autoRow,._1eYLdW_keyRow,._1eYLdW_recorderRow{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;min-width:0;display:flex}._1eYLdW_autoLabel,._1eYLdW_currentLabel{color:var(--dsw-alias-label-primary);font-weight:500}._1eYLdW_hint{color:var(--dsw-alias-label-tertiary);font-size:12px}._1eYLdW_keyCard{border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);padding:12px 14px}._1eYLdW_keyValue,._1eYLdW_actions{flex-wrap:wrap;align-items:center;gap:8px;display:flex}._1eYLdW_unset{color:var(--dsw-alias-label-tertiary)}._1eYLdW_keyBadge{color:var(--dsw-alias-label-secondary)}._1eYLdW_status{color:var(--dsw-alias-label-secondary);font-size:12px}._1eYLdW_warning{color:var(--dsw-alias-state-warn-primary);font-size:12px}._1eYLdW_error{color:var(--dsw-alias-state-error-primary);font-size:12px}._1eYLdW_restoreCopy{justify-items:start}._1eYLdW_recorder{min-width:0}._1eYLdW_recorderRow{justify-content:flex-start}._1eYLdW_recordButton{border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);min-height:30px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;justify-content:center;align-items:center;padding:4px 10px;line-height:20px;display:inline-flex}._1eYLdW_recordButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}._1eYLdW_recordButton:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:1px}._1eYLdW_recordButton:disabled{opacity:.6;cursor:default}._1eYLdW_recordButtonInvalid{border-color:var(--dsw-alias-state-error-primary)}@media (width<=560px){._1eYLdW_autoRow,._1eYLdW_keyRow{align-items:flex-start}}" },
 		"src/client/install-guide/guide.module.css": { text: () => ".e-cn3q_guideDialog.e-cn3q_guideDialog{width:min(500px,100%)}.e-cn3q_guideStatus{background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);align-items:flex-start;gap:10px;padding:12px;font-size:12px;line-height:18px;display:flex}.e-cn3q_guideStatusReady{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, var(--dsw-alias-border-l3))}.e-cn3q_guideStatusIcon{width:22px;height:22px;color:var(--dsw-alias-state-warn-primary);flex:none;justify-content:center;align-items:center;display:inline-flex}.e-cn3q_guideStatusReady .e-cn3q_guideStatusIcon{color:var(--dsw-alias-state-success-primary)}.e-cn3q_guideStatusText{flex-direction:column;gap:3px;min-width:0;display:flex}.e-cn3q_guideStatusText strong{font-size:13px;font-weight:500}.e-cn3q_guideStatusReady .e-cn3q_guideStatusText strong{color:var(--dsw-alias-state-success-primary)}.e-cn3q_guideStatusLabel{color:var(--dsw-alias-label-tertiary)}.e-cn3q_guideVersion{color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}.e-cn3q_guideError{color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere;margin:8px 0 0;font-size:12px;line-height:18px}.e-cn3q_steps{gap:12px;margin:16px 0 0;padding:0;list-style:none;display:grid}.e-cn3q_step{border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);align-items:flex-start;gap:10px;padding:12px;display:flex}.e-cn3q_stepNumber{background:var(--dsw-alias-bg-layer-1);width:22px;height:22px;color:var(--dsw-alias-label-secondary);border-radius:50%;flex:none;justify-content:center;align-items:center;font-size:11px;line-height:22px;display:inline-flex}.e-cn3q_stepBody{flex:1;min-width:0}.e-cn3q_stepHead{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;display:flex}.e-cn3q_stepTitle{flex:160px;font-size:13px;font-weight:500;line-height:22px;display:block}.e-cn3q_stepDetail{font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary)!important;margin:3px 0 0!important}.e-cn3q_checkSuccess,.e-cn3q_checkError{align-items:center;gap:4px;margin-top:6px;font-size:12px;line-height:18px;display:inline-flex}.e-cn3q_checkSuccess{color:var(--dsw-alias-state-success-primary)}.e-cn3q_checkError{color:var(--dsw-alias-state-error-primary)}.e-cn3q_readyActions{justify-content:flex-end;margin-top:16px;display:flex}.e-cn3q_manual{border-top:.5px solid var(--dsw-alias-border-l3);margin-top:14px;padding-top:10px;font-size:12px;line-height:1.55}.e-cn3q_manualSummary{color:var(--dsw-alias-label-secondary);cursor:pointer}.e-cn3q_manualBody{flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:8px;display:flex}.e-cn3q_manualText{flex:260px;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary)!important;margin:0!important}" },
 		"src/client/install-guide/guide-entry.module.css": { text: () => ".EgLPPq_guideEntry{box-sizing:border-box;width:100%;min-height:56px;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 6%, var(--dsw-alias-bg-layer-1));border:.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 40%, var(--dsw-alias-border-l3));border-radius:var(--dsl-guide-entry-radius,var(--dsw-radius-xl));cursor:pointer;align-items:center;gap:14px;padding:14px 20px;display:flex}.EgLPPq_guideEntry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.EgLPPq_guideAction{border:.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);white-space:nowrap;background:var(--dsw-alias-bg-base);border-radius:999px;flex:none;align-items:center;gap:1px;padding:3px 7px 3px 10px;font-size:11px;line-height:18px;display:inline-flex}@media (hover:hover){.EgLPPq_guideEntry:hover{background:var(--dsw-alias-interactive-bg-hover)}}.EgLPPq_guideIcon{width:26px;height:26px;color:var(--dsw-alias-state-warn-primary);flex:none;justify-content:center;align-items:center;display:flex}.EgLPPq_guideText{flex-direction:column;flex:1;gap:3px;min-width:0;display:flex}.EgLPPq_guideTitle{white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:500;line-height:1.4;overflow:hidden}.EgLPPq_guideDescription{color:var(--dsw-alias-label-tertiary);white-space:nowrap;text-overflow:ellipsis;font-size:11px;line-height:1.4;overflow:hidden}" },
 		"src/client/popup-menu/popup-menu-list.module.css": { text: () => ".TuelXa_menuContent{flex-direction:column;min-width:0;display:flex}.TuelXa_listViewport{max-height:calc(5 * var(--dsh-menu-row-height,34px));overscroll-behavior:contain;scrollbar-gutter:stable;--dsh-scrollbar-width:4px;--dsh-scrollbar-track-margin:4px;overflow-y:auto}.TuelXa_listViewport[data-fade-top]:not([data-fade-bottom]){-webkit-mask-image:linear-gradient(#0000,#000 14px);mask-image:linear-gradient(#0000,#000 14px)}.TuelXa_listViewport[data-fade-bottom]:not([data-fade-top]){-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),#0000);mask-image:linear-gradient(#000 calc(100% - 14px),#0000)}.TuelXa_listViewport[data-fade-top][data-fade-bottom]{-webkit-mask-image:linear-gradient(#0000,#000 14px calc(100% - 14px),#0000);mask-image:linear-gradient(#0000,#000 14px calc(100% - 14px),#0000)}.TuelXa_row{position:relative}.TuelXa_rowWithActions{padding-right:64px}.TuelXa_rowIcon{flex:none;justify-content:center;align-items:center;width:14px;height:14px;display:inline-flex}.TuelXa_rowActions{z-index:1;opacity:0;pointer-events:none;gap:2px;padding:0 2px;transition:opacity .1s;display:flex;position:absolute;top:50%;right:4px;transform:translateY(-50%)}.TuelXa_rowActions:hover,.TuelXa_rowActions:focus-within{opacity:1;pointer-events:auto}.TuelXa_row:hover,.TuelXa_row:has(.TuelXa_rowActions:focus-within){background:var(--dsw-alias-interactive-bg-hover-solid);border-radius:var(--dsw-radius-md)}.TuelXa_row:hover button[role=menuitem]:not([data-popup-menu-action]):hover{background:0 0}.TuelXa_row[data-hover-suppressed]:hover{background:0 0}.TuelXa_row[data-hover-suppressed] .TuelXa_rowActions{opacity:0;pointer-events:none}.TuelXa_row button[role=menuitem][data-dsh-automatic-focus]:focus-visible:not(:hover){background:0 0}.TuelXa_rowAction{width:26px;height:26px;color:var(--dsw-alias-label-secondary);border-radius:var(--dsw-radius-sm);cursor:pointer;background:0 0;border:none;flex:none;justify-content:center;align-items:center;padding:0;display:inline-flex}.TuelXa_rowAction>svg{pointer-events:none}.TuelXa_rowAction:hover,.TuelXa_rowAction:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}.TuelXa_rowAction:disabled{opacity:.4;cursor:default}@media (hover:hover){.TuelXa_rowActions{pointer-events:auto}}@media (hover:none){.TuelXa_rowActions{opacity:1;pointer-events:auto}}.TuelXa_label{text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;display:block;overflow:hidden}.TuelXa_editRow{background:var(--dsw-alias-interactive-bg-hover-solid);border-radius:var(--dsw-radius-md)}.TuelXa_editLine{box-sizing:border-box;min-height:var(--dsh-menu-row-height,34px);align-items:center;gap:6px;padding:4px 4px 4px 8px;display:flex}.TuelXa_renameField{flex:auto;align-items:center;min-width:0;height:20px;display:flex;position:relative}.TuelXa_renameField:before{z-index:0;content:\"\";background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);pointer-events:none;position:absolute;inset:-3px -4px}.TuelXa_renameField:focus-within:before{border-color:var(--dsw-alias-border-l4)}.TuelXa_renameField[data-invalid]:before{border-color:var(--dsw-alias-state-error-primary)}.TuelXa_renameInput{cursor:text;z-index:1;box-sizing:border-box;width:100%;min-width:0;height:20px;color:var(--dsw-alias-label-primary);font:inherit;background:0 0;border:0;outline:none;flex:auto;padding:0;font-size:13px;line-height:20px;position:relative}.TuelXa_editActions{flex:none;gap:2px;display:flex}.TuelXa_renameError{color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere;padding:0 8px 5px 30px;font-size:12px;line-height:17px}" },
 		"src/client/sidechat/add-tab-menu.module.css": { text: () => ".mseE9a_menuList{width:min(236px,100vw - 24px);max-width:min(236px,100vw - 24px)}.mseE9a_injectedAddTab{width:28px;height:28px;color:var(--dsw-alias-label-secondary);border-radius:var(--dsw-radius-sm);cursor:pointer;background:0 0;border:none;flex:none;justify-content:center;align-items:center;padding:0;line-height:1;display:flex}.mseE9a_injectedAddTab>svg{pointer-events:none}@media (hover:hover){.mseE9a_injectedAddTab:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}}.mseE9a_injectedAddTab:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);outline:none}" },
-		"src/client/sidechat/activity.module.css": { text: () => ".e60zPW_titleIcon{flex-shrink:0;justify-content:center;align-items:center;width:16px;height:16px;display:inline-flex}.e60zPW_visuallyHidden{clip:rect(0, 0, 0, 0);white-space:nowrap;border:0;width:1px;height:1px;margin:-1px;padding:0;position:absolute;overflow:hidden}.e60zPW_leadingMark{flex:none;justify-content:center;align-items:center;width:16px;height:20px;display:inline-flex}[data-sidechat-row-override]>*{display:none!important}[data-sidechat-row-override=done]:before,[data-sidechat-row-override=error]:before{content:\"\";background:var(--dsw-alias-state-success-primary);border-radius:50%;width:6px;height:6px;display:block}[data-sidechat-row-override=error]:before{background:var(--dsw-alias-state-error-primary)}[data-sidechat-row-override=ongoing]:before{content:\"\";box-sizing:border-box;border:1.5px solid var(--dsw-alias-label-tertiary);border-top-color:var(--dsw-alias-label-primary);border-radius:50%;width:12px;height:12px;animation:1.2s linear infinite e60zPW_sidechat-row-spin;display:block}@keyframes e60zPW_sidechat-row-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){[data-sidechat-row-override=ongoing]:before{animation:none}}.e60zPW_rowHint{background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);height:18px;color:var(--dsw-alias-state-warn-primary);white-space:nowrap;pointer-events:none;border-radius:999px;flex:none;align-items:center;margin:0 6px 0 -6px;padding:0 6px;font-size:11px;font-weight:500;line-height:16px;display:inline-flex}[data-dockkit-add-tab][data-sidechat-activity]{position:relative}[data-dockkit-add-tab][data-sidechat-activity]:after{content:\"\";box-sizing:border-box;pointer-events:none;background:var(--dsw-alias-state-success-primary,#22c55e);width:7px;height:7px;box-shadow:0 0 0 1.5px var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));border-radius:50%;position:absolute;top:3px;right:3px}[data-dockkit-add-tab][data-sidechat-activity=warning]:after{background:var(--dsw-alias-state-warn-primary,#f59e0b)}[data-dockkit-add-tab][data-sidechat-activity=error]:after{background:var(--dsw-alias-state-error-primary,#ef4444)}[data-dockkit-add-tab][data-sidechat-activity=ongoing]:after{border:1.5px solid var(--dsw-alias-label-tertiary,#9ca3af);border-top-color:var(--dsw-alias-label-primary,#6b7280);width:9px;height:9px;box-shadow:none;background:0 0;animation:1.2s linear infinite e60zPW_sidechat-activity-spin;top:2px;right:2px}@keyframes e60zPW_sidechat-activity-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){[data-dockkit-add-tab][data-sidechat-activity=ongoing]:after{animation:none}}" },
+		"src/client/sidechat/activity.module.css": { text: () => ".e60zPW_titleIcon{flex-shrink:0;justify-content:center;align-items:center;width:16px;height:16px;display:inline-flex}.e60zPW_visuallyHidden{clip:rect(0, 0, 0, 0);white-space:nowrap;border:0;width:1px;height:1px;margin:-1px;padding:0;position:absolute;overflow:hidden}.e60zPW_leadingMark{flex:none;justify-content:center;align-items:center;width:16px;height:20px;display:inline-flex}[data-sidechat-row-override]>*{display:none!important}[data-sidechat-row-override=done]:before,[data-sidechat-row-override=error]:before{content:\"\";background:var(--dsw-alias-state-success-primary);border-radius:50%;width:6px;height:6px;display:block}[data-sidechat-row-override=error]:before{background:var(--dsw-alias-state-error-primary)}[data-sidechat-row-override=ongoing]:before{content:\"\";box-sizing:border-box;border:1.5px solid var(--dsw-alias-label-tertiary);border-top-color:var(--dsw-alias-label-primary);border-radius:50%;width:12px;height:12px;animation:1.2s linear infinite e60zPW_sidechat-row-spin;display:block}@keyframes e60zPW_sidechat-row-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){[data-sidechat-row-override=ongoing]:before{animation:none}}.e60zPW_rowHint{background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);height:18px;color:var(--dsw-alias-state-warn-primary);white-space:nowrap;pointer-events:none;border-radius:999px;flex:none;align-items:center;margin:0 6px 0 -6px;padding:0 6px;font-size:11px;font-weight:500;line-height:16px;display:inline-flex}[data-dockkit-add-tab][data-sidechat-activity]{position:relative}[data-dockkit-add-tab][data-sidechat-activity]:after{content:\"\";box-sizing:border-box;pointer-events:none;background:var(--dsw-alias-state-success-primary);width:7px;height:7px;box-shadow:0 0 0 1.5px var(--dsw-alias-bg-layer-1);border-radius:50%;position:absolute;top:3px;right:3px}[data-dockkit-add-tab][data-sidechat-activity=warning]:after{background:var(--dsw-alias-state-warn-primary)}[data-dockkit-add-tab][data-sidechat-activity=error]:after{background:var(--dsw-alias-state-error-primary)}[data-dockkit-add-tab][data-sidechat-activity=ongoing]:after{border:1.5px solid var(--dsw-alias-label-tertiary);border-top-color:var(--dsw-alias-label-primary);width:9px;height:9px;box-shadow:none;background:0 0;animation:1.2s linear infinite e60zPW_sidechat-activity-spin;top:2px;right:2px}@keyframes e60zPW_sidechat-activity-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){[data-dockkit-add-tab][data-sidechat-activity=ongoing]:after{animation:none}}" },
 		"src/client/sidechat/tabs.module.css": { text: () => "[data-sidebar-right-session] [data-dockkit-tab],[data-dockkit-strip-tabs] [data-dockkit-tab]{min-width:136px}" }
 	} })
 });
