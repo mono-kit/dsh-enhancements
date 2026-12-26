@@ -65,3 +65,35 @@ jobs:
           path: artifacts/dsh-compat
           if-no-files-found: warn
           retention-days: 14
+
+  dsh-compat-negative:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Restore DSH target download cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/dsh-compat/npm-cache
+          key: dsh-compat-negative-npm-${{ runner.os }}-${{ hashFiles('packages/*/tests/dsh/targets.json', 'pnpm-lock.yaml') }}
+          restore-keys: dsh-compat-negative-npm-${{ runner.os }}-
+      - name: Ensure Chrome is available for Playwright
+        run: google-chrome --version || chromium --version || chromium-browser --version
+      - name: Run unsupported-DSH degradation scenarios
+        run: pnpm run test:dsh-compat -- --profile negative --out artifacts/dsh-compat-negative
+      - name: Upload negative compatibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-compat-negative-evidence
+          path: artifacts/dsh-compat-negative
+          if-no-files-found: warn
+          retention-days: 14
