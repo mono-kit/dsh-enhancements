@@ -114,16 +114,16 @@
   height: 7px;
   pointer-events: none;
   border-radius: 50%;
-  background: var(--dsw-alias-state-success-primary, #22c55e);
-  box-shadow: 0 0 0 1.5px var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff));
+  background: var(--dsw-alias-state-success-primary);
+  box-shadow: 0 0 0 1.5px var(--dsw-alias-bg-layer-1);
 }
 
 :global([data-dockkit-add-tab][data-sidechat-activity='warning']::after) {
-  background: var(--dsw-alias-state-warn-primary, #f59e0b);
+  background: var(--dsw-alias-state-warn-primary);
 }
 
 :global([data-dockkit-add-tab][data-sidechat-activity='error']::after) {
-  background: var(--dsw-alias-state-error-primary, #ef4444);
+  background: var(--dsw-alias-state-error-primary);
 }
 
 :global([data-dockkit-add-tab][data-sidechat-activity='ongoing']::after) {
@@ -132,8 +132,8 @@
   width: 9px;
   height: 9px;
   background: transparent;
-  border: 1.5px solid var(--dsw-alias-label-tertiary, #9ca3af);
-  border-top-color: var(--dsw-alias-label-primary, #6b7280);
+  border: 1.5px solid var(--dsw-alias-label-tertiary);
+  border-top-color: var(--dsw-alias-label-primary);
   box-shadow: none;
   animation: sidechat-activity-spin 1.2s linear infinite;
 }
