@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工作树管理 · DSH 界面原型</title>
+  <style>
+    :root {
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", monospace;
+      --text: #0f1115;
+      --text-2: #5c636c;
+      --muted: #636b75;
+      --line: #e7e9ee;
+      --line-soft: #eef0f3;
+      --bg-sidebar: #f9fafb;
+      --bg-hover: #fafbfc;
+      --bg-active: #e9ecf0;
+      --blue: #2f5ac8;
+      --blue-bg: #ebf2ff;
+      --amber: #8a540f;
+      --amber-bg: #fdf4e6;
+      --green: #1a7f4b;
+      --green-bg: #eaf7ef;
+      --red: #b42318;
+      --red-bg: #fef3f2;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: #fff;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    svg { display: block; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid rgba(65, 118, 230, .65); outline-offset: 2px; }
+
+    .app { display: flex; height: 100vh; min-height: 680px; background: #fff; overflow: hidden; }
+
+    /* ---------- sidebar ---------- */
+    .sidebar {
+      flex: 0 0 260px;
+      width: 260px;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px 10px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--line-soft);
+      min-height: 0;
+    }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; min-height: 30px; padding: 2px 8px 12px; }
+    .brand-name { font-size: 13px; font-weight: 600; letter-spacing: -.01em; color: #15181d; }
+    .icon-btn {
+      width: 28px; height: 28px; border: none; background: transparent; border-radius: 7px;
+      display: inline-grid; place-items: center; color: #6b7280; padding: 0;
+    }
+    .icon-btn:hover { background: rgba(15, 17, 21, .055); color: #2c323a; }
+    .new-session {
+      width: 100%; height: 36px; display: flex; align-items: center; gap: 8px;
+      padding: 0 10px; background: #fff; border: 1px solid #e3e6eb; border-radius: 10px;
+      font-size: 13px; font-weight: 500; color: #1b1f25; box-shadow: 0 1px 1px rgba(15, 17, 21, .03);
+    }
+    .new-session:hover { background: #fcfcfd; border-color: #d9dde4; }
+    .new-session .shortcut { margin-left: auto; font-size: 12px; color: #8a9099; letter-spacing: 0; }
+    .panels { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+    .panel-row {
+      display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 9px;
+      border-radius: 8px; color: #3d444d; font-size: 13px; text-decoration: none;
+      cursor: pointer; user-select: none;
+    }
+    .panel-row svg { color: #6d7580; flex: 0 0 auto; }
+    .panel-row:hover { background: rgba(15, 17, 21, .04); }
+    .panel-row.is-active { background: var(--bg-active); color: #111418; font-weight: 550; }
+    .panel-row.is-active svg { color: #1b1f25; }
+    .side-divider { height: 1px; background: #eceef2; margin: 12px 6px 2px; }
+    .ws-head { display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 7px; margin-top: 8px; color: #727983; font-size: 12px; }
+    .ws-head-actions { display: flex; align-items: center; gap: 0; }
+    .ws-head .icon-btn { width: 22px; height: 22px; }
+    .ws-list { margin-top: 2px; min-height: 0; overflow: auto; }
+    .workspace-row { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 6px 0 2px; border-radius: 7px; font-size: 13px; font-weight: 550; color: #1c2127; cursor: pointer; }
+    .workspace-row:hover { background: rgba(15, 17, 21, .035); }
+    .ws-chevron { display: inline-flex; color: #8b929c; }
+    .ws-folder { display: inline-flex; color: #727983; }
+    .ws-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sessions { margin: 1px 0 6px 22px; display: flex; flex-direction: column; gap: 1px; }
+    .session-row { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 8px; border-radius: 7px; color: #4d545e; font-size: 13px; cursor: pointer; overflow: hidden; }
+    .session-row:hover { background: rgba(15, 17, 21, .035); }
+    .session-row.is-current { background: var(--bg-active); color: #161a1f; font-weight: 500; }
+    .session-dot { width: 6px; height: 6px; border-radius: 50%; background: #22a565; flex: 0 0 auto; box-shadow: 0 0 0 2px rgba(34, 165, 101, .12); }
+    .session-row .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .session-row .muted-dot { width: 6px; flex: 0 0 auto; }
+    .side-foot { margin-top: auto; padding-top: 12px; }
+    .settings-row { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 9px; border-radius: 8px; border: none; background: transparent; color: #3d444d; font-size: 13px; cursor: pointer; }
+    .settings-row:hover { background: rgba(15, 17, 21, .04); }
+    .settings-row svg { color: #6d7580; }
+
+    /* ---------- main ---------- */
+    .main { flex: 1; min-width: 0; overflow: auto; background: #fff; }
+    .page { width: 100%; max-width: 1120px; margin: 0 auto; padding: 30px 44px 56px; }
+    .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .page-head h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; color: #101318; }
+    .head-actions { display: flex; align-items: center; gap: 8px; }
+    .workspace-picker {
+      display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px;
+      background: #fff; border: 1px solid var(--line); border-radius: 9px; color: #262c33;
+      font-size: 12.5px; font-weight: 500;
+    }
+    .workspace-picker:hover { border-color: #d6dae1; background: #fcfcfd; }
+    .workspace-picker svg { color: #7a828d; }
+    .page-head .icon-btn { border: 1px solid transparent; color: #5e6670; }
+    .page-head .icon-btn:hover { border-color: var(--line); background: #fff; }
+    .summary { margin: 7px 0 0; font-size: 12.5px; color: var(--muted); letter-spacing: .005em; }
+    .toolbar { margin-top: 19px; display: flex; align-items: center; justify-content: space-between; }
+    .filters { display: inline-flex; align-items: center; gap: 2px; padding: 3px; background: #f3f4f6; border-radius: 9px; }
+    .filter {
+      height: 28px; padding: 0 12px; border: none; background: transparent; border-radius: 7px;
+      font-size: 12.5px; font-weight: 500; color: #59606a; white-space: nowrap;
+    }
+    .filter:hover { color: #232930; }
+    .filter.is-active { background: #fff; color: #14181d; font-weight: 550; box-shadow: 0 1px 2px rgba(15, 17, 21, .08), 0 0 0 1px rgba(15, 17, 21, .03); }
+    .filter:disabled { opacity: .55; cursor: default; }
+
+    .list { margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .02); overflow: hidden; }
+    .wt + .wt { border-top: 1px solid var(--line-soft); }
+    .wt.is-open { background: #fff; }
+    .wt-head {
+      display: flex; align-items: flex-start; gap: 9px; min-height: 68px; padding: 13px 16px 13px 13px;
+      cursor: pointer; user-select: none; outline: none; background: #fff;
+    }
+    .wt-head:hover { background: var(--bg-hover); }
+    .wt-head:focus-visible { box-shadow: inset 0 0 0 2px rgba(65, 118, 230, .45); }
+    .caret { margin-top: 4px; color: #7b838d; display: inline-flex; flex: 0 0 auto; transition: transform .16s ease; }
+    .wt.is-open .caret { transform: rotate(90deg); }
+    .wt-main { flex: 1; min-width: 0; }
+    .title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 8px; min-height: 22px; }
+    .branch { font-size: 14px; font-weight: 600; letter-spacing: -.005em; color: #111418; overflow-wrap: anywhere; }
+    .pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; line-height: 1; font-weight: 500; white-space: nowrap; }
+    .st-todo { background: #f1f3f5; color: #4b535d; }
+    .st-progress { background: var(--blue-bg); color: var(--blue); }
+    .st-review { background: var(--amber-bg); color: var(--amber); }
+    .st-done { background: var(--green-bg); color: var(--green); }
+    .use { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+    .use-busy { color: #2e6a4b; }
+    .use-busy .dot { width: 6px; height: 6px; border-radius: 50%; background: #22a565; box-shadow: 0 0 0 2px rgba(34, 165, 101, .13); }
+    .use-idle .ring { width: 6px; height: 6px; border-radius: 50%; border: 1.4px solid #a4abb5; }
+    .use-missing { color: var(--amber); font-weight: 500; }
+    .use-missing svg { flex: 0 0 auto; }
+    .meta-line { margin-top: 6px; display: flex; align-items: center; gap: 6px 7px; font-size: 12px; color: var(--muted); min-height: 24px; flex-wrap: wrap; }
+    .meta-left { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .sep { color: #b3b9c1; }
+    .merged { color: #2f6f50; }
+    .missing-copy { color: var(--amber); }
+    .session-chip {
+      margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 24px;
+      padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: #fff;
+      color: #303740; font-size: 12px; font-weight: 450; white-space: nowrap; max-width: 100%;
+    }
+    .session-chip:hover { border-color: #d4d9e0; background: #f9fafb; }
+    .session-chip svg { color: #7b838d; flex: 0 0 auto; }
+    .session-chip .plus { color: #7b838d; font-variant-numeric: tabular-nums; }
+    .wt-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; padding-top: 2px; min-width: 86px; }
+    .changes { display: inline-flex; align-items: baseline; gap: 7px; font-size: 12.5px; font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .add { color: #1a7f4b; }
+    .del { color: #b42318; }
+    .changes-muted { font-size: 12px; color: var(--muted); font-weight: 450; }
+    .commit-time { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    .wt-body { padding: 3px 20px 16px 44px; background: #fbfcfd; border-top: 1px solid var(--line-soft); }
+    .facts { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+    .fact { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+    .fact-label { flex: 0 0 42px; color: var(--muted); font-size: 12px; }
+    .fact-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .status-select {
+      appearance: none; -webkit-appearance: none; height: 30px; padding: 0 28px 0 11px; border-radius: 8px;
+      border: 1px solid var(--line); background: #fff; color: #303740; font-size: 12.5px; font-weight: 500; cursor: pointer;
+      box-shadow: 0 1px 1px rgba(15, 17, 21, .02);
+    }
+    .status-select:hover { border-color: #d4d9e0; }
+    .status-select.st-progress { background: var(--blue-bg); color: var(--blue); border-color: transparent; }
+    .status-select.st-review { background: var(--amber-bg); color: var(--amber); border-color: transparent; }
+    .status-select.st-done { background: var(--green-bg); color: var(--green); border-color: transparent; }
+    .status-select.st-todo { background: #f1f3f5; color: #4b535d; border-color: transparent; }
+    .status-select.is-none { color: var(--muted); }
+    .select-wrap { position: relative; display: inline-flex; align-items: center; }
+    .select-wrap > svg { position: absolute; right: 9px; pointer-events: none; color: currentColor; opacity: .65; }
+    .note-field {
+      display: flex; align-items: center; gap: 8px; flex: 1; min-width: 160px; max-width: 760px; height: 32px;
+      padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+      box-shadow: 0 1px 1px rgba(15, 17, 21, .02); transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .note-field:focus-within { border-color: rgba(65, 118, 230, .55); box-shadow: 0 0 0 3px rgba(65, 118, 230, .10); }
+    .note-field > svg { color: #8a919b; flex: 0 0 auto; }
+    .note-input { flex: 1; min-width: 0; height: 28px; padding: 0; border: none; outline: none; background: transparent; color: #2f363e; font-size: 12.5px; }
+    .note-input::placeholder { color: #8a919b; }
+    .path { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; flex-wrap: wrap; }
+    .mono { font-family: var(--mono); font-size: 12px; letter-spacing: -.01em; color: #434a54; overflow-wrap: anywhere; }
+    .ghost-btn {
+      display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; border: none; border-radius: 6px;
+      background: transparent; color: #646c76; font-size: 12px;
+    }
+    .ghost-btn:hover { background: #eef0f3; color: #2e353d; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip-row .session-chip { margin-left: 0; }
+    .none { color: var(--muted); font-size: 12px; }
+    .wt-foot { display: flex; align-items: center; gap: 12px; padding-top: 11px; margin-top: 11px; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
+    .warning { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--amber); }
+    .warning svg { flex: 0 0 auto; }
+    .danger-ghost {
+      margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
+      border: 1px solid rgba(180, 35, 24, .24); border-radius: 8px; background: #fff; color: var(--red); font-size: 12.5px; font-weight: 500;
+    }
+    .danger-ghost:hover { background: var(--red-bg); border-color: rgba(180, 35, 24, .36); }
+    .cleanup-ghost {
+      margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
+      border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #3a424c; font-size: 12.5px; font-weight: 500;
+    }
+    .cleanup-ghost:hover { background: #f7f8fa; border-color: #d8dde4; }
+
+    /* ---------- empty ---------- */
+    .empty { margin-top: 14px; padding: 68px 24px 76px; text-align: center; border: 1px solid var(--line); border-radius: 14px; }
+    .empty-icon { width: 40px; height: 40px; margin: 0 auto 14px; display: grid; place-items: center; background: #f3f5f7; border-radius: 11px; color: #5f6772; }
+    .empty h2 { margin: 0; font-size: 15px; font-weight: 600; color: #1a1e24; }
+    .empty p { margin: 7px auto 0; max-width: 440px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+    .empty .btn { margin-top: 16px; }
+
+    /* ---------- loading / error ---------- */
+    .skeleton {
+      display: inline-block; border-radius: 6px;
+      background: linear-gradient(90deg, #eef0f3 25%, #f6f7f9 37%, #eef0f3 63%);
+      background-size: 400% 100%;
+      animation: wt-shimmer 1.4s ease infinite;
+    }
+    @keyframes wt-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+    @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+    .sk-summary { width: 190px; height: 12px; vertical-align: middle; }
+    .skeleton-row { display: flex; align-items: center; gap: 10px; padding: 17px 16px 16px 13px; min-height: 68px; }
+    .skeleton-row .sk-caret { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; }
+    .skeleton-row .sk-main { flex: 1; display: flex; flex-direction: column; gap: 9px; }
+    .skeleton-row .sk-title { width: 32%; height: 13px; }
+    .skeleton-row .sk-meta { width: 46%; height: 11px; }
+    .skeleton-row .sk-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .skeleton-row .sk-chg { width: 56px; height: 11px; }
+    .skeleton-row .sk-time { width: 40px; height: 10px; }
+
+    .error-state { margin-top: 14px; padding: 46px 24px 52px; text-align: center; border: 1px solid var(--line); border-radius: 14px; }
+    .error-icon { width: 40px; height: 40px; margin: 0 auto 14px; display: grid; place-items: center; background: #fdf4e6; border-radius: 11px; color: var(--amber); }
+    .error-state h2 { margin: 0; font-size: 15px; font-weight: 600; color: #1a1e24; }
+    .error-state p { margin: 7px auto 0; max-width: 440px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+    .error-state .btn { margin-top: 16px; }
+
+    /* ---------- buttons ---------- */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid transparent; font-size: 13px; font-weight: 500; white-space: nowrap; }
+    .btn-secondary { background: #fff; border-color: #dde1e7; color: #252b32; }
+    .btn-secondary:hover { background: #f9fafb; border-color: #d1d6de; }
+    .btn-primary { background: #111418; color: #fff; }
+    .btn-danger { background: #d92d20; color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b42318; }
+    .btn-danger:disabled { background: #f0f1f3; color: #9aa1ab; cursor: not-allowed; }
+
+    /* ---------- dialog ---------- */
+    .dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(15, 17, 21, .34); }
+    .dialog {
+      width: min(526px, 100%); max-height: calc(100vh - 48px); overflow: auto; background: #fff; border-radius: 16px;
+      padding: 23px 24px 20px; box-shadow: 0 24px 64px rgba(15, 17, 21, .24), 0 2px 8px rgba(15, 17, 21, .08);
+    }
+    .dialog h2 { margin: 0; font-size: 17px; line-height: 1.4; font-weight: 600; letter-spacing: -.01em; color: #101318; }
+    .dialog .lede { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: #4f5660; }
+    .dialog .dlg-path { margin-top: 7px; color: var(--muted); font-family: var(--mono); font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }
+    .dialog .dlg-path:empty { display: none; }
+    .block-box { margin-top: 18px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfd; padding: 2px 12px 2px; }
+    .block-title { padding: 10px 0 7px; font-size: 12px; font-weight: 500; color: var(--muted); }
+    .block-row { display: flex; align-items: flex-start; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 13px; line-height: 1.5; color: #333a43; }
+    .block-icon { flex: 0 0 auto; margin-top: 2px; color: #8a540f; display: inline-flex; }
+    .block-text { flex: 1; min-width: 0; }
+    .link-btn { flex: 0 0 auto; border: none; background: transparent; padding: 0; color: var(--blue); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+    .link-btn:hover { text-decoration: underline; }
+    .warning-box { margin-top: 18px; display: flex; align-items: flex-start; gap: 8px; padding: 11px 12px; border-radius: 11px; background: #fdf8ef; border: 1px solid #f4e4c8; color: #7a4a12; font-size: 12.5px; line-height: 1.55; }
+    .warning-box > svg { flex: 0 0 auto; margin-top: 2px; }
+    .warning-box > div { flex: 1; min-width: 0; }
+    .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; color: #333a43; cursor: pointer; }
+    .check input { width: 15px; height: 15px; margin: 0; accent-color: #1a1f26; cursor: pointer; }
+    .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+
+    /* ---------- toast ---------- */
+    .toast {
+      position: fixed; left: 50%; top: 40px; transform: translateX(-50%); z-index: 60; pointer-events: none;
+      display: flex; align-items: flex-start; gap: 11px; width: max-content; max-width: min(560px, calc(100vw - 32px));
+      padding: 13px 10px 13px 14px; border-radius: 13px; background: #1c2026; color: #fff;
+      border: 1px solid rgba(255, 255, 255, .09);
+      box-shadow: 0 16px 40px rgba(15, 17, 21, .28), 0 2px 6px rgba(15, 17, 21, .16);
+      animation: toast-in .18s ease-out;
+    }
+    @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+    .toast-icon { flex: 0 0 auto; width: 26px; height: 26px; margin-top: 1px; border-radius: 50%; background: #1e7d4f; color: #fff; display: grid; place-items: center; }
+    .toast-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .toast-title { font-size: 13.5px; font-weight: 600; line-height: 1.45; color: #fff; }
+    .toast-detail { font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, .74); overflow-wrap: anywhere; }
+    .toast-close { flex: 0 0 auto; pointer-events: auto; width: 24px; height: 24px; margin-top: -1px; padding: 0; border: none; border-radius: 6px; background: transparent; color: rgba(255, 255, 255, .65); display: inline-grid; place-items: center; }
+    .toast-close:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+    @media (max-width: 980px) {
+      .sidebar { flex-basis: 228px; width: 228px; }
+      .page { padding: 24px 24px 44px; }
+    }
+    @media (max-width: 760px) {
+      .sidebar { display: none; }
+      .page { padding: 22px 16px 40px; }
+      .wt-side { display: none; }
+      .wt-head { padding-right: 14px; }
+      .wt-body { padding-left: 22px; }
+      .page-head { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="侧栏">
+      <div class="brand-row">
+        <span class="brand-name">DeepSeek Harness</span>
+      </div>
+
+      <button class="new-session" type="button" data-proto="new-session">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.3"/><path d="M8 5.25v5.5M5.25 8h5.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>新会话</span>
+        <span class="shortcut">⌘N</span>
+      </button>
+
+      <nav class="panels" aria-label="全局面板">
+        <div class="panel-row" role="button" tabindex="0" data-proto="plugins">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1.1" stroke="currentColor" stroke-width="1.3"/><rect x="9.5" y="2.5" width="4" height="4" rx="1.1" stroke="currentColor" stroke-width="1.3"/><rect x="2.5" y="9.5" width="4" height="4" rx="1.1" stroke="currentColor" stroke-width="1.3"/><rect x="9.5" y="9.5" width="4" height="4" rx="1.1" stroke="currentColor" stroke-width="1.3"/></svg>
+          <span>插件</span>
+        </div>
+        <div class="panel-row" role="button" tabindex="0" data-proto="schedules">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.8V8l2.1 1.25" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>定时任务</span>
+        </div>
+        <div class="panel-row" role="button" tabindex="0" data-proto="review">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="4.5" cy="12.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="11.5" cy="6" r="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 5v6M11.5 7.5c0 2-1.6 3-4.2 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <span>代码评审</span>
+        </div>
+        <div class="panel-row is-active" role="button" tabindex="0" aria-current="page" data-proto="worktrees">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.7" cy="3.3" r="1.25"/><path d="M3.7 4.55v7.5"/><path d="M3.7 8.1c1.6 0 2.6-1.1 3.1-2.3"/><rect x="7.6" y="2.45" width="6.2" height="5.2" rx="1.2"/><circle cx="3.7" cy="12.5" r="1.25"/></svg>
+          <span>工作树</span>
+        </div>
+      </nav>
+
+      <div class="side-divider"></div>
+      <div class="ws-head">
+        <span>工作区</span>
+        <span class="ws-head-actions">
+          <span class="icon-btn" role="button" tabindex="0" aria-label="搜索" data-proto="search">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.25" stroke="currentColor" stroke-width="1.3"/><path d="m10.3 10.3 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          </span>
+          <span class="icon-btn" role="button" tabindex="0" aria-label="添加工作区" data-proto="add-workspace">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          </span>
+        </span>
+      </div>
+      <div class="ws-list">
+        <div class="workspace-row" role="button" tabindex="0" data-proto="toggle-workspace">
+          <span class="ws-chevron"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="M2.25 4.5 6 8.25l3.75-3.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="ws-folder"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M2.3 4.4c0-.66.54-1.2 1.2-1.2h2.8l1.35 1.5h4.85c.66 0 1.2.54 1.2 1.2v5.7c0 .66-.54 1.2-1.2 1.2H3.5c-.66 0-1.2-.54-1.2-1.2V4.4Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg></span>
+          <span class="ws-name">dsh-side-chat</span>
+        </div>
+        <div class="sessions">
+          <div class="session-row is-current" role="button" tabindex="0" data-proto="session"><span class="session-dot"></span><span class="label">设计工作树管理界面</span></div>
+          <div class="session-row" role="button" tabindex="0" data-proto="session"><span class="muted-dot"></span><span class="label">工作树占用租约设计</span></div>
+          <div class="session-row" role="button" tabindex="0" data-proto="session"><span class="muted-dot"></span><span class="label">修复 ACP 会话恢复</span></div>
+          <div class="session-row" role="button" tabindex="0" data-proto="session"><span class="muted-dot"></span><span class="label">侧聊标题优化</span></div>
+        </div>
+        <div class="workspace-row" role="button" tabindex="0" data-proto="toggle-workspace">
+          <span class="ws-chevron"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="m4.5 2.25 3.75 3.75-3.75 3.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="ws-folder"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M2.3 4.4c0-.66.54-1.2 1.2-1.2h2.8l1.35 1.5h4.85c.66 0 1.2.54 1.2 1.2v5.7c0 .66-.54 1.2-1.2 1.2H3.5c-.66 0-1.2-.54-1.2-1.2V4.4Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg></span>
+          <span class="ws-name">dsh-orca</span>
+        </div>
+      </div>
+
+      <div class="side-foot">
+        <button class="settings-row" type="button" data-proto="settings">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.9v1.5M8 12.6v1.5M1.9 8h1.5M12.6 8h1.5M3.7 3.7l1.05 1.05M11.25 11.25l1.05 1.05M12.3 3.7l-1.05 1.05M4.75 11.25 3.7 12.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <span>设置</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="page">
+        <header class="page-head">
+          <h1>工作树</h1>
+          <div class="head-actions">
+            <button class="workspace-picker" type="button" data-proto="workspace-picker" aria-label="切换工作区">
+              <span>dsh-side-chat</span>
+              <svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="M2.25 4.5 6 8.25l3.75-3.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="icon-btn" type="button" id="refresh" aria-label="刷新" title="刷新">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 3v2.75h-2.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </header>
+        <p class="summary" id="summary"></p>
+        <div class="toolbar">
+          <div class="filters" role="tablist" aria-label="筛选工作树">
+            <button class="filter is-active" type="button" role="tab" aria-selected="true" data-filter="all">全部</button>
+            <button class="filter" type="button" role="tab" aria-selected="false" data-filter="busy">使用中</button>
+            <button class="filter" type="button" role="tab" aria-selected="false" data-filter="dirty">有改动</button>
+            <button class="filter" type="button" role="tab" aria-selected="false" data-filter="missing">缺失</button>
+          </div>
+        </div>
+
+        <section class="list" id="list" aria-label="工作树"></section>
+
+        <div class="empty" id="empty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.7" cy="3.3" r="1.25"/><path d="M3.7 4.55v7.5"/><path d="M3.7 8.1c1.6 0 2.6-1.1 3.1-2.3"/><rect x="7.6" y="2.45" width="6.2" height="5.2" rx="1.2"/><circle cx="3.7" cy="12.5" r="1.25"/></svg>
+          </div>
+          <h2 id="empty-title">这个工作区还没有工作树</h2>
+          <p id="empty-copy">新建会话时勾选“新建工作树”，或让 Agent 在会话里进入一个工作树，它就会出现在这里。</p>
+        </div>
+        <div class="error-state" id="error-state" hidden>
+          <div class="error-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="18" height="18" fill="none"><path d="M8 2.4 14 13H2L8 2.4Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.3v3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.15" r=".8" fill="currentColor"/></svg>
+          </div>
+          <h2>读取工作树失败</h2>
+          <p>无法读取这个工作区的 Git 工作树信息。仓库可能暂时不可用，或没有读取权限。</p>
+          <button class="btn btn-secondary" type="button" data-action="retry">重试</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <div class="dialog-backdrop" id="dialog-backdrop" hidden>
+    <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"></div>
+  </div>
+
+  <script>
+    const IC = {
+      chevron: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M6 3.75 10.25 8 6 12.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      chevronDown: '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="M2.25 4.5 6 8.25l3.75-3.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      chat: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M3 4.25C3 3.56 3.56 3 4.25 3h7.5C12.44 3 13 3.56 13 4.25v5.5c0 .69-.56 1.25-1.25 1.25H8.2L5.4 13v-2H4.25C3.56 11 3 10.44 3 9.75v-5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+      warn: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 2.4 14 13H2L8 2.4Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.3v3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.15" r=".8" fill="currentColor"/></svg>',
+      copy: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><rect x="5.25" y="5.25" width="7.5" height="8" rx="1.4" stroke="currentColor" stroke-width="1.3"/><path d="M10.75 5.25V3.9c0-.77-.62-1.4-1.4-1.4H4.9c-.78 0-1.4.63-1.4 1.4v5.6c0 .78.62 1.4 1.4 1.4h1.35" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+      trash: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M3 4.5h10M6.1 4.5V3.4c0-.5.4-.9.9-.9h2c.5 0 .9.4.9.9v1.1M4.3 4.5l.5 8.1c.03.55.5.98 1.05.98h4.3c.55 0 1.02-.43 1.05-.98l.5-8.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      pencil: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="m10.65 2.95 2.4 2.4M3.2 12.8l.55-2.6 7.05-7.05 2.05 2.05-7.05 7.05-2.6.55Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      check: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="m3.25 8.25 3 3 6.5-6.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      close: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="m3.5 3.5 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+    };
+
+    const STATUS = {
+      'todo': { label: '待办', cls: 'st-todo' },
+      'in-progress': { label: '进行中', cls: 'st-progress' },
+      'review': { label: '待评审', cls: 'st-review' },
+      'done': { label: '已完成', cls: 'st-done' }
+    };
+
+    const state = {
+      items: [
+        {
+          id: 'wt-panel', branch: 'feat/worktree-panel', status: 'in-progress', busy: true,
+          sessions: [{ title: '设计工作树管理界面' }, { title: '评审：工作树面板' }],
+          changes: { files: 3, add: 42, del: 8 }, base: { name: 'main', sha: 'a1b2c3d', ahead: 3, merged: false },
+          time: '2 分钟前', note: '搭好全局面板，等评审反馈后补删除确认。',
+          path: '~/code/dsh-side-chat/.agents/worktrees/feat-worktree-panel', missing: false
+        },
+        {
+          id: 'wt-acp', branch: 'fix/acp-session-resume', status: 'review', busy: false,
+          sessions: [{ title: '修复 ACP 会话恢复' }], changes: null,
+          base: { name: 'main', merged: true }, time: '昨天', note: '',
+          path: '~/code/dsh-side-chat/.agents/worktrees/fix-acp-session-resume', missing: false
+        },
+        {
+          id: 'wt-copy', branch: 'chore/session-list-copy', status: null, busy: false,
+          sessions: [], changes: { files: 2, add: 6, del: 2 },
+          base: { name: 'main', ahead: 1, merged: false }, time: '3 天前', note: '',
+          path: '~/code/dsh-side-chat/.agents/worktrees/chore-session-list-copy', missing: false
+        },
+        {
+          id: 'wt-old', branch: 'experiment/old-sidebar', status: null, busy: false,
+          sessions: [], changes: null, base: null, time: '3 周前', note: '',
+          path: '~/code/dsh-side-chat/.agents/worktrees/experiment-old-sidebar', missing: true
+        }
+      ],
+      filter: 'all',
+      expanded: 'wt-panel',
+      dialogId: null,
+      dirtyAck: false,
+      mode: 'ready'
+    };
+
+    const listEl = document.getElementById('list');
+    const emptyEl = document.getElementById('empty');
+    const emptyTitle = document.getElementById('empty-title');
+    const emptyCopy = document.getElementById('empty-copy');
+    const summaryEl = document.getElementById('summary');
+    const toastEl = document.getElementById('toast');
+    const backdropEl = document.getElementById('dialog-backdrop');
+    const dialogEl = document.getElementById('dialog');
+    const errorEl = document.getElementById('error-state');
+    const filterButtons = [...document.querySelectorAll('.filter')];
+    let toastTimer;
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function escAttr(s) { return esc(s); }
+
+    function showToast(title, detailOrOptions, maybeMs) {
+      let detail = '';
+      let ms = 3200;
+      if (typeof detailOrOptions === 'string') {
+        detail = detailOrOptions;
+        if (typeof maybeMs === 'number') ms = maybeMs;
+      } else if (typeof detailOrOptions === 'number') {
+        ms = detailOrOptions;
+      } else if (detailOrOptions && typeof detailOrOptions === 'object') {
+        detail = detailOrOptions.detail || '';
+        if (typeof detailOrOptions.ms === 'number') ms = detailOrOptions.ms;
+      }
+      toastEl.innerHTML = '<span class="toast-icon" aria-hidden="true">' + IC.check + '</span>' +
+        '<span class="toast-copy"><span class="toast-title">' + esc(title) + '</span>' +
+        (detail ? '<span class="toast-detail">' + esc(detail) + '</span>' : '') + '</span>' +
+        '<button class="toast-close" type="button" data-action="dismiss-toast" aria-label="关闭通知">' + IC.close + '</button>';
+      toastEl.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.hidden = true; }, ms);
+    }
+
+    toastEl.addEventListener('click', (event) => {
+      if (event.target.closest('[data-action="dismiss-toast"]')) {
+        clearTimeout(toastTimer);
+        toastEl.hidden = true;
+      }
+    });
+
+    function matchesFilter(w, filter) {
+      if (filter === 'busy') return w.busy;
+      if (filter === 'dirty') return !!w.changes;
+      if (filter === 'missing') return w.missing;
+      return true;
+    }
+
+    function sessionChip(title, extra = 0) {
+      return '<button class="session-chip" type="button" data-session="' + escAttr(title) + '">' +
+        IC.chat + '<span>' + esc(title) + '</span>' +
+        (extra > 0 ? '<span class="plus">+' + extra + '</span>' : '') +
+        '</button>';
+    }
+
+    function baseText(w) {
+      if (w.missing) return '<span class="missing-copy">目录已不存在</span>';
+      if (!w.base) return '';
+      if (w.base.merged) return '基于 ' + esc(w.base.name) + ' <span class="sep">·</span> <span class="merged">已合入 ' + esc(w.base.name) + '</span>';
+      if (typeof w.base.ahead === 'number') {
+        return '基于 ' + esc(w.base.name) + ' <span class="sep">·</span> 领先 ' + w.base.ahead + ' 个提交';
+      }
+      return '基于 ' + esc(w.base.name);
+    }
+
+    function wtHead(w) {
+      const open = state.expanded === w.id;
+      const statusPill = w.status ? '<span class="pill ' + STATUS[w.status].cls + '">' + STATUS[w.status].label + '</span>' : '';
+      let usage;
+      if (w.missing) usage = '<span class="use use-missing">' + IC.warn + '缺失</span>';
+      else if (w.busy) usage = '<span class="use use-busy"><span class="dot"></span>使用中</span>';
+      else usage = '<span class="use use-idle"><span class="ring"></span>空闲</span>';
+
+      const chip = w.sessions.length > 0 ? sessionChip(w.sessions[0].title, w.sessions.length - 1) : '';
+      const side = '<div class="wt-side">' +
+        (w.changes
+          ? '<div class="changes"><span class="add">+' + w.changes.add + '</span><span class="del">−' + w.changes.del + '</span></div>'
+          : (w.missing ? '' : '<div class="changes changes-muted">无改动</div>')) +
+        '<div class="commit-time">' + esc(w.time) + '</div></div>';
+
+      return '<div class="wt-head" role="button" tabindex="0" aria-expanded="' + open + '">' +
+        '<span class="caret">' + IC.chevron + '</span>' +
+        '<div class="wt-main">' +
+          '<div class="title-line">' +
+            '<span class="branch">' + esc(w.branch) + '</span>' + statusPill + usage +
+          '</div>' +
+          '<div class="meta-line">' +
+            '<span class="meta-left"><span>dsh-side-chat</span><span class="sep">·</span>' + baseText(w) + '</span>' +
+            chip +
+          '</div>' +
+        '</div>' + side + '</div>';
+    }
+
+    function statusSelect(w) {
+      const cls = w.status ? STATUS[w.status].cls : 'is-none';
+      const opt = (value, label) => '<option value="' + value + '"' + ((w.status || '') === value ? ' selected' : '') + '>' + label + '</option>';
+      return '<span class="select-wrap">' +
+        '<select class="status-select ' + cls + '" aria-label="工作树状态" data-id="' + w.id + '">' +
+          opt('', '未设置状态') + opt('todo', '待办') + opt('in-progress', '进行中') + opt('review', '待评审') + opt('done', '已完成') +
+        '</select>' + IC.chevronDown + '</span>';
+    }
+
+    function wtBody(w) {
+      const sessions = w.sessions.length > 0
+        ? w.sessions.map(s => sessionChip(s.title)).join('')
+        : '<span class="none">没有关联会话</span>';
+      const warning = w.changes
+        ? '<div class="warning">' + IC.warn + '<span>有 ' + w.changes.files + ' 个文件未提交（+' + w.changes.add + ' −' + w.changes.del + '），删除会丢失。</span></div>'
+        : '';
+      const action = w.missing
+        ? '<button class="cleanup-ghost" type="button" data-action="delete">清理记录</button>'
+        : '<button class="danger-ghost" type="button" data-action="delete">' + IC.trash + '删除工作树…</button>';
+      return '<div class="wt-body">' +
+        '<div class="facts">' +
+          '<div class="fact"><span class="fact-label">状态</span><span class="fact-value">' + statusSelect(w) + '</span></div>' +
+          '<div class="fact"><span class="fact-label">备注</span><span class="fact-value">' +
+            '<span class="note-field">' + IC.pencil +
+              '<input class="note-input" type="text" aria-label="备注" placeholder="添加备注…" value="' + escAttr(w.note) + '" data-id="' + w.id + '">' +
+            '</span></span></div>' +
+          '<div class="fact"><span class="fact-label">路径</span><span class="fact-value">' +
+            '<span class="path"><span class="mono">' + esc(w.path) + '</span>' +
+              '<button class="ghost-btn" type="button" data-action="copy" data-path="' + escAttr(w.path) + '">' + IC.copy + '复制</button>' +
+            '</span></span></div>' +
+          '<div class="fact"><span class="fact-label">会话</span><span class="fact-value"><span class="chip-row">' + sessions + '</span></span></div>' +
+        '</div>' +
+        '<div class="wt-foot">' + warning + action + '</div>' +
+      '</div>';
+    }
+
+    function wtHtml(w) {
+      const open = state.expanded === w.id;
+      return '<article class="wt' + (open ? ' is-open' : '') + '" data-id="' + w.id + '">' +
+        wtHead(w) + (open ? wtBody(w) : '') + '</article>';
+    }
+
+    function renderSummary() {
+      if (state.mode === 'loading') {
+        summaryEl.innerHTML = '<span class="skeleton sk-summary" aria-hidden="true"></span>';
+        summaryEl.setAttribute('aria-busy', 'true');
+        return;
+      }
+      summaryEl.removeAttribute('aria-busy');
+      if (state.mode === 'error') {
+        summaryEl.textContent = '';
+        return;
+      }
+      const total = state.items.length;
+      if (total === 0) {
+        summaryEl.textContent = '还没有工作树';
+        return;
+      }
+      const busy = state.items.filter(w => w.busy).length;
+      const dirty = state.items.filter(w => !!w.changes).length;
+      summaryEl.textContent = total + ' 个工作树 · ' + busy + ' 个使用中 · ' + dirty + ' 个有改动';
+    }
+
+    function skeletonRows(count) {
+      let html = '';
+      for (let i = 0; i < count; i++) {
+        html += '<div class="wt skeleton-row" aria-hidden="true">' +
+          '<span class="skeleton sk-caret"></span>' +
+          '<div class="sk-main"><span class="skeleton sk-title"></span><span class="skeleton sk-meta"></span></div>' +
+          '<div class="sk-side"><span class="skeleton sk-chg"></span><span class="skeleton sk-time"></span></div>' +
+        '</div>';
+      }
+      return html;
+    }
+
+    function renderList() {
+      if (state.mode === 'loading') {
+        listEl.hidden = false;
+        emptyEl.hidden = true;
+        errorEl.hidden = true;
+        listEl.setAttribute('aria-busy', 'true');
+        listEl.innerHTML = skeletonRows(3);
+        return;
+      }
+      listEl.setAttribute('aria-busy', 'false');
+      if (state.mode === 'error') {
+        listEl.hidden = true;
+        emptyEl.hidden = true;
+        errorEl.hidden = false;
+        return;
+      }
+      errorEl.hidden = true;
+      const visible = state.items.filter(w => matchesFilter(w, state.filter));
+      listEl.innerHTML = visible.map(wtHtml).join('');
+      const none = visible.length === 0;
+      listEl.hidden = none;
+      emptyEl.hidden = !none;
+      if (none) {
+        if (state.items.length === 0) {
+          emptyTitle.textContent = '这个工作区还没有工作树';
+          emptyCopy.textContent = '新建会话时勾选“新建工作树”，或让 Agent 在会话里进入一个工作树，它就会出现在这里。';
+          emptyEl.innerHTML = '<div class="empty-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.7" cy="3.3" r="1.25"/><path d="M3.7 4.55v7.5"/><path d="M3.7 8.1c1.6 0 2.6-1.1 3.1-2.3"/><rect x="7.6" y="2.45" width="6.2" height="5.2" rx="1.2"/><circle cx="3.7" cy="12.5" r="1.25"/></svg></div>' +
+            '<h2 id="empty-title">这个工作区还没有工作树</h2>' +
+            '<p id="empty-copy">新建会话时勾选“新建工作树”，或让 Agent 在会话里进入一个工作树，它就会出现在这里。</p>' +
+            '<button class="btn btn-secondary" type="button" data-proto="new-session">新建会话</button>';
+        } else {
+          emptyEl.innerHTML = '<h2 id="empty-title">没有符合条件的工作树</h2>' +
+            '<p id="empty-copy">换一个筛选条件看看。</p>' +
+            '<button class="btn btn-secondary" type="button" data-action="clear-filter">清除筛选</button>';
+        }
+      }
+    }
+
+    function renderAll() {
+      filterButtons.forEach(button => { button.disabled = state.mode !== 'ready'; });
+      renderSummary();
+      renderList();
+    }
+
+    function toggleExpand(id) {
+      state.expanded = state.expanded === id ? null : id;
+      renderList();
+    }
+
+    function statusLabel(w) {
+      return w.status ? STATUS[w.status].label : '未设置状态';
+    }
+
+    function openDialog(id) {
+      const w = state.items.find(item => item.id === id);
+      if (!w) return;
+      state.dialogId = id;
+      state.dirtyAck = false;
+      renderDialog();
+      backdropEl.hidden = false;
+      requestAnimationFrame(() => {
+        const cancel = dialogEl.querySelector('[data-action="cancel"]');
+        if (cancel) cancel.focus();
+      });
+    }
+
+    function closeDialog() {
+      state.dialogId = null;
+      state.dirtyAck = false;
+      backdropEl.hidden = true;
+      dialogEl.innerHTML = '';
+    }
+
+    function buttonRow(buttons) {
+      return buttons.map(b =>
+        '<button class="' + b.cls + '" type="button" data-action="' + b.action + '"' +
+        (b.id ? ' id="' + b.id + '"' : '') +
+        (b.disabled ? ' disabled' : '') + '>' + b.label + '</button>'
+      ).join('');
+    }
+
+    function renderDialog() {
+      const w = state.items.find(item => item.id === state.dialogId);
+      if (!w) { closeDialog(); return; }
+      const dirty = !!w.changes;
+      let body = '';
+      let footer = '';
+
+      if (w.busy) {
+        const sessionRows = w.sessions.map(s =>
+          '<div class="block-row"><span class="block-icon">' + IC.chat + '</span>' +
+          '<span class="block-text">会话「' + esc(s.title) + '」正在使用此工作树。</span>' +
+          '<button class="link-btn" type="button" data-session="' + escAttr(s.title) + '">打开会话</button></div>'
+        ).join('');
+        const dirtyRow = dirty
+          ? '<div class="block-row"><span class="block-icon">' + IC.warn + '</span>' +
+            '<span class="block-text">有 ' + w.changes.files + ' 个文件未提交（+' + w.changes.add + ' −' + w.changes.del + '），删除会丢失。</span>' +
+            (w.sessions.length > 0 ? '<button class="link-btn" type="button" data-action="view-changes">查看改动</button>' : '') + '</div>'
+          : '';
+        body = '<div class="block-box"><div class="block-title">不能删除</div>' + sessionRows + dirtyRow + '</div>';
+        footer = buttonRow([{ cls: 'btn btn-secondary', action: 'cancel', label: '取消' }]);
+      } else if (w.missing) {
+        footer = buttonRow([
+          { cls: 'btn btn-secondary', action: 'cancel', label: '取消' },
+          { cls: 'btn btn-danger', action: 'confirm', label: '清理记录' }
+        ]);
+      } else if (dirty) {
+        body = '<div class="warning-box">' + IC.warn +
+          '<div>删除后将丢失 ' + w.changes.files + ' 个文件的未提交改动（+' + w.changes.add + ' −' + w.changes.del + '）。</div>' +
+          (w.sessions.length > 0 ? '<button class="link-btn" type="button" data-action="view-changes">查看改动</button>' : '') + '</div>' +
+          '<label class="check"><input type="checkbox" id="dirty-ack"><span>我知道这些改动将丢失</span></label>';
+        footer = buttonRow([
+          { cls: 'btn btn-secondary', action: 'cancel', label: '取消' },
+          { cls: 'btn btn-danger', action: 'confirm', label: '删除工作树', id: 'confirm-delete', disabled: true }
+        ]);
+      } else {
+        footer = buttonRow([
+          { cls: 'btn btn-secondary', action: 'cancel', label: '取消' },
+          { cls: 'btn btn-danger', action: 'confirm', label: '删除工作树', id: 'confirm-delete' }
+        ]);
+      }
+
+      const title = w.missing
+        ? '清理工作树记录「' + esc(w.branch) + '」？'
+        : '删除工作树「' + esc(w.branch) + '」？';
+      const lede = w.missing
+        ? '这个工作树的目录已经不存在了。清理只移除登记记录，不影响分支和提交。'
+        : '将删除这个工作树目录；分支 ' + esc(w.branch) + ' 和它的提交会保留。';
+      const path = '<div class="dlg-path">' + esc(w.path) + '</div>';
+
+      dialogEl.innerHTML = '<h2 id="dialog-title">' + title + '</h2>' +
+        '<p class="lede">' + lede + '</p>' + path + body +
+        '<div class="dlg-foot">' + footer + '</div>';
+
+      const ack = dialogEl.querySelector('#dirty-ack');
+      if (ack) {
+        ack.checked = state.dirtyAck;
+        ack.addEventListener('change', () => {
+          state.dirtyAck = ack.checked;
+          const btn = dialogEl.querySelector('#confirm-delete');
+          if (btn) btn.disabled = !state.dirtyAck;
+        });
+      }
+    }
+
+    function removeWorktree(w) {
+      state.items = state.items.filter(item => item.id !== w.id);
+      if (state.expanded === w.id) state.expanded = state.items.length > 0 ? state.items[0].id : null;
+      closeDialog();
+      renderAll();
+      showToast(w.missing ? '已清理工作树记录' : '已删除工作树', {
+        detail: w.missing ? w.branch : w.branch + ' · 分支仍保留',
+        ms: 5000
+      });
+    }
+
+    function openSession(title) {
+      showToast('原型：打开会话「' + title + '」', 2200);
+    }
+
+    /* list interactions */
+    listEl.addEventListener('click', (event) => {
+      const actionEl = event.target.closest('[data-action]');
+      if (actionEl) {
+        const id = actionEl.closest('.wt')?.dataset.id;
+        const w = state.items.find(item => item.id === id);
+        if (!w) return;
+        if (actionEl.dataset.action === 'delete') { openDialog(id); return; }
+        if (actionEl.dataset.action === 'copy') {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(w.path).catch(() => {});
+          showToast('已复制路径', 1600);
+          return;
+        }
+      }
+      const chip = event.target.closest('[data-session]');
+      if (chip) { openSession(chip.dataset.session); return; }
+      const head = event.target.closest('.wt-head');
+      if (head) toggleExpand(head.closest('.wt').dataset.id);
+    });
+
+    listEl.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const head = event.target.closest('.wt-head');
+      if (!head || event.target !== head) return;
+      event.preventDefault();
+      toggleExpand(head.closest('.wt').dataset.id);
+    });
+
+    listEl.addEventListener('change', (event) => {
+      const target = event.target;
+      if (target.matches('.status-select')) {
+        const w = state.items.find(item => item.id === target.dataset.id);
+        if (!w) return;
+        w.status = target.value || null;
+        renderList();
+        return;
+      }
+      if (target.matches('.note-input')) {
+        const w = state.items.find(item => item.id === target.dataset.id);
+        if (!w) return;
+        w.note = target.value;
+        showToast('备注已保存', 1400);
+      }
+    });
+
+    /* filters */
+    document.querySelectorAll('.filter').forEach(button => {
+      button.addEventListener('click', () => {
+        state.filter = button.dataset.filter;
+        document.querySelectorAll('.filter').forEach(b => {
+          const active = b === button;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        renderList();
+      });
+    });
+
+    /* empty-state clear filter + other proto buttons */
+    document.addEventListener('click', (event) => {
+      const clear = event.target.closest('[data-action="clear-filter"]');
+      if (clear) {
+        state.filter = 'all';
+        document.querySelectorAll('.filter').forEach(b => {
+          const active = b.dataset.filter === 'all';
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        renderList();
+        return;
+      }
+      const retry = event.target.closest('[data-action="retry"]');
+      if (retry) {
+        state.mode = 'ready';
+        renderAll();
+        showToast('已重新读取', 1400);
+        return;
+      }
+      const proto = event.target.closest('[data-proto]');
+      if (proto) {
+        event.preventDefault();
+        const names = {
+          'new-session': '新建会话', 'plugins': '插件', 'schedules': '定时任务', 'review': '代码评审',
+          'worktrees': '工作树', 'search': '搜索', 'add-workspace': '添加工作区',
+          'toggle-workspace': '切换工作区', 'session': '打开会话', 'settings': '设置',
+          'workspace-picker': '切换工作区'
+        };
+        showToast('原型：' + (names[proto.dataset.proto] || '操作') + '（这里不在本次原型范围）', 1800);
+      }
+    });
+
+    /* refresh */
+    document.getElementById('refresh').addEventListener('click', () => {
+      if (state.mode !== 'ready') {
+        state.mode = 'ready';
+        renderAll();
+      }
+      showToast('已刷新', 1400);
+    });
+
+    /* dialog interactions */
+    dialogEl.addEventListener('click', (event) => {
+      const actionEl = event.target.closest('[data-action]');
+      if (actionEl) {
+        const action = actionEl.dataset.action;
+        if (action === 'cancel') { closeDialog(); return; }
+        if (action === 'confirm') {
+          const w = state.items.find(item => item.id === state.dialogId);
+          if (w) removeWorktree(w);
+          return;
+        }
+        if (action === 'view-changes') { showToast('原型：打开该会话的本地改动视图', 2000); return; }
+      }
+      const chip = event.target.closest('[data-session]');
+      if (chip) openSession(chip.dataset.session);
+    });
+
+    backdropEl.addEventListener('click', (event) => {
+      if (event.target === backdropEl) closeDialog();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !backdropEl.hidden) closeDialog();
+    });
+
+    /* prototype deep links: #delete=wt-panel  #filter=dirty */
+    (function initFromHash() {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const shotState = params.get('state');
+      if (shotState === 'empty') {
+        state.items = [];
+        state.expanded = null;
+        state.filter = 'all';
+      } else if (shotState === 'loading') {
+        state.mode = 'loading';
+      } else if (shotState === 'error') {
+        state.mode = 'error';
+      }
+      const filter = params.get('filter');
+      if (filter && document.querySelector('.filter[data-filter="' + filter + '"]')) {
+        state.filter = filter;
+        document.querySelectorAll('.filter').forEach(b => {
+          const active = b.dataset.filter === filter;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+      }
+      renderAll();
+      const deleteId = params.get('delete');
+      if (deleteId) openDialog(deleteId);
+    })();
+  </script>
+</body>
+</html>

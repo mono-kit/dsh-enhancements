@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>会话右侧的工作树摘要 · DSH 界面原型</title>
+  <style>
+    :root {
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", monospace;
+      --text: #0f1115;
+      --muted: #636b75;
+      --line: #e7e9ee;
+      --line-soft: #eef0f3;
+      --bg-sidebar: #f9fafb;
+      --bg-active: #e9ecf0;
+      --blue: #2f5ac8;
+      --blue-bg: #ebf2ff;
+      --amber: #8a540f;
+      --amber-bg: #fdf4e6;
+      --green: #1a7f4b;
+      --red: #b42318;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; background: #fff; color: var(--text); font-family: var(--sans); font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+    button { font: inherit; cursor: pointer; }
+    svg { display: block; }
+    .app { display: flex; height: 100vh; min-height: 680px; overflow: hidden; background: #fff; }
+
+    /* sidebar — same shell as the main prototype */
+    .sidebar { flex: 0 0 260px; width: 260px; display: flex; flex-direction: column; padding: 12px 10px 10px; background: var(--bg-sidebar); border-right: 1px solid var(--line-soft); }
+    .brand-row { display: flex; align-items: center; min-height: 30px; padding: 2px 8px 12px; }
+    .brand-name { font-size: 13px; font-weight: 600; letter-spacing: -.01em; color: #15181d; }
+    .new-session { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #fff; border: 1px solid #e3e6eb; border-radius: 10px; font-size: 13px; font-weight: 500; color: #1b1f25; box-shadow: 0 1px 1px rgba(15,17,21,.03); }
+    .new-session .shortcut { margin-left: auto; font-size: 12px; color: #8a9099; }
+    .panels { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+    .panel-row { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 9px; border-radius: 8px; color: #3d444d; font-size: 13px; }
+    .panel-row svg { color: #6d7580; flex: 0 0 auto; }
+    .panel-row:hover { background: rgba(15,17,21,.04); }
+    .side-divider { height: 1px; background: #eceef2; margin: 12px 6px 2px; }
+    .ws-head { display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 7px; margin-top: 8px; color: #727983; font-size: 12px; }
+    .ws-head-actions { display: flex; align-items: center; }
+    .ws-head svg { color: #7b838d; }
+    .ws-head-actions span { width: 22px; height: 22px; display: inline-grid; place-items: center; }
+    .workspace-row { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 6px 0 2px; border-radius: 7px; font-size: 13px; font-weight: 550; color: #1c2127; }
+    .ws-chevron { display: inline-flex; color: #8b929c; }
+    .ws-folder { display: inline-flex; color: #727983; }
+    .ws-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sessions { margin: 1px 0 6px 22px; display: flex; flex-direction: column; gap: 1px; }
+    .session-row { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 8px; border-radius: 7px; color: #4d545e; font-size: 13px; overflow: hidden; }
+    .session-row.is-current { background: var(--bg-active); color: #161a1f; font-weight: 500; }
+    .session-dot { width: 6px; height: 6px; border-radius: 50%; background: #22a565; flex: 0 0 auto; box-shadow: 0 0 0 2px rgba(34,165,101,.12); }
+    .session-row .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .muted-dot { width: 6px; flex: 0 0 auto; }
+    .side-foot { margin-top: auto; padding-top: 12px; }
+    .settings-row { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 9px; border-radius: 8px; border: none; background: transparent; color: #3d444d; font-size: 13px; }
+    .settings-row svg { color: #6d7580; }
+
+    /* chat shell */
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff; min-height: 0; }
+    .chat-topbar { flex: 0 0 52px; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px 0 24px; }
+    .chat-title { font-size: 13px; font-weight: 550; color: #2a3038; letter-spacing: -.005em; }
+    .topbar-actions { display: flex; align-items: center; gap: 4px; }
+    .icon-btn { width: 30px; height: 30px; border: none; background: transparent; border-radius: 8px; display: inline-grid; place-items: center; color: #606873; padding: 0; }
+    .icon-btn:hover { background: #f2f4f6; color: #262c33; }
+    .icon-btn.is-on { background: #eef0f3; color: #1e242b; }
+    .chat-body { position: relative; flex: 1; min-height: 0; padding: 4px 352px 0 40px; }
+    .conversation { max-width: 760px; margin: 0 auto; height: 100%; display: flex; flex-direction: column; }
+    .messages { flex: 1; overflow: hidden; padding: 24px 0 24px; }
+    .msg-user { width: fit-content; max-width: 460px; margin-left: auto; padding: 10px 14px; border-radius: 14px 14px 5px 14px; background: #f4f5f7; color: #1e242b; font-size: 13.5px; line-height: 1.55; }
+    .msg-assistant { margin-top: 22px; max-width: 620px; color: #232930; font-size: 13.5px; line-height: 1.7; }
+    .msg-assistant p { margin: 0; }
+    .msg-assistant p + p { margin-top: 10px; }
+    .artifact { display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; color: #4c545e; font-size: 12px; }
+    .artifact svg { color: #78808a; }
+    .artifact .mono { font-family: var(--mono); font-size: 11.5px; color: #3d444d; }
+    .artifact .changed { color: var(--green); }
+    .composer { padding: 4px 0 18px; }
+    .composer-box { border: 1px solid #e1e5ea; border-radius: 16px; background: #fff; box-shadow: 0 2px 8px rgba(15,17,21,.04); padding: 13px 14px 10px; }
+    .composer-placeholder { color: #8a919b; font-size: 13.5px; }
+    .composer-bar { display: flex; align-items: center; gap: 8px; margin-top: 15px; }
+    .composer-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 7px; color: #5f6671; font-size: 12px; }
+    .composer-chip:hover { background: #f4f5f7; }
+    .composer-chip svg { color: #7b838d; }
+    .composer-send { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: #111418; color: #fff; display: grid; place-items: center; }
+
+    /* session panel */
+    .session-panel { position: absolute; top: 8px; right: 8px; width: 320px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(15,17,21,.08), 0 1px 2px rgba(15,17,21,.04); padding: 10px 8px 9px; }
+    .section-title { padding: 3px 8px 7px; font-size: 12px; font-weight: 500; color: var(--muted); }
+    .env-row { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 6px; border-radius: 6px; font-size: 13px; color: #1b1f25; }
+    .env-row:hover { background: #f6f7f9; }
+    .row-icon { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; color: #6f7680; }
+    .row-body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+    .row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-note { flex: 0 0 auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .row-menu { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; color: #7b838d; border-radius: 5px; }
+    .row-menu:hover { background: #eef0f3; color: #3d444d; }
+    .changes { display: inline-flex; align-items: baseline; gap: 6px; font-size: 12px; font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .add { color: #1a7f4b; }
+    .del { color: #b42318; }
+
+    .summary-row { align-items: flex-start; min-height: 46px; padding-top: 4px; padding-bottom: 5px; }
+    .summary-row .row-icon { margin-top: 2px; }
+    .summary-row .row-body { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+    .summary-line { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+    .summary-line .label { font-size: 13px; color: #1b1f25; }
+    .pill { display: inline-flex; align-items: center; height: 21px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; line-height: 1; }
+    .st-progress { background: var(--blue-bg); color: var(--blue); }
+    .summary-note { max-width: 100%; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-link { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 1px; border: none; background: transparent; padding: 0; margin-top: 4px; color: var(--blue); font-size: 12px; font-weight: 500; white-space: nowrap; }
+    .row-link:hover { text-decoration: underline; }
+
+    @media (max-width: 1080px) {
+      .chat-body { padding-right: 24px; }
+      .session-panel { position: static; width: auto; margin: 16px 24px 24px; align-self: flex-start; }
+      .chat-body { display: flex; flex-direction: column; }
+      .conversation { order: 1; width: 100%; flex: 1; min-height: 0; }
+    }
+    @media (max-width: 760px) { .sidebar { display: none; } .chat-body { padding-left: 16px; padding-right: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="侧栏">
+      <div class="brand-row"><span class="brand-name">DeepSeek Harness</span></div>
+      <button class="new-session" type="button">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.3"/><path d="M8 5.25v5.5M5.25 8h5.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>新会话</span><span class="shortcut">⌘N</span>
+      </button>
+      <nav class="panels" aria-label="全局面板">
+        <div class="panel-row"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1.1" stroke="currentColor" stroke-width="1.3"/><rect x="9.5" y="2.5" width="4" height="4" rx="1.1" stroke="currentColor" stroke-width="1.3"/><rect x="2.5" y="9.5" width="4" height="4" rx="1.1" stroke="currentColor" stroke-width="1.3"/><rect x="9.5" y="9.5" width="4" height="4" rx="1.1" stroke="currentColor" stroke-width="1.3"/></svg><span>插件</span></div>
+        <div class="panel-row"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.8V8l2.1 1.25" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>定时任务</span></div>
+        <div class="panel-row"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="4.5" cy="12.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="11.5" cy="6" r="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 5v6M11.5 7.5c0 2-1.6 3-4.2 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>代码评审</span></div>
+        <div class="panel-row"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.7" cy="3.3" r="1.25"/><path d="M3.7 4.55v7.5"/><path d="M3.7 8.1c1.6 0 2.6-1.1 3.1-2.3"/><rect x="7.6" y="2.45" width="6.2" height="5.2" rx="1.2"/><circle cx="3.7" cy="12.5" r="1.25"/></svg><span>工作树</span></div>
+      </nav>
+      <div class="side-divider"></div>
+      <div class="ws-head"><span>工作区</span><span class="ws-head-actions">
+        <span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.25" stroke="currentColor" stroke-width="1.3"/><path d="m10.3 10.3 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+        <span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+      </span></div>
+      <div>
+        <div class="workspace-row"><span class="ws-chevron"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="M2.25 4.5 6 8.25l3.75-3.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ws-folder"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M2.3 4.4c0-.66.54-1.2 1.2-1.2h2.8l1.35 1.5h4.85c.66 0 1.2.54 1.2 1.2v5.7c0 .66-.54 1.2-1.2 1.2H3.5c-.66 0-1.2-.54-1.2-1.2V4.4Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg></span><span class="ws-name">dsh-side-chat</span></div>
+        <div class="sessions">
+          <div class="session-row is-current"><span class="session-dot"></span><span class="label">设计工作树管理界面</span></div>
+          <div class="session-row"><span class="muted-dot"></span><span class="label">工作树占用租约设计</span></div>
+          <div class="session-row"><span class="muted-dot"></span><span class="label">修复 ACP 会话恢复</span></div>
+          <div class="session-row"><span class="muted-dot"></span><span class="label">侧聊标题优化</span></div>
+        </div>
+        <div class="workspace-row"><span class="ws-chevron"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="m4.5 2.25 3.75 3.75-3.75 3.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ws-folder"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M2.3 4.4c0-.66.54-1.2 1.2-1.2h2.8l1.35 1.5h4.85c.66 0 1.2.54 1.2 1.2v5.7c0 .66-.54 1.2-1.2 1.2H3.5c-.66 0-1.2-.54-1.2-1.2V4.4Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg></span><span class="ws-name">dsh-orca</span></div>
+      </div>
+      <div class="side-foot">
+        <button class="settings-row" type="button"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.9v1.5M8 12.6v1.5M1.9 8h1.5M12.6 8h1.5M3.7 3.7l1.05 1.05M11.25 11.25l1.05 1.05M12.3 3.7l-1.05 1.05M4.75 11.25 3.7 12.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>设置</span></button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="chat-topbar">
+        <span class="chat-title">设计工作树管理界面</span>
+        <div class="topbar-actions">
+          <button class="icon-btn is-on" type="button" aria-label="隐藏会话信息面板" title="会话信息">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2.4" stroke="currentColor" stroke-width="1.4"/><path d="M12.5 4.5v11" stroke="currentColor" stroke-width="1.4"/></svg>
+          </button>
+          <button class="icon-btn" type="button" aria-label="更多">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="5" cy="10" r="1.1" fill="currentColor"/><circle cx="10" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="chat-body">
+        <section class="conversation" aria-label="对话">
+          <div class="messages">
+            <div class="msg-user">把工作树的全局面板先做出来，状态和备注要有。</div>
+            <div class="msg-assistant">
+              <p>全局面板已经就位：可以筛选、展开工作树，改状态和备注，删除前会先检查占用和未提交改动。</p>
+              <p>右侧的「环境」里也加上了当前工作树的摘要——点「在面板中查看」就能回到工作树清单。</p>
+              <div class="artifact">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 2.5h5l3 3v8H4v-11Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 2.5v3h3" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+                <span class="mono">prototypes/worktree-manager/index.html</span>
+                <span class="changed">已更新</span>
+              </div>
+            </div>
+          </div>
+          <div class="composer">
+            <div class="composer-box">
+              <div class="composer-placeholder">给 DeepSeek Harness 发消息…</div>
+              <div class="composer-bar">
+                <span class="composer-chip">deepseek-v4-pro
+                  <svg viewBox="0 0 12 12" width="11" height="11" fill="none" aria-hidden="true"><path d="M2.25 4.5 6 8.25l3.75-3.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="composer-chip">标准模式</span>
+                <span class="composer-send" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="15" height="15" fill="none"><path d="M8 12.5V4M4.5 7.5 8 4l3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="session-panel" aria-label="会话信息面板">
+          <section>
+            <div class="section-title">环境</div>
+            <div class="env-row">
+              <span class="row-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M2.3 4.4c0-.66.54-1.2 1.2-1.2h2.8l1.35 1.5h4.85c.66 0 1.2.54 1.2 1.2v5.7c0 .66-.54 1.2-1.2 1.2H3.5c-.66 0-1.2-.54-1.2-1.2V4.4Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg></span>
+              <span class="row-body"><span class="row-name">dsh-side-chat</span></span>
+              <span class="row-menu" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg></span>
+            </div>
+            <div class="env-row">
+              <span class="row-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><circle cx="4" cy="3.6" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="4" cy="12.4" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="5.6" r="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.2v5.6M12 7.2c0 2.3-2.2 3.1-4.8 3.1H4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+              <span class="row-body"><span class="row-name">feat/worktree-panel</span></span>
+              <span class="row-note">工作树</span>
+              <span class="row-menu" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg></span>
+            </div>
+
+            <div class="env-row summary-row">
+              <span class="row-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.7" cy="3.3" r="1.25"/><path d="M3.7 4.55v7.5"/><path d="M3.7 8.1c1.6 0 2.6-1.1 3.1-2.3"/><rect x="7.6" y="2.45" width="6.2" height="5.2" rx="1.2"/><circle cx="3.7" cy="12.5" r="1.25"/></svg></span>
+              <span class="row-body">
+                <span class="summary-line"><span class="label">工作树</span><span class="pill st-progress">进行中</span></span>
+                <span class="summary-note">搭好全局面板，等评审反馈后补删除确认。</span>
+              </span>
+              <button class="row-link" type="button">在面板中查看
+                <svg viewBox="0 0 12 12" width="11" height="11" fill="none" aria-hidden="true"><path d="m4.5 2.25 3.75 3.75-3.75 3.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+
+            <div class="env-row">
+              <span class="row-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M5.5 4.5h6M5.5 8h6M5.5 11.5h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M2.6 4.5h.01M2.6 8h.01M2.6 11.5h.01" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span>
+              <span class="row-body"><span class="row-name">3 个文件</span></span>
+              <span class="changes"><span class="add">+42</span><span class="del">−8</span></span>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
