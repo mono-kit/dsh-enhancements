@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   compareVersions, isDshVersionSupported, isValidVersion,
-} from '../../../libs/dsh-release/lib/semver.js'
+} from './semver.mjs'
 
 const DSH_PACKAGE = '@deepseek-ai/dsh'
 
@@ -25,9 +25,52 @@ export function discoverRuntimePackages(root) {
     .map(dir => {
       const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
       const support = JSON.parse(readFileSync(join(dir, 'support.json'), 'utf8'))
-      return { name: manifest.name, version: manifest.version, dir, support }
+      return {
+        name: manifest.name,
+        version: manifest.version,
+        dir,
+        support,
+        negativeTargets: readNegativeTargets(dir),
+      }
     })
     .sort((left, right) => left.name.localeCompare(right.name))
+}
+
+/**
+ * Read a package's optional unsupported-target test configuration. This is
+ * deliberately separate from support.json: negative targets verify graceful
+ * degradation and never widen the published support range.
+ * @param packageDir package directory.
+ * @returns negative DSH target versions, or an empty array when unconfigured.
+ */
+export function readNegativeTargets(packageDir) {
+  const targetsPath = join(packageDir, 'tests', 'dsh', 'targets.json')
+  if (!existsSync(targetsPath)) return []
+  const raw = JSON.parse(readFileSync(targetsPath, 'utf8'))
+  const negative = raw?.negative ?? []
+  if (!Array.isArray(negative)) throw new Error(`${targetsPath}: "negative" must be an array`)
+  for (const version of negative) {
+    if (typeof version !== 'string' || !isValidVersion(version)) {
+      throw new Error(`${targetsPath}: invalid negative DSH version: ${String(version)}`)
+    }
+  }
+  return [...new Set(negative)].sort(compareVersions)
+}
+
+/**
+ * Decide whether a scenario applies to a supported or unsupported target.
+ * Unsupported scenarios are never counted as evidence for the supported range.
+ * @param scenario scenario default export.
+ * @param options.negative whether the target is an intentional negative target.
+ * @returns true when the scenario should run for the target.
+ */
+export function scenarioAppliesToTarget(scenario, { negative = false } = {}) {
+  const scope = scenario.scope ?? 'supported'
+  if (!['supported', 'unsupported', 'all'].includes(scope)) {
+    throw new Error(`scenario ${scenario.id}: scope must be supported, unsupported or all, got ${scope}`)
+  }
+  if (scope === 'all') return true
+  return (scope === 'unsupported') === negative
 }
 
 /**
@@ -35,15 +78,28 @@ export function discoverRuntimePackages(root) {
  * @param options.support support.json contents.
  * @param options.versions all published DSH versions.
  * @param options.profile `pr` keeps baseline and newest supported; `full` keeps every supported version.
+ * @param options.negativeTargets out-of-range versions from tests/dsh/targets.json.
  * @param options.explicit explicitly requested DSH versions, if any.
  * @returns sorted unique semver target strings.
  */
-export function resolveTargets({ support, versions, profile = 'pr', explicit = [] }) {
+export function resolveTargets({ support, versions, profile = 'pr', negativeTargets = [], explicit = [] }) {
   if (explicit.length > 0) {
     for (const version of explicit) {
       if (!isValidVersion(version)) throw new Error(`invalid explicit DSH version: ${version}`)
     }
     return [...new Set(explicit)].sort(compareVersions)
+  }
+  if (profile === 'negative') {
+    const targets = [...new Set(negativeTargets)]
+    for (const version of targets) {
+      if (typeof version !== 'string' || !isValidVersion(version)) {
+        throw new Error(`invalid negative DSH version: ${String(version)}`)
+      }
+    }
+    if (targets.length === 0) {
+      throw new Error('negative profile requires tests/dsh/targets.json with a non-empty "negative" array')
+    }
+    return targets.sort(compareVersions)
   }
   const range = support?.dsh?.supportedRange
   const baseline = support?.dsh?.baseline
@@ -100,6 +156,7 @@ export async function resolvePackagePlan({ packageInfo, versions, profile, expli
     support: packageInfo.support,
     versions,
     profile,
+    negativeTargets: packageInfo.negativeTargets ?? [],
     explicit,
   })
   const requiredPlugins = []
@@ -122,6 +179,10 @@ export async function resolvePackagePlan({ packageInfo, versions, profile, expli
     packageInfo,
     targets: dshTargets.map(dshVersion => ({
       dshVersion,
+      negative: profile === 'negative'
+        || (explicit.length > 0
+          && typeof packageInfo.support?.dsh?.supportedRange === 'string'
+          && !isDshVersionSupported(dshVersion, packageInfo.support.dsh.supportedRange)),
       requiredPlugins: requiredPlugins
         .filter(plugin => plugin.dshVersion === dshVersion)
         .map(({ name, version, minimumVersion }) => ({ name, version, minimumVersion })),

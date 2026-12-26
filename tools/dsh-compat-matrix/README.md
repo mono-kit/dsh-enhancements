@@ -9,12 +9,17 @@ The package owns:
 
 - resolving each package's `support.json` into concrete DSH and companion-plugin
   versions;
-- packing the current package and booting exact versioned DSH Web clients in
-  isolated temporary `DSH_HOME` directories;
+- packing the current package and its local workspace dependency closure, then
+  booting exact versioned DSH Web clients in isolated temporary `DSH_HOME`
+  directories;
 - a deterministic local OpenAI-compatible mock model for package scenarios;
 - Playwright-driven scenario execution, screenshots and reports;
 - publishing the summary image to the public `ci-artifacts` branch and updating
   one PR comment.
+
+The package test suite includes a coverage gate over each runtime package's
+generated compat features, so a declared feature without a `tests/dsh` scenario
+fails the normal test run.
 
 ```sh
 # From the repository root, run the PR-profile targets for one package
@@ -25,8 +30,10 @@ pnpm --filter @monozx/dsh-compat-matrix test
 ```
 
 Package scenarios live under each enhancement package's `tests/dsh/` directory
-as `*.spec.mjs` files. No per-package config file is needed: `support.json` is
-the version policy, and the directory/suffix convention is the test discovery
-rule. See [docs/compatibility-testing.md](../../docs/compatibility-testing.md)
-for the scenario contract, support-policy resolution, CI schedule and safe PR
-evidence publishing flow.
+as `*.spec.mjs` files. `support.json` is the version policy; an optional
+`tests/dsh/targets.json` (`{"negative": ["0.4.0-alpha.1"]}`) supplies
+intentionally unsupported targets for the `negative` profile. Scenarios with
+`scope: 'unsupported'` run only on those targets. See
+[docs/compatibility-testing.md](../../docs/compatibility-testing.md) for the
+scenario contract, support-policy resolution, CI schedule and safe PR evidence
+publishing flow.

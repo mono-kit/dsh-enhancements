@@ -38,7 +38,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/dsh-compat-matrix.test.mjs"
+    "test": "node --test tests/dsh-compat-matrix.test.mjs tests/coverage.test.mjs"
   },
   "publishConfig": {
     "access": "public"

@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import {
   DSH_PACKAGE, discoverRuntimePackages, fetchPublishedVersions, resolvePackagePlan,
+  scenarioAppliesToTarget,
 } from './matrix.mjs'
 import { startMockLlm } from './mock-llm.mjs'
 import { captureReportImage, writeReports } from './report.mjs'
@@ -89,17 +90,97 @@ async function loadScenarios(packageDir, scenarioIds) {
   return scenarios
 }
 
-async function packPackage({ root, packageInfo, packDir, env }) {
+function workspacePackageMap(root) {
+  const packages = new Map()
+  for (const group of ['packages', 'libs', 'tools']) {
+    const groupDir = join(root, group)
+    if (!existsSync(groupDir)) continue
+    for (const entry of readdirSync(groupDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const dir = join(groupDir, entry.name)
+      const manifestPath = join(dir, 'package.json')
+      if (!existsSync(manifestPath)) continue
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      packages.set(manifest.name, { name: manifest.name, version: manifest.version, dir, manifest })
+    }
+  }
+  return packages
+}
+
+function workspaceDependencyClosure(packageMap, rootName) {
+  const closure = new Map()
+  const visit = name => {
+    if (closure.has(name)) return
+    const packageInfo = packageMap.get(name)
+    if (packageInfo === undefined) return
+    closure.set(name, packageInfo)
+    for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+      for (const dependency of Object.keys(packageInfo.manifest[field] ?? {})) {
+        if (packageMap.has(dependency)) visit(dependency)
+      }
+    }
+  }
+  visit(rootName)
+  return [...closure.values()].sort((left, right) => left.name.localeCompare(right.name))
+}
+
+async function packOnePackage({ root, packageName, packDir, env }) {
   mkdirSync(packDir, { recursive: true })
+  const before = new Set(readdirSync(packDir))
   const result = await runCommand(pnpmCommand, [
-    '--filter', packageInfo.name, 'pack', '--pack-destination', packDir,
+    '--filter', packageName, 'pack', '--pack-destination', packDir,
   ], { cwd: root, env, timeoutMs: 120000 })
   if (result.code !== 0) {
-    throw new Error(`pack failed for ${packageInfo.name}:\n${(result.stderr || result.stdout).slice(-2000)}`)
+    throw new Error(`pack failed for ${packageName}:\n${(result.stderr || result.stdout).slice(-2000)}`)
   }
-  const tarball = readdirSync(packDir).find(name => name.endsWith('.tgz'))
-  if (tarball === undefined) throw new Error(`pack produced no tarball for ${packageInfo.name}`)
+  const tarball = readdirSync(packDir).find(name => name.endsWith('.tgz') && !before.has(name))
+  if (tarball === undefined) throw new Error(`pack produced no tarball for ${packageName}`)
   return join(packDir, tarball)
+}
+
+async function rewriteTarballWorkspaceDependencies(tarball, tarballs) {
+  const temp = mkdtempSync(join(tmpdir(), 'dsh-compat-tarball-'))
+  try {
+    const extracted = await runCommand('tar', ['-xzf', tarball, '-C', temp], { timeoutMs: 60000 })
+    if (extracted.code !== 0) {
+      throw new Error(`could not extract ${tarball}:\n${(extracted.stderr || extracted.stdout).slice(-1000)}`)
+    }
+    const manifestPath = join(temp, 'package', 'package.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+      for (const dependency of Object.keys(manifest[field] ?? {})) {
+        const dependencyTarball = tarballs.get(dependency)
+        if (dependencyTarball !== undefined) manifest[field][dependency] = `file:${dependencyTarball}`
+      }
+    }
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+    const packed = await runCommand('tar', ['-czf', tarball, '-C', temp, 'package'], {
+      timeoutMs: 60000,
+      env: { COPYFILE_DISABLE: '1' },
+    })
+    if (packed.code !== 0) {
+      throw new Error(`could not rewrite ${tarball}:\n${(packed.stderr || packed.stdout).slice(-1000)}`)
+    }
+  } finally {
+    rmSync(temp, { recursive: true, force: true })
+  }
+}
+
+async function packWorkspaceClosure({ root, packageInfo, packDir, env }) {
+  const packageMap = workspacePackageMap(root)
+  const closure = workspaceDependencyClosure(packageMap, packageInfo.name)
+  const tarballs = new Map()
+  for (const dependency of closure) {
+    tarballs.set(dependency.name, await packOnePackage({
+      root, packageName: dependency.name, packDir, env,
+    }))
+  }
+  for (const tarball of tarballs.values()) {
+    await rewriteTarballWorkspaceDependencies(tarball, tarballs)
+  }
+  const targetTarball = tarballs.get(packageInfo.name)
+  if (targetTarball === undefined) throw new Error(`no tarball packed for ${packageInfo.name}`)
+  return targetTarball
 }
 
 async function runDshCommand({ dshVersion, args, dshHome, npmCache, cwd, extraEnv = {}, timeoutMs = 180000 }) {
@@ -259,13 +340,17 @@ async function runOneScenario({ scenario, server, browser, target, packageInfo, 
     page.setDefaultTimeout(20000)
     page.on('pageerror', error => { pageErrors.push(String(error?.message ?? error)) })
     page.on('console', message => {
-      if (message.type() === 'error') consoleErrors.push(message.text())
+      if (message.type() !== 'error') return
+      const text = message.text()
+      const ignored = (scenario.ignoreConsoleErrors ?? []).some(pattern =>
+        pattern instanceof RegExp ? pattern.test(text) : new RegExp(pattern).test(text))
+      if (!ignored) consoleErrors.push(text)
     })
     await page.goto(server.url, { waitUntil: 'domcontentloaded', timeout: 30000 })
     await dismissStartupNotice(page)
-    const screenshot = async (id, label) => {
+    const screenshot = async (id, label, targetPage = page) => {
       const file = join(screenshotsDir, `${safeSegment(id)}.png`)
-      await page.screenshot({ path: file, fullPage: false })
+      await targetPage.screenshot({ path: file, fullPage: false })
       const rel = toPosix(relative(outDir, file))
       screenshots.push({ id, label: label ?? id, path: rel })
       return rel
@@ -276,6 +361,7 @@ async function runOneScenario({ scenario, server, browser, target, packageInfo, 
       await Promise.race([
         scenario.run({
           page,
+          url: server.url,
           browser,
           target,
           packageInfo,
@@ -303,6 +389,7 @@ async function runOneScenario({ scenario, server, browser, target, packageInfo, 
       packageName: packageInfo.name,
       packageVersion: packageInfo.version,
       dshVersion: target.dshVersion,
+      negative: target.negative === true,
       requiredPlugins: target.requiredPlugins,
       scenarioId: scenario.id,
       feature: scenario.feature,
@@ -319,6 +406,7 @@ async function runOneScenario({ scenario, server, browser, target, packageInfo, 
       packageName: packageInfo.name,
       packageVersion: packageInfo.version,
       dshVersion: target.dshVersion,
+      negative: target.negative === true,
       requiredPlugins: target.requiredPlugins,
       scenarioId: scenario.id,
       feature: scenario.feature,
@@ -410,6 +498,7 @@ async function runTarget({ root, packageInfo, target, tarball, outDir, scenarioL
       packageName: packageInfo.name,
       packageVersion: packageInfo.version,
       dshVersion: target.dshVersion,
+      negative: target.negative === true,
       requiredPlugins: target.requiredPlugins,
       scenarioId: scenario.id,
       feature: scenario.feature,
@@ -450,13 +539,19 @@ export async function runMatrix({
   rmSync(resolvedOut, { recursive: true, force: true })
   mkdirSync(resolvedOut, { recursive: true })
   const allPackages = discoverRuntimePackages(root)
-  const selected = allPackages.filter(packageInfo => packages.length === 0 || packages.includes(packageInfo.name) || packages.includes(packageInfo.dir.split(sep).at(-1)))
+  let selected = allPackages.filter(packageInfo => packages.length === 0 || packages.includes(packageInfo.name) || packages.includes(packageInfo.dir.split(sep).at(-1)))
   if (packages.length > 0 && selected.length !== packages.length) {
     const found = new Set(selected.map(pkg => pkg.name))
     const missing = packages.filter(name => !found.has(name) && !selected.some(pkg => pkg.dir.endsWith(sep + name)))
     if (missing.length > 0) throw new Error(`unknown or non-runtime package(s): ${missing.join(', ')}`)
   }
   if (selected.length === 0) throw new Error('no packages with support.json were selected')
+  if (profile === 'negative' && explicitDsh.length === 0) {
+    selected = selected.filter(packageInfo => packageInfo.negativeTargets.length > 0)
+    if (selected.length === 0) {
+      throw new Error('negative profile found no tests/dsh/targets.json with negative DSH versions')
+    }
+  }
   const versions = await fetchPublishedVersions(DSH_PACKAGE)
   const results = []
   const workRoot = mkdtempSync(join(tmpdir(), 'dsh-compat-matrix-'))
@@ -470,12 +565,22 @@ export async function runMatrix({
       }
       const env = { npm_config_cache: npmCache }
       if (!skipBuild) {
-        log(`${packageInfo.name}: building current workspace package`)
-        const built = await runCommand(pnpmCommand, ['--filter', packageInfo.name, 'run', 'build'], {
-          cwd: root, env, timeoutMs: 180000,
-        })
-        if (built.code !== 0) {
-          const error = `build failed for ${packageInfo.name}:\n${(built.stderr || built.stdout).slice(-2000)}`
+        const packageMap = workspacePackageMap(root)
+        const closure = workspaceDependencyClosure(packageMap, packageInfo.name)
+          .filter(dependency => typeof dependency.manifest.scripts?.build === 'string')
+        log(`${packageInfo.name}: building current workspace dependency closure (${closure.map(dependency => dependency.name).join(', ')})`)
+        let buildError
+        for (const dependency of closure) {
+          const built = await runCommand(pnpmCommand, ['--filter', dependency.name, 'run', 'build'], {
+            cwd: root, env, timeoutMs: 180000,
+          })
+          if (built.code !== 0) {
+            buildError = `build failed for ${dependency.name}:\n${(built.stderr || built.stdout).slice(-2000)}`
+            break
+          }
+        }
+        if (buildError !== undefined) {
+          const error = buildError
           logError(error)
           for (const scenario of scenarioList) {
             results.push({
@@ -503,7 +608,7 @@ export async function runMatrix({
           profile,
           explicit: explicitDsh,
         })
-        tarball = await packPackage({ root, packageInfo, packDir: join(workRoot, safeSegment(packageInfo.name)), env })
+        tarball = await packWorkspaceClosure({ root, packageInfo, packDir: join(workRoot, safeSegment(packageInfo.name)), env })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         logError(`${packageInfo.name}: could not resolve or pack: ${message}`)
@@ -523,20 +628,31 @@ export async function runMatrix({
         }
         continue
       }
+      let executed = 0
       for (const target of plan.targets) {
+        const targetScenarios = scenarioList.filter(scenario =>
+          scenarioAppliesToTarget(scenario, { negative: target.negative === true }))
+        if (targetScenarios.length === 0) {
+          log(`${packageInfo.name} @ DSH ${target.dshVersion}: no ${target.negative ? 'unsupported' : 'supported'} scenarios, skipping target`)
+          continue
+        }
+        executed += targetScenarios.length
         const targetResults = await runTarget({
           root,
           packageInfo,
           target,
           tarball,
           outDir: resolvedOut,
-          scenarioList,
+          scenarioList: targetScenarios,
           slowMs,
           npmCache,
           workRoot,
           keepTemp,
         })
         results.push(...targetResults)
+      }
+      if (executed === 0) {
+        throw new Error(`${packageInfo.name}: no scenarios apply to the resolved targets (check scenario scope and profile)`)
       }
     }
   } finally {
@@ -549,7 +665,11 @@ export async function runMatrix({
     results,
     metadata: {
       profile,
-      packages: selected.map(packageInfo => ({ name: packageInfo.name, version: packageInfo.version })),
+      packages: selected.map(packageInfo => ({
+        name: packageInfo.name,
+        version: packageInfo.version,
+        negativeTargets: packageInfo.negativeTargets,
+      })),
       dshTargets: [...new Set(results.map(result => result.dshVersion))],
     },
   })

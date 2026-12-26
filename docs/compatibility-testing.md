@@ -40,12 +40,19 @@ pnpm run test:dsh-compat -- --profile full
 
 # Investigate one exact target without resolving a range
 pnpm run test:dsh-compat -- --dsh 0.3.0-rc.3 --slow-ms 5000
+
+# Verify graceful degradation on intentionally unsupported targets
+pnpm run test:dsh-compat -- --profile negative
 ```
 
 Useful options:
 
 - `--profile pr` keeps the declared baseline and the newest published version in
   `supportedRange`; `--profile full` runs every published version in the range.
+- `--profile negative` reads each package's optional `tests/dsh/targets.json`
+  and runs only scenarios with `scope: 'unsupported'`. If `--dsh` is supplied
+  without this profile and falls outside `supportedRange`, the target is also
+  treated as negative. Unsupported results never count as supported evidence.
 - `--dsh <version>` overrides version resolution for a local investigation.
 - `--scenario <id>` filters package scenarios.
 - `--out <dir>` chooses the evidence directory (default `.cache/dsh-compat/out`).
@@ -63,9 +70,9 @@ official plugins and the package under test are real.
 
 ## Scenario contract
 
-No per-package config file is required. `support.json` owns the DSH version and
-companion-plugin policy; the path and file suffix are the convention. Put real
-DSH scenarios under the package's normal `tests/` directory:
+`support.json` owns the DSH version and companion-plugin policy. Put real DSH
+scenarios under the package's normal `tests/` directory. An optional
+`tests/dsh/targets.json` names intentionally unsupported DSH test targets:
 
 ```text
 packages/<name>/
@@ -74,6 +81,7 @@ packages/<name>/
     *.spec.ts, *.spec.tsx     # existing Vitest unit tests
     dsh/
       *.spec.mjs             # real DSH client scenarios, run by this CLI
+      targets.json           # optional: {"negative": ["0.4.0-alpha.1"]}
 ```
 
 The existing Vitest configs include only `tests/**/*.spec.ts` and `.spec.tsx`,
@@ -87,6 +95,7 @@ Each scenario default-exports:
 export default {
   id: 'activity',
   feature: 'activity',
+  scope: 'supported',        // supported (default), unsupported or all
   timeoutMs: 150000,
   async run({ page, screenshot, note, slowMs }) {
     // Use accessible locators and actual user interactions.
@@ -99,6 +108,11 @@ export default {
 The context also carries `target`, `packageInfo`, `mock`, `outDir` and
 `screenshotsDir`. `screenshot(id, label)` saves a full-viewport PNG under the
 run's target directory and returns its report-relative path.
+
+Negative targets belong in `tests/dsh/targets.json`, never in `support.json`.
+They are test probes only and do not widen the published support range. A
+scenario with `scope: 'unsupported'` runs only on those targets and normally
+asserts warnings, disabled features or other graceful-degradation behavior.
 
 Guidelines:
 
@@ -136,6 +150,11 @@ chosen no newer than its DSH target and no older than the declared minimum,
 preferring an exact same-version release. This avoids an accidental 0.4 plugin
 on a 0.3 host and avoids a full cross product of plugin versions.
 
+The runner packs the target package together with its transitive workspace
+dependency closure. Temporary tarballs have their `@monozx/*` dependency ranges
+rewritten to local `file:` URLs, so the matrix tests the current workspace code
+even when an internal library version has not been published yet.
+
 ## CI and PR evidence
 
 `.github/workflows/ci.yml` has a separate `dsh-compat` job:
@@ -148,6 +167,9 @@ on a 0.3 host and avoids a full cross product of plugin versions.
   `dsh-compat-evidence` (`report.json`, `summary.md`, `report.html`,
   `summary.png`, screenshots) for 14 days, and exits non-zero on any failed
   result.
+- a separate `dsh-compat-negative` job runs `--profile negative` and uploads
+  `dsh-compat-negative-evidence`. Its results are separate from the supported
+  matrix and are not included in the PR summary image.
 
 The test job has read-only repository permissions. A separate
 `.github/workflows/dsh-compat-pr-comment.yml` runs after the `CI` workflow from
@@ -169,16 +191,36 @@ it still updates the PR comment with a failure notice.
 
 ## Current coverage
 
-`@monozx/dsh-sidechat-enhancements` owns the `activity` scenario at
-`tests/dsh/activity.spec.mjs`. It verifies on each target that:
+`@monozx/dsh-sidechat-enhancements` has five real-DSH scenarios under
+`tests/dsh/`:
 
-1. a pending question shows the inline hint and no left leading/yellow dot;
-2. a running sidechat shows loading instead of an unread dot;
-3. completion in an inactive sidechat shows the unread green dot and matching
-   right-tab state;
-4. reloading suppresses the legacy unread reminder (no old green dot returns);
-5. the feature is really active and the page produces no console/page errors.
+- `activity`: pending question is an inline hint; running overrides unread;
+  background completion shows unread on the row and tab; reload suppresses the
+  legacy unread reminder.
+- `auto-title`: the official default title changes to the model-generated title
+  after the first sidechat message; right-sidebar tabs keep the 136px minimum
+  width refinement.
+- `closed-history`: closing a used sidechat tab leaves it available in the
+  add-tab history menu, and selecting the row reopens it.
+- `install-guide` (also covers `notices`): the Plugins detail page renders the
+  official Side chat panel and the DSH compatibility panel, and a supported
+  target shows no unavailable-feature notice.
+- `shortcut`: a macOS browser context (`navigator.platform = MacIntel`) receives
+  the `web:macos` migration; `dsh.keybindings.v1` stores `sidechat.new` as
+  `Semicolon` with Shift.
+- `notices-unsupported` (`scope: 'unsupported'`, configured in `targets.json`):
+  on DSH `0.4.0-alpha.1` the out-of-support warning shows the running version
+  and declared support, and dismissing it persists across reload.
 
-Add more scenarios per feature as compatibility seams are discovered. A new
-DSH release inside a package's range automatically appears in the scheduled
+`@monozx/dsh-enhancements` declares `^0.4.0-alpha.1` in `support.json` and owns
+`manager-panel`: its Plugins detail page renders the enhancement manager region
+and the sidechat bundle row.
+
+`tools/dsh-compat-matrix/tests/coverage.test.mjs` enforces the coverage gate:
+every feature declared in a runtime package's generated `compat.client.ts` or
+`compat.host.ts` must be covered by a `tests/dsh/**/*.spec.mjs` scenario's
+`feature` or `covers` entries from a supported (or all) scenario. A
+`scope: 'unsupported'` scenario does not satisfy this positive coverage gate.
+Adding a new compat feature without a real-DSH scenario fails `pnpm test`. A
+new DSH release inside a package's range automatically appears in the scheduled
 full matrix.

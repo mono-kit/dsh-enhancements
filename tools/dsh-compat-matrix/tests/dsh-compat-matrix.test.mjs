@@ -4,7 +4,9 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
-import { pickPluginVersion, resolvePackagePlan, resolveTargets } from '../src/matrix.mjs'
+import {
+  pickPluginVersion, resolvePackagePlan, resolveTargets, scenarioAppliesToTarget,
+} from '../src/matrix.mjs'
 import { renderReportHtml, renderSummaryMarkdown } from '../src/report.mjs'
 import {
   buildComment, publishEvidence, rawEvidenceUrl, COMMENT_MARKER,
@@ -39,6 +41,27 @@ describe('DSH compatibility matrix resolution', () => {
     assert.throws(() => resolveTargets({ support, versions, explicit: ['not-a-version'] }), /invalid explicit DSH version/u)
   })
 
+  it('resolves configured negative targets separately from the support range', () => {
+    assert.deepEqual(resolveTargets({
+      support,
+      versions,
+      profile: 'negative',
+      negativeTargets: ['0.4.0-alpha.2', '0.4.0-alpha.1'],
+    }), ['0.4.0-alpha.1', '0.4.0-alpha.2'])
+    assert.throws(() => resolveTargets({ support, versions, profile: 'negative' }), /requires tests\/dsh\/targets\.json/u)
+  })
+
+  it('runs unsupported scenarios only on intentional negative targets', () => {
+    const supported = { id: 'positive', scope: 'supported' }
+    const unsupported = { id: 'negative', scope: 'unsupported' }
+    const all = { id: 'all', scope: 'all' }
+    assert.equal(scenarioAppliesToTarget(supported, { negative: false }), true)
+    assert.equal(scenarioAppliesToTarget(unsupported, { negative: false }), false)
+    assert.equal(scenarioAppliesToTarget(supported, { negative: true }), false)
+    assert.equal(scenarioAppliesToTarget(unsupported, { negative: true }), true)
+    assert.equal(scenarioAppliesToTarget(all, { negative: true }), true)
+  })
+
   it('pairs a companion plugin no newer than its DSH target', () => {
     assert.equal(pickPluginVersion({
       availableVersions: versions,
@@ -62,6 +85,22 @@ describe('DSH compatibility matrix resolution', () => {
       ['0.3.0-rc.2', [{ name: '@deepseek-ai/dsh-client-ui-sidechat', version: '0.3.0-rc.2', minimumVersion: '0.3.0-rc.2' }]],
       ['0.3.0-rc.5', [{ name: '@deepseek-ai/dsh-client-ui-sidechat', version: '0.3.0-rc.5', minimumVersion: '0.3.0-rc.2' }]],
     ])
+  })
+
+  it('marks negative-profile targets and rejects malformed negative target files', async () => {
+    const fetchImpl = async () => ({
+      ok: true,
+      json: async () => ({ versions: Object.fromEntries(versions.map(version => [version, {}])) }),
+    })
+    const plan = await resolvePackagePlan({
+      packageInfo: { support, negativeTargets: ['0.4.0-alpha.1'] },
+      versions,
+      profile: 'negative',
+      fetchImpl,
+    })
+    assert.equal(plan.targets.length, 1)
+    assert.equal(plan.targets[0].dshVersion, '0.4.0-alpha.1')
+    assert.equal(plan.targets[0].negative, true)
   })
 })
 

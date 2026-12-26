@@ -14,8 +14,11 @@ profiles. DSH targets are derived from each package's support.json.
 Options:
   --package <name>       Limit to a workspace package (repeatable). Default: all
                          packages that have support.json and scenarios.
-  --profile <pr|full>    pr: baseline + newest supported (default).
+  --profile <pr|full|negative>
+                         pr: baseline + newest supported (default).
                          full: every published DSH version in supportedRange.
+                         negative: DSH versions from tests/dsh/targets.json,
+                         running only scope:"unsupported" scenarios.
   --dsh <version>        Explicit DSH target version (repeatable). Overrides
                          profile/target resolution for a local investigation.
   --scenario <id>        Limit to scenario ids (repeatable).
@@ -51,7 +54,9 @@ function parseArgs(argv) {
     if (argument === '-h' || argument === '--help') { options.help = true; continue }
     throw new Error(`unknown option: ${argument}`)
   }
-  if (!['pr', 'full'].includes(options.profile)) throw new Error(`--profile must be pr or full, got ${options.profile}`)
+  if (!['pr', 'full', 'negative'].includes(options.profile)) {
+    throw new Error(`--profile must be pr, full or negative, got ${options.profile}`)
+  }
   if (!Number.isFinite(options.slowMs) || options.slowMs < 500) throw new Error('--slow-ms must be a number >= 500')
   return options
 }
