@@ -6,6 +6,21 @@ Entries are generated from Conventional Commits by `pnpm release dsh-sidechat-en
 
 ## [Unreleased]
 
+## [0.3.4](https://github.com/mono-kit/dsh-enhancements/compare/dsh-sidechat-enhancements@0.3.3...dsh-sidechat-enhancements@0.3.4) - 2026-12-26
+
+### Added
+
+- Add sidechat shortcut adaptation controls ([4ab59da](https://github.com/mono-kit/dsh-enhancements/commit/4ab59da8247ac732a1ddf721c36580c8f058e602))
+- Expand real-DSH compatibility coverage ([8355631](https://github.com/mono-kit/dsh-enhancements/commit/83556312a676da6497c8ff5c6181de56e32db61c))
+
+### Fixed
+
+- Use DSH theme tokens for activity indicators ([930564f](https://github.com/mono-kit/dsh-enhancements/commit/930564fc963fe5717842f501100f8177fb0b81e9))
+
+### Documentation
+
+- Rewrite sidechat README and split reference ([ba247ec](https://github.com/mono-kit/dsh-enhancements/commit/ba247ec035604b687e14795ec9934f8b8c003205))
+
 ## [0.3.3](https://github.com/mono-kit/dsh-enhancements/compare/dsh-sidechat-enhancements@0.3.2...dsh-sidechat-enhancements@0.3.3) - 2026-12-26
 
 ### Added
