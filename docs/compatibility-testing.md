@@ -206,8 +206,11 @@ it still updates the PR comment with a failure notice.
   official Side chat panel and the DSH compatibility panel, and a supported
   target shows no unavailable-feature notice.
 - `shortcut`: a macOS browser context (`navigator.platform = MacIntel`) receives
-  the `web:macos` migration; `dsh.keybindings.v1` stores `sidechat.new` as
-  `Semicolon` with Shift.
+  the one-shot `web:macos` adaptation; `dsh.keybindings.v1` stores `sidechat.new`
+  as `Semicolon` with Shift. The one-time notice offers edit and undo; Edit
+  opens the bundle settings section with the recorder focused, the switch
+  persists off without reverting the key, and restoring the official shortcut
+  then reloading does not adapt it again.
 - `notices-unsupported` (`scope: 'unsupported'`, configured in `targets.json`):
   on DSH `0.4.0-alpha.1` the out-of-support warning shows the running version
   and declared support, and dismissing it persists across reload.

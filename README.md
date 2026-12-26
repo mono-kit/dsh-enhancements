@@ -26,15 +26,17 @@ packages. The root is private and is not a plugin.
 
 - [dsh-sidechat-enhancements](packages/dsh-sidechat-enhancements/README.md) — one DSH
   plugin bundle with several internal features: automatic side-chat titles, official
-  Side chat installation guidance and version status, wider right-sidebar tabs, and a
-  Web macOS shortcut migration.
+  Side chat installation guidance and version status, a DSH compatibility and updater
+  panel, a closed-history menu on the right-sidebar add button, session activity
+  indicators, wider right-sidebar tabs, and a Web macOS shortcut migration.
 
-The side-chat bundle's 0.3.1 line is built against DSH 0.3.0-rc.2 and declares no
-`engines.dsh` or DSH peer dependency range. Inside its one Host/Client entry, each
-feature still gets its own Cordis injection scope and capability probe: an incompatible
-Session title structure skips only the automatic titles; unavailable slot/remote APIs
-skip only the installation guide; a missing shortcut service skips only the shortcut
-migration. Users install, enable and remove it once as “Side chat enhancements”.
+The side-chat bundle's 0.3.x line is built against DSH 0.3.0-rc.2 and declares no
+`engines.dsh` or DSH peer dependency range. Its Host and Client entries declare each
+feature in one compat manifest and mount them through a shared compatibility gate;
+every feature gets its own Cordis child scope, required-service check and optional
+capability probe, so an incompatible Session title structure, missing slot/remote API or
+missing shortcut service skips only the affected feature. Users install, enable and
+remove it once as “Side chat enhancements”.
 
 Do not split internal features into separate DSH packages merely because they can fail
 independently. A feature becomes its own bundle only when users need to install or
@@ -104,6 +106,10 @@ Tests follow the product boundary: each workspace package owns its capability
 suite, and `pnpm test` orchestrates all of them. See
 [docs/testing.md](docs/testing.md) for the layering, affected-package rules,
 shared-library coverage and upstream-ledger retirement workflow.
+
+Side-chat-specific development notes — build, tests, release, layout,
+localization and upstream updates — live in
+[docs/sidechat-development.md](docs/sidechat-development.md).
 
 Install the side-chat enhancement plugin:
 

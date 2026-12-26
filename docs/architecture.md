@@ -30,13 +30,13 @@ tools/*                              standalone CLI/tool packages
   `@monozx/dsh-sidechat-enhancements`) and calls DSH's Plugin Manager Remote for
   every state change. It keeps no second copy of enablement state.
 - Enhancement feature modules stay inside their bundle: `src/auto-title`,
-  `src/client/install-guide`, `src/client/sidechat-shortcut-setting.ts` and
-  `src/client/sidechat/tabs.module.css` are implementation details, not packages.
+  `src/client/install-guide`, `src/client/sidechat`, `src/client/notices` and
+  `src/client/sidechat-shortcut-setting.ts` are implementation details, not packages.
 
 ## Runtime compatibility
 
 Every DSH bundle here omits `engines.dsh` and `@deepseek-ai/dsh*` peer dependency
-ranges. The side-chat bundle's 0.3.1 line is built against the DSH 0.3.0-rc.2 API
+ranges. The side-chat bundle's 0.3.x line is built against the DSH 0.3.0-rc.2 API
 shapes. Compatibility is decided per feature at startup, never by comparing release
 numbers.
 
@@ -51,8 +51,9 @@ is registry-updatable and to perform the chosen update; local `file:`/`link:` an
 Git installs keep the warning without an install action.
 
 The merged bundle's root Host and Client `apply` functions require no optional
-service themselves. Each feature is mounted in its own `ctx.inject([...], ...)`
-scope:
+service themselves; they delegate to `runCompat` with the generated definitions from
+`src/compat.manifest.ts`. Each feature is mounted in its own Cordis child scope after
+its declared required services and capabilities pass:
 
 - **Automatic titles (Host)** inject `sessionTitle`, verify its methods and the
   provider-registration shape, then mount. A changed structure logs a skip and
@@ -61,8 +62,24 @@ scope:
   and `sidebarRightTabs`, verifies the methods it uses, then registers its panel,
   toast and guide. If the whole service group is missing, that feature stays
   dormant; if a present API is wrong, its probe logs the skip.
-- **Shortcut migration (Client)** injects only `shortcuts` and verifies
-  `edit`/`describeBinding`. It runs even when the installation guide is skipped.
+- **Closed-history plus menu (Client)** injects `remote`, `remote.session`, `slots`,
+  `locale`, `sidebarRight`, `sessions`, `workspaces` and `contextMenus`, and requires
+  `sidebarRight.openResourceIn` and `openTabIn`. It registers the add-tab menu and
+  the Start-page fallback control only while those contracts hold.
+- **Session activity indicators (Client)** injects `slots`, `locale`, `sidebarRight`,
+  `sessions`, `workspaces` and `uiSession`, and requires the `sidebarRight.mounted`
+  and `uiSession.sessionStatus` snapshot/subscription methods. `mark`, `readingReady`
+  and `sidebarRight.isExpanded`/`active` are optional capability contracts.
+- **Shortcut migration (Client)** injects `shortcuts` and `locale` and verifies
+  the catalog/config snapshot methods plus `edit`/`describeBinding`. It waits
+  once per page load for the official command, makes at most one automatic
+  edit, then stops observing; it runs even when the installation guide is
+  skipped. When mounted, it publishes the settings section to the existing
+  bundle settings page, so the section also works on plugin managers without
+  the newer additive bundle-settings slot. Notice actions and the edit/undo
+  controls use the same public shortcut preference API.
+- **Notices (Client)** injects `slots` and `locale`; it registers the localized copy,
+  the single notice overlay host and the shared update/compat notice policy.
 - **Right-sidebar tab styling** is a static CSS module. When the DOM anchors are
   absent its selectors are inert; it has no runtime service contract.
 
