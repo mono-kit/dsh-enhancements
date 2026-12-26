@@ -18,6 +18,16 @@ const notices = createNoticeCenter()
 // Transient operation feedback; expires after 4200 ms (or 9000 ms with action).
 const toastId = notices.notify({ message: 'Installed', tone: 'success' })
 
+// More than one inline action on the same transient notice.
+notices.notify({
+  message: 'The shortcut changed.',
+  actions: [
+    { label: 'Edit', onClick: openEditor },
+    { label: 'Undo', onClick: undo },
+  ],
+  ttlMs: 20000,
+})
+
 // A durable state warning, updated in place by stable id.
 notices.upsert({
   id: 'compat:summary',

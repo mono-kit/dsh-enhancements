@@ -97,15 +97,16 @@ export function NoticeHost({
                 : <span className={css.noticeDetail}>{notice.title}</span>}
               <span className={css.noticeText}>{notice.message}</span>
             </span>
-            {notice.action === undefined ? null : (
+            {[...notice.action === undefined ? [] : [notice.action], ...notice.actions ?? []].map((action, index) => (
               <button
+                key={`${action.label}:${index}`}
                 type='button'
                 className={css.noticeAction}
-                onClick={() => { notice.action?.onClick() }}
+                onClick={() => { action.onClick() }}
               >
-                {notice.action.label}
+                {action.label}
               </button>
-            )}
+            ))}
             {notice.dismissible ? (
               <button
                 type='button'

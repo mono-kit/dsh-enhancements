@@ -59,6 +59,24 @@ describe('createNoticeCenter', () => {
     expect(center.getSnapshot()).toEqual([])
   })
 
+  it('keeps multiple inline actions and gives them the action-aware lifetime', () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    center.notify({
+      id: 'choice',
+      message: 'Changed',
+      actions: [{ label: 'Edit', onClick: first }, { label: 'Undo', onClick: second }],
+    })
+    expect(center.getSnapshot()[0]?.actions).toEqual([
+      { label: 'Edit', onClick: first },
+      { label: 'Undo', onClick: second },
+    ])
+    vi.advanceTimersByTime(DEFAULT_TOAST_TTL_MS)
+    expect(center.getSnapshot()).toHaveLength(1)
+    vi.advanceTimersByTime(ACTION_TOAST_TTL_MS - DEFAULT_TOAST_TTL_MS)
+    expect(center.getSnapshot()).toEqual([])
+  })
+
   it('deduplicates sticky upserts and keeps a dismissal until the id is removed', () => {
     const listener = vi.fn()
     center.subscribe(listener)

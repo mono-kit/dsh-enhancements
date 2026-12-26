@@ -24,6 +24,8 @@ export interface Notice {
     readonly dismissible: boolean;
     readonly title?: string;
     readonly action?: NoticeAction;
+    /** Additional inline actions rendered after the legacy single action. */
+    readonly actions?: readonly NoticeAction[];
 }
 /** Input for a transient toast; an identical id replaces the earlier toast. */
 export interface ToastNoticeInput {
@@ -33,6 +35,8 @@ export interface ToastNoticeInput {
     readonly priority?: number;
     readonly title?: string;
     readonly action?: NoticeAction;
+    /** Alternative to `action` when a notice needs more than one inline control. */
+    readonly actions?: readonly NoticeAction[];
     readonly dismissible?: boolean;
     /** Omit for the default action-aware lifetime; 0 or less disables expiry. */
     readonly ttlMs?: number;
@@ -45,6 +49,8 @@ export interface StickyNoticeInput {
     readonly priority?: number;
     readonly title?: string;
     readonly action?: NoticeAction;
+    /** Alternative to `action` when a notice needs more than one inline control. */
+    readonly actions?: readonly NoticeAction[];
     readonly dismissible?: boolean;
 }
 /** Observable notice manager. */

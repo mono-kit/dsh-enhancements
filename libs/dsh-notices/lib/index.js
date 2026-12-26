@@ -18,7 +18,12 @@ function sameNotice(left, right) {
         && left.dismissible === right.dismissible
         && left.title === right.title
         && left.action?.label === right.action?.label
-        && left.action?.onClick === right.action?.onClick;
+        && left.action?.onClick === right.action?.onClick
+        && (left.actions?.length ?? 0) === (right.actions?.length ?? 0)
+        && (left.actions ?? []).every((action, index) => {
+            const other = right.actions?.[index];
+            return other !== undefined && action.label === other.label && action.onClick === other.onClick;
+        });
 }
 function sameSnapshot(left, right) {
     if (left.length !== right.length)
@@ -35,6 +40,7 @@ function toPublic(stored) {
         dismissible: stored.dismissible,
         ...(stored.title === undefined ? {} : { title: stored.title }),
         ...(stored.action === undefined ? {} : { action: stored.action }),
+        ...(stored.actions === undefined ? {} : { actions: stored.actions }),
     };
 }
 /**
@@ -91,10 +97,12 @@ export function createNoticeCenter() {
             dismissible: input.dismissible ?? false,
             ...(input.title === undefined ? {} : { title: input.title }),
             ...(input.action === undefined ? {} : { action: input.action }),
+            ...(input.actions === undefined || input.actions.length === 0 ? {} : { actions: input.actions }),
         };
         notices.set(id, stored);
         dismissed.delete(id);
-        const ttlMs = input.ttlMs ?? (input.action === undefined ? DEFAULT_TOAST_TTL_MS : ACTION_TOAST_TTL_MS);
+        const hasAction = input.action !== undefined || (input.actions?.length ?? 0) > 0;
+        const ttlMs = input.ttlMs ?? (hasAction ? ACTION_TOAST_TTL_MS : DEFAULT_TOAST_TTL_MS);
         if (ttlMs > 0) {
             const timer = setTimeout(() => {
                 timers.delete(id);
@@ -123,6 +131,7 @@ export function createNoticeCenter() {
             dismissible: input.dismissible ?? true,
             ...(input.title === undefined ? {} : { title: input.title }),
             ...(input.action === undefined ? {} : { action: input.action }),
+            ...(input.actions === undefined || input.actions.length === 0 ? {} : { actions: input.actions }),
         };
         notices.set(input.id, stored);
         refresh();

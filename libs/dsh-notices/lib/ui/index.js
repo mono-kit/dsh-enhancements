@@ -85,14 +85,14 @@ function NoticeHost({ center, t, pluginOf, onPluginClick, onDismiss }) {
 							})
 						]
 					}),
-					notice.action === void 0 ? null : /* @__PURE__ */ jsx("button", {
+					[...notice.action === void 0 ? [] : [notice.action], ...notice.actions ?? []].map((action, index) => /* @__PURE__ */ jsx("button", {
 						type: "button",
 						className: notices_module_css_default.noticeAction,
 						onClick: () => {
-							notice.action?.onClick();
+							action.onClick();
 						},
-						children: notice.action.label
-					}),
+						children: action.label
+					}, `${action.label}:${index}`)),
 					notice.dismissible ? /* @__PURE__ */ jsx("button", {
 						type: "button",
 						className: notices_module_css_default.noticeAction,
