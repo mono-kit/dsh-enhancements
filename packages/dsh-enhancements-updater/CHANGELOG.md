@@ -6,6 +6,12 @@ Entries are generated from Conventional Commits by `pnpm release dsh-enhancement
 
 ## [Unreleased]
 
+## [0.1.1](https://github.com/mono-kit/dsh-enhancements/compare/dsh-enhancements-updater@0.1.0...dsh-enhancements-updater@0.1.1) - 2026-12-27
+
+### Fixed
+
+- **updater:** Rename the displayed plugin title ([5cb2e02](https://github.com/mono-kit/dsh-enhancements/commit/5cb2e02c1dc543ac1b5151d7df514f0fbad08ece))
+
 ## [0.1.0](https://github.com/mono-kit/dsh-enhancements/releases/tag/dsh-enhancements-updater@0.1.0) - 2026-12-27
 
 ### Breaking Changes
