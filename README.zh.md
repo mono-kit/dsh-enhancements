@@ -1,93 +1,106 @@
-# DSH 增强插件
+# DSH 增强
 
-这是一个 pnpm workspace，收纳彼此独立的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 包。仓库根目录是私有的，不是插件。
+[English](README.md) · **中文**
+
+面向 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的增强插件、配套库和开发工具，统一维护在一个 pnpm workspace 中。
+
+## 这是什么
+
+主要产品是 **侧聊增强（Side chat enhancements）**：它为官方实验插件 **Side chat** 补齐自动标题、已关闭侧聊菜单、会话活动状态、安装引导、兼容性与更新面板，以及若干 Web 使用体验改进。官方 Side chat 插件必须在同一个 DSH profile 中安装并启用；即使尚未安装，本 bundle 仍会加载并显示安装引导。
+
+仓库根目录是私有的，本身不是插件。除主 bundle 外，仓库还包含一个独立的更新入口、三个共享库和两个独立的开发工具。`packages/`、`libs/`、`tools/` 下的每个包都有自己的版本、README 和发布周期。
+
+## 快速开始
+
+在 DSH Web 打开 **Plugins → Add plugin**，输入 `@monozx/dsh-sidechat-enhancements`；或者运行：
+
+```sh
+dsh plugin --profile web add @monozx/dsh-sidechat-enhancements
+```
+
+`web` 只是示例中的 profile 名，请替换为你使用的 profile。重新加载 DSH 后，确认 **Side chat enhancements** 与 **Side chat** 都已启用。功能与真实 DSH 截图见[侧聊增强包说明](packages/dsh-sidechat-enhancements/README.zh.md)。
+
+可选：安装更新入口插件，在 DSH 内获得白名单插件的安装入口，以及其他已安装 profile 插件的兼容更新候选：
+
+```sh
+dsh plugin --profile web add @monozx/dsh-enhancements-updater
+```
+
+更新入口的每个操作都需要用户点击，启用、停用和卸载仍由 DSH 的 Plugins 页负责。它不包含任何增强 bundle，也没有增强 bundle 依赖它。
+
+## 兼容性
+
+每个 DSH bundle 都在自己的 `support.json` 中声明版本支持策略。workspace 的生成脚本会把 `dsh.supportedRange` 镜像进 `engines.dsh`，DSH 会在安装、提示更新和加载 profile 前读取这个字段；因此支持范围外的发布会被拒绝，已安装但拒绝当前 DSH 的 bundle 会在启动时被跳过。具体支持范围以[侧聊增强的 support.json](packages/dsh-sidechat-enhancements/support.json)与[更新入口的 support.json](packages/dsh-enhancements-updater/support.json)为准。
+
+在支持的范围内，侧聊增强 bundle 会独立检查每个功能所需的服务和可选能力；某个接口缺失时只跳过受影响的功能。更新入口是刻意设置的例外：它的支持策略设置 `dsh.runtimeProbed` 并省略 `engines.dsh`，因此其他 bundle 被跳过后它仍能提供更新。完整策略见[架构文档](docs/architecture.md#runtime-compatibility)。
 
 ## 目录
 
 | 目录 | 内容 |
 | --- | --- |
 | `packages/` | DSH 插件 bundle。每个包有自己的版本、构建、patch 和 Host/Client 入口，可以单独安装、启用、停用和卸载。 |
-| `libs/` | 可发布的通用 npm 库，不是 DSH bundle，包名不带 `enhancement`。 |
-| `tools/` | 独立的 npm 工具 / CLI，不依赖 DSH 插件包。 |
-| `scripts/`、`upstream-ledger/` | 仓库私有的维护脚本，以及共享的台账说明和模板。具体台账条目放在各自拥有实现的包的 `upstream-ledger/` 目录下。 |
+| `libs/` | 可发布的通用 npm 库。它们不是 DSH bundle，包名也不带 `enhancement`。 |
+| `tools/` | 独立的 npm 工具和 CLI，不依赖 DSH 插件包。 |
+| `docs/` | 架构、测试、兼容性测试、发布和侧聊增强开发说明。 |
+| `scripts/`、`upstream-ledger/` | 仓库私有的维护脚本，以及共享的上游缺口台账说明和模板。具体台账条目由各包放在自己的 `upstream-ledger/` 目录下。 |
+| `tests/` | 根目录维护脚本与台账校验的测试套件。 |
+| `prototypes/` | 设计原型（如 worktree manager UI），不属于可发布的 workspace 包。 |
 
 ## 包
 
 ### 管理
 
-- [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.zh.md) — 面向已安装 DSH 插件的最小跨版本安装与更新入口。它检查 DSH 报告为可从 registry 更新的全部已安装 profile 插件：本仓库白名单（当前为 `@monozx/dsh-sidechat-enhancements`）使用 DSH 版本线 npm dist-tag 提供首次安装和经版本线校验的更新；其他已安装插件使用 DSH 通用检测给出的兼容更新候选。启用、停用和卸载仍由 DSH 的 Plugins 页负责。它按运行时能力探测，刻意不声明 `engines.dsh`，因此子插件被跳过后它仍能提供帮助。
+- [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.zh.md) — 面向已安装 DSH 插件的轻量跨版本安装与更新入口，按运行时能力探测。它检查 DSH 报告为可从 registry 更新的全部已安装 profile 插件：本仓库的白名单 bundle 按 DSH 版本线的 npm dist-tag 获得安装入口和经版本线校验的更新，其他已安装插件获得 DSH 通用的兼容更新候选。每个操作都需要用户点击；启用、停用和卸载仍由 DSH 的 Plugins 页负责。
 
 ### 增强插件
 
-- [dsh-sidechat-enhancements](packages/dsh-sidechat-enhancements/README.zh.md) — 一个 DSH 插件 bundle，内部包含多个功能：侧聊自动标题、官方 Side chat 安装引导和版本状态、DSH 兼容性与更新面板、右侧栏加号上的已关闭侧聊菜单、会话状态指示、更宽的右侧栏标签，以及 Web macOS 快捷键迁移。
-
-侧聊增强 bundle 的 0.3.x 版本线基于 DSH 0.3.0-rc.2。按版本门禁的 DSH bundle 会把 `support.json` 中的 `dsh.supportedRange` 镜像到 `engines.dsh`；DSH 会在安装、提示更新和加载 profile 前读取这个 manifest 字段，因此不支持当前 DSH 的版本会被拒绝，已安装但不兼容的 bundle 会在启动时被跳过。`dsh-enhancements-updater` 是刻意设置的例外：它在支持策略中设置 `dsh.runtimeProbed` 并省略 `engines.dsh`，因为它的少量 API 在运行时探测宿主，可在子插件被跳过后继续负责安装或更新。在支持的范围内，侧聊增强 bundle 的 Host 和 Client 入口仍在同一个 compat manifest 中声明各功能，并通过共享兼容门禁挂载；每个功能都有自己的 Cordis 子作用域、必需服务检查与可选能力探测，因此 Session 标题结构不兼容、slot/remote API 缺失或快捷键服务缺失时，只会跳过受影响的功能。存在兼容当前 DSH 的更新版本时，本包还会通过 DSH 自带的 Plugin Manager 提供行内更新。用户看到的始终是一个“侧聊增强”，只需要安装、启用或卸载一次。
-
-不要因为内部功能可以各自失败就预先拆成多个 DSH 包。只有当用户确实需要单独安装或开关某项产品能力时，才把那个功能提升为独立 bundle。
+- [dsh-sidechat-enhancements](packages/dsh-sidechat-enhancements/README.zh.md) — 主要插件 bundle：侧聊自动标题、右侧栏加号上的已关闭侧聊菜单、会话活动状态指示、官方 Side chat 安装引导与版本状态、兼容性与更新面板、更宽的右侧栏标签，以及 Web macOS 快捷键迁移。这些功能同属一个 bundle，在支持的 DSH 版本范围内各自独立降级。
 
 ### 库
 
-- [@monozx/dsh-compat](libs/dsh-compat/README.md) — 与 DSH 同形的运行时兼容 wrapper、能力检查、状态 store，以及零配置的构建包装辅助函数。统一构建会给每个命名 `apply` 导出套上 Context 包装，功能源码继续使用标准 DSH API，不需要逐插件配置。
-- [@monozx/dsh-release](libs/dsh-release/README.md) — 读取运行中的 DSH 版本，直接读取 npm 元数据与包文件，根据每个发布版本自己的 `support.json` 找出支持当前 DSH 版本的最新插件发布版本，并负责自更新调用与跨 HMR 的更新回执。
-- [@monozx/dsh-notices](libs/dsh-notices/README.md) — 通知中心与多来源实例/顺序管理、可复用的通知与更新警告策略（dismiss 后后台检测、更新反馈），以及包含通用通知浮层和兼容性/更新面板的 React UI 入口。
+- [@monozx/dsh-compat](libs/dsh-compat/README.md) — 与 DSH 同形的运行时兼容 wrapper、能力检查和状态 store，以及零配置的构建辅助。统一插件构建会给每个命名 `apply` 导出套上包装，功能源码继续使用标准 DSH API，不需要逐插件配置。
+- [@monozx/dsh-release](libs/dsh-release/README.md) — 直接读取 npm 元数据与包文件，根据每个发布版本自己的 `support.json` 找出支持运行中 DSH 版本的最新插件发布；并通过 DSH Plugin Manager 发起自更新，携带每个插件的更新回执。
+- [@monozx/dsh-notices](libs/dsh-notices/README.md) — 通知中心与多来源实例/顺序管理、可复用的通知与更新警告策略（dismiss 后后台检测、更新反馈），以及包含通用通知宿主和兼容性/更新面板的 React UI 入口。
 
 ### 工具
 
-- [@monozx/dsh-compat-matrix](tools/dsh-compat-matrix/README.md) — 真实 DSH 兼容性测试运行器与 PR 证据发布器。它读取各包自己的 `support.json`，启动隔离的对应版本 DSH Web 客户端，用本地确定性模型运行 Playwright 场景，并把结果摘要贴到 PR。
-- [@monozx/dsh-typegen](tools/dsh-typegen/README.md) — 开发期共享 CLI：读取某个包自己的 `types.config.json` 并生成该包的 `types/`。源码用 TypeScript 写在 `src/`，可执行入口指向单独构建的 `lib/` 产物。共享开发工具的版本放在仓库根 `pnpm-workspace.yaml` 的 `catalog:` 中，每个插件继续维护自己的 `types.config.json` 与提交到仓库的 `types.lock.json`。
+- [@monozx/dsh-compat-matrix](tools/dsh-compat-matrix/README.md) — 真实 DSH 兼容性测试运行器与 PR 证据发布器。它读取各包自己的 `support.json`，启动隔离的对应版本 DSH Web 客户端，用确定性的本地模型运行 Playwright 场景，并把结果摘要发布到 PR。
+- [@monozx/dsh-typegen](tools/dsh-typegen/README.md) — 开发期共享 CLI：读取某个包自己的 `types.config.json` 并生成该包的 `types/`。源码用 TypeScript 写在 `src/`，可执行入口指向单独构建的 `lib/` 产物。
 
 ## 开发
 
-需要 Node.js 与 pnpm。以下命令在仓库根目录运行：
+前置条件：Node.js 22（CI 使用的版本）与 pnpm 11.28.5（由根 `package.json` 的 `packageManager` 固定）。以下命令在仓库根目录运行：
 
 | 命令 | 作用 |
 | --- | --- |
 | `pnpm install` | 安装 workspace 依赖。 |
-| `pnpm run typecheck` | 对所有包进行类型检查。 |
+| `pnpm run build` | 生成兼容接线和 `engines.dsh`，构建类型生成器，再构建所有包。 |
+| `pnpm run typecheck` | 生成兼容接线，构建类型生成器，再对所有包进行类型检查。 |
 | `pnpm test` | 先校验每个包都有测试脚本和 `tests/` 用例，再运行所有包的测试。 |
 | `pnpm test:affected` | 只运行受改动影响的包及其传递依赖包的测试（`--base <ref>` 比较分支，`--list` 只预览）。 |
-| `pnpm run test:matrix` | 单元测试真实 DSH 兼容矩阵的版本解析、报告生成和 PR 证据发布辅助逻辑。 |
-| `pnpm run test:dsh-compat` | 用真实 DSH Web 客户端运行各包自己的兼容性场景（默认 PR profile；详见[兼容性测试](docs/compatibility-testing.md)）。 |
-| `pnpm run build` | 先构建类型生成器，再构建所有包。 |
-| `pnpm run check:types` | 按各包提交的 `types.lock.json` 使用 `npm ci` 安装、重新生成类型，并校验与 `types.config.json` 一致。 |
-| `pnpm run check:upstream` | 校验[上游缺口台账](upstream-ledger/README.md)。 |
-| `pnpm run test:ledger` | 用临时夹具校验 ledger 门禁本身：体验承诺、保留理由与退役证据规则。 |
-| `pnpm run test:release` | 测试发布规划、版本推导与 changelog 辅助逻辑。 |
-| `pnpm run check:api` | 用 TypeScript AST 扫描插件源码，报告还没有 compat checker 的 DSH API 名称。 |
-| `pnpm run gen:compat` | 根据每个包唯一的 `src/compat.manifest.ts` manifest 和 `@compat-feature` 标记，生成 Host/Client 的 compat 接线文件。 |
-| `pnpm run check:compat` | 检查生成的 compat 文件是否缺失或过期。 |
-| `pnpm run gen:engines` | 根据各 DSH bundle 的 `support.json` 中 `dsh.supportedRange` 刷新 `engines.dsh`。 |
-| `pnpm run check:engines` | 检查 DSH bundle 生成的 `engines.dsh` 是否缺失或过期。 |
-| `pnpm upstream:status` | 显示 ledger 的复核版本、包版本 pin 以及 npm 上 `@deepseek-ai/dsh` 的 dist-tags。 |
-| `pnpm run release:tag:sidechat` | 发布后按 `support.json` 基线为侧聊增强添加 `dsh-<major>.<minor>` npm dist-tag（支持 `--dry-run` 与 `--line`）。 |
-| `pnpm release <package> <patch\|minor\|major\|x.y.z>` | 升级一个可发布 workspace 包、生成其 changelog、跑发布检查和构建、提交、打 `<package>@<version>` tag 并推送（`--dry-run` 只预览不改文件）。 |
-| `pnpm run release:publish <package>@<version>` | 发布该 tag 对应且尚未上 npm 的包版本，运行它的 tag-release 钩子，校验 registry dist-tag，并做干净安装校验。 |
-| `pnpm upstream:diff --from <ref> --to <ref> --dsh-repo <path>` | 比较两个 DSH Git ref，列出改动的 target 包和需要复核的 ledger 条目。 |
 
-只操作一个包时用 pnpm 的 filter：
+只操作一个包时用 pnpm 的 filter，例如：
 
 ```sh
 pnpm --filter @monozx/dsh-sidechat-enhancements run build
 ```
 
-测试按产品边界归属：每个 workspace 子包维护自己的能力测试套件，根仓库的
-`pnpm test` 负责统一调度。分层、受影响包规则、公用包覆盖以及上游台账退役流程见
-[docs/testing.md](docs/testing.md)。
-
-侧聊增强专属的开发说明（构建、测试、发布、目录结构、本地化与上游更新）见
-[docs/sidechat-development.md](docs/sidechat-development.md)。
-
-安装侧聊增强插件：
+把本仓库检出的侧聊增强 bundle 安装到 DSH：
 
 ```sh
 dsh plugin --profile web add ./packages/dsh-sidechat-enhancements
 ```
 
-也可以先安装 dsh-enhancements-updater；它会在白名单内发现尚未安装或可更新的自有插件，并提供安装与更新操作。该 hub 不包含也不依赖任何增强插件，所以安装或卸载它不会影响增强插件的生命周期。
+其余根脚本（类型校验、兼容性矩阵、engine/compat 的生成与检查、发布等）见根 [package.json](package.json)。测试、兼容性、发布与上游台账流程见下方文档。
 
-## 上游缺口台账
+## 文档
 
-[upstream-ledger](upstream-ledger/README.md) 存放共享说明和模板。任何 workspace 子包都可以在代码旁边维护自己的台账条目：`<package>/upstream-ledger/*.yaml`，其中 `code` 路径相对于该包根目录。检查脚本会扫描所有包内台账，并用该包自己的 pin 校验 `verified`：DSH 插件包读取 `types.config.json`；没有生成类型的包可以使用可选的 `upstream-pins.json`。
+- [架构](docs/architecture.md) — 包边界、运行时兼容、构建期包装与 workspace 约定。
+- [测试策略](docs/testing.md) — 测试分层、受影响包规则、共享库覆盖与上游台账退役流程。
+- [真实 DSH 兼容性测试](docs/compatibility-testing.md) — 兼容矩阵如何解析目标、运行场景并发布 PR 证据。
+- [发布 workspace 包](docs/releasing.md) — 发布规划、changelog 规则、tag 约定和 npm 发布。
+- [侧聊增强开发说明](docs/sidechat-development.md) — 构建、测试、发布、目录结构、本地化与上游更新。
+- [上游缺口台账](upstream-ledger/README.md) — 共享说明与模板；具体台账条目位于各自所属包代码旁的 `<package>/upstream-ledger/`。
 
 ## 许可
 
