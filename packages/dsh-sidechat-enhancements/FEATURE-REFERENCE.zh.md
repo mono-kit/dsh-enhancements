@@ -17,7 +17,7 @@
 
 本包是增强层，并非 fork；官方插件仍须在同一个 DSH profile 中安装并启用。
 
-本 bundle 的 0.3.x 版本线基于 DSH 0.3.0-rc.2，不声明 `engines.dsh` 或 DSH peer dependency 范围。每个内部功能独立挂载，并在启动时检查它使用的 DSH API；服务、方法或私有结构不可用时只跳过该功能本身。右侧栏标签的 DOM 锚点不存在时，宽度样式表自然失效，不影响其他功能。
+本 bundle 的 0.3.x 版本线基于 DSH 0.3.0-rc.2。它的 `engines.dsh` 由 `support.json` 的 `dsh.supportedRange` 生成，因此 DSH 会拒绝或跳过该范围之外的版本。在支持的范围内，每个内部功能独立挂载，并在启动时检查它使用的 DSH API；服务、方法或私有结构不可用时只跳过该功能本身。右侧栏标签的 DOM 锚点不存在时，宽度样式表自然失效，不影响其他功能。
 
 ## 安装
 
@@ -73,7 +73,7 @@ Host 端自动标题的时序、状态机及 DSH 约束见[自动标题实现说
 
 ### DSH 兼容性与更新
 
-本包在 **Plugins** 中的页面还包含 **DSH 兼容性与更新** 区块，显示当前 DSH 版本、声明支持范围与验证基线、启动兼容性结果及不可用功能，并检测 `support.json` 声明支持当前 DSH 的最新 npm 发布。**检查更新** 与通知使用同一套发布检测逻辑；找到匹配版本后会提供行内更新操作，并通过 Plugin Manager 展示进度、需要重启和失败反馈。
+本包在 **Plugins** 中的页面还包含 **DSH 兼容性与更新** 区块，显示当前 DSH 版本、声明支持范围与验证基线、启动兼容性结果及不可用功能，并检测 `support.json` 声明支持当前 DSH 的最新 npm 发布。**检查更新** 与启动时的更新提示使用同一套发布检测逻辑；找到匹配版本后会提供行内更新操作，并通过 Plugin Manager 展示进度、需要重启和失败反馈。
 
 ### 会话状态：运行、未读与待交互
 
@@ -112,9 +112,10 @@ DSH 0.3.0-rc.2 没有公开的 `sidebar.right.tab.add.actions` 插槽或 `render
 ## 依赖与兼容性
 
 - 官方 `@deepseek-ai/dsh-client-ui-sidechat` 插件必须在同一 profile 中安装并启用。本包未将其声明为 DSH 注入依赖，而是在运行时检测官方插件；官方插件缺失时本包仍会加载，并提供安装引导。
-- 本包 0.3.x 版本线基于 DSH 0.3.0-rc.2，不声明 `engines.dsh` 或 DSH peer dependency 范围。每个内部功能都会先探测所需的服务与 API，再挂载到各自的作用域；某个服务或接口缺失、形状变化时只跳过该功能。安装引导和状态面板接受不低于 [`support.json`](support.json) 中最低版本的任意官方 Side chat 版本，而不是要求精确等于 Catalog 目标版本。
+- 本包 0.3.x 版本线基于 DSH 0.3.0-rc.2，并声明由 `support.json` 中 `dsh.supportedRange` 生成的 `engines.dsh`，因此 DSH 只会在受支持的版本上安装或提示更新本包。在支持的范围内，每个内部功能都会先探测所需的服务与 API，再挂载到各自的作用域；某个服务或接口缺失、形状变化时只跳过该功能。安装引导和状态面板接受不低于 [`support.json`](support.json) 中最低版本的任意官方 Side chat 版本，而不是要求精确等于 Catalog 目标版本。
 - 某个内部功能因缺少服务而等待、接口形状不受支持或正在使用 fallback 时，本 bundle 会在启动稳定后显示一条可关闭的提示；不可用功能及原因也会出现在本包 Plugins 页的 **DSH 兼容性与更新** 区块中。
-- 当运行的 DSH 版本超出 [`support.json`](support.json) 中 `dsh.supportedRange` 时，启动稳定后会显示一条可关闭的建议性警告，但不会阻止任何功能挂载。该警告还会在 npm 上查找自身 `support.json` 接受当前 DSH 版本的最新未废弃发布，并在当前安装可通过 registry 更新时，通过 DSH 自带的 Plugin Manager 提供行内更新；本地 `file:`、`link:` 安装与 Git 安装不提供自动更新。关闭状态按 DSH 版本与本包版本记在当前浏览器的本地存储中，任一版本变化后警告会重新出现。
+- DSH 会拒绝生成的 `engines.dsh` 不接受当前版本的发布，并在加载 profile 时跳过不匹配的已安装 bundle；恢复方式是到 DSH 的 Plugins 页面更新到兼容版本。只要本包在已知 DSH 版本上成功加载，启动稳定后就会查找比已安装版本更新、且自身 `support.json` 接受当前 DSH 版本的最新未废弃发布。运行在受支持的 DSH 上时，该更新显示为一条可关闭的提示并提供行内操作；当前安装可通过 registry 更新时，由 DSH 自带的 Plugin Manager 执行。本地 `file:`、`link:` 安装与 Git 安装不提供行内操作。
+- 没有 `engines.dsh` 的旧构建或获显式豁免的安装，才可能仍在 [`support.json`](support.json) 所声明 `dsh.supportedRange` 之外加载。此时启动稳定后会显示一条可关闭的建议性警告，列出当前 DSH 版本、声明支持范围与验证基线，并把功能明细并入这条警告，不重复堆叠。关闭状态按 DSH 版本与本包版本记在当前浏览器的本地存储中，任一版本变化后警告会重新出现。即使关闭，后台的兼容更新检测仍可在出现匹配版本时重新给出更新入口。
 - DSH 0.3.0-rc.2 的官方 Side chat 会在来源会话的 Session panel 中列出未归档的已用侧聊；本包额外提供上文所述的就地右侧栏加号菜单，不会移除官方入口。
 
 本包随附 `en`、`zh`、`ja`、`es`、`fr`、`de`、`ru`、`pt` 八种界面语言。

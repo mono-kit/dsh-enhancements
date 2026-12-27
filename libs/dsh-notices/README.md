@@ -76,9 +76,11 @@ dispose it with the shell. It does not hide a module singleton across bundles.
 `packageName`, `installedVersion`, `support` range/baseline, compat status store,
 dismissal store and update-receipt store. It owns:
 
-- merged version/compat warning details and the plugin-name badge copy;
-- persisted Dismiss semantics while still checking for a compatible update in
-  the background, re-showing only when one exists;
+- a neutral update notice when any known running DSH version has a newer
+  compatible plugin release that DSH can install from the registry;
+- a merged version/compat warning for out-of-range builds that still load, such
+  as legacy releases or explicitly exempted installs, with persisted Dismiss
+  semantics that still allow a compatible update to reappear;
 - self-update progress, restart-required, rollback/failure and retry feedback;
 - per-plugin storage keys so multiple plugins do not collide.
 

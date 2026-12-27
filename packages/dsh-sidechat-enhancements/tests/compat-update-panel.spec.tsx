@@ -105,6 +105,17 @@ describe('CompatibilityUpdatePanel', () => {
     await act(async () => { root.unmount() })
   })
 
+  it('offers a compatible plugin update while the running DSH is supported', async () => {
+    checkSelfUpdateMock.mockResolvedValue({ status: 'available', installed: SELF_VERSION, candidate: CANDIDATE })
+    const root = await renderPanel(contextWithDshVersion('0.3.0-rc.2'))
+    const body = text(root.root)
+    expect(body).toContain('compatSupported')
+    expect(body).toContain('Latest compatible release: 0.4.1')
+    expect(body).toContain('Update to 0.4.1')
+    expect(body).not.toContain('compatUnsupported')
+    await act(async () => { root.unmount() })
+  })
+
   it('shows an update error and keeps a retry action for the candidate', async () => {
     checkSelfUpdateMock.mockResolvedValue({ status: 'available', installed: SELF_VERSION, candidate: CANDIDATE })
     installSelfUpdateMock.mockResolvedValue({ ok: false, restartRequired: false, error: 'registry rejected' })

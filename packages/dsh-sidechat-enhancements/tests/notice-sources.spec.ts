@@ -127,6 +127,19 @@ function availableDetection(): void {
   })
 }
 
+function availableSupportedDetection(): void {
+  findCompatibleReleaseMock.mockResolvedValue({
+    status: 'found',
+    release: {
+      name: '@monozx/dsh-sidechat-enhancements',
+      version: '0.3.5',
+      registry: REGISTRY,
+      support: { supportedRange: '^0.3.0-rc.2' },
+    },
+    latestVersion: '0.3.5',
+  })
+}
+
 function availableManager(updateBundle?: ReturnType<typeof vi.fn>) {
   return {
     listBundles: vi.fn(async () => ({
@@ -439,8 +452,77 @@ describe('startNoticeSources', () => {
     expect(noticeCenter.getSnapshot()[0]).toMatchObject({ message: 'Updated to 0.4.1', tone: 'success' })
   })
 
-  it('does not warn for a supported or unadvertised DSH release', async () => {
+  it('offers a newer compatible release on a supported DSH without a compatibility warning', async () => {
+    availableSupportedDetection()
+    const manager = availableManager()
+    start(contextWithVersion('0.3.0-rc.2', manager))
+    expect(noticeCenter.getSnapshot()).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(1500)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(findCompatibleReleaseMock).toHaveBeenCalledExactlyOnceWith({
+      packageName: '@monozx/dsh-sidechat-enhancements',
+      dshVersion: '0.3.0-rc.2',
+      installedVersion: SELF_VERSION,
+    })
+    expect(manager.listBundles).toHaveBeenCalledOnce()
+    expect(noticeCenter.getSnapshot()).toEqual([expect.objectContaining({
+      id: 'plugin-update:0.3.5',
+      policy: 'sticky',
+      tone: 'neutral',
+      message: 'Update available: 0.3.5',
+      action: { label: 'Update to 0.3.5', onClick: expect.any(Function) },
+    })])
+  })
+
+  it('installs a compatible update offered on a supported DSH and reports progress', async () => {
+    availableSupportedDetection()
+    let resolveUpdate: ((value: unknown) => void) | undefined
+    const pending = new Promise(resolve => { resolveUpdate = resolve })
+    const updateBundle = vi.fn(() => pending)
+    const manager = availableManager(updateBundle)
+    start(contextWithVersion('0.3.0-rc.2', manager))
+    await vi.advanceTimersByTimeAsync(1500)
+    await vi.advanceTimersByTimeAsync(0)
+
+    noticeCenter.getSnapshot()[0]?.action?.onClick()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(updateBundle).toHaveBeenCalledExactlyOnceWith('@monozx/dsh-sidechat-enhancements', '0.3.5', { registry: REGISTRY })
+    expect(noticeCenter.getSnapshot()[0]).toMatchObject({
+      id: 'plugin-update:0.3.5',
+      message: 'Updating to 0.3.5…',
+      tone: 'warning',
+      dismissible: false,
+    })
+    expect(consumeUpdateReceipt()).toEqual({ from: SELF_VERSION, to: '0.3.5', startedAt: expect.any(Number) })
+
+    resolveUpdate?.({
+      ok: true,
+      value: { from: SELF_VERSION, to: '0.3.5', step: 'install', result: { application: 'applied' } },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(noticeCenter.getSnapshot()[0]).toMatchObject({
+      id: 'plugin-update:0.3.5',
+      message: 'Updated to 0.3.5',
+      tone: 'success',
+    })
+    expect(noticeCenter.getSnapshot()[0]?.action).toBeUndefined()
+  })
+
+  it('checks a supported DSH release without warning when no newer compatible release exists', async () => {
     start(contextWithVersion('0.3.0-rc.2'))
+    await vi.advanceTimersByTimeAsync(1500)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(findCompatibleReleaseMock).toHaveBeenCalledExactlyOnceWith({
+      packageName: '@monozx/dsh-sidechat-enhancements',
+      dshVersion: '0.3.0-rc.2',
+      installedVersion: SELF_VERSION,
+    })
+    expect(noticeCenter.getSnapshot()).toEqual([])
+  })
+
+  it('does not check or warn when the running DSH version is unavailable', async () => {
     start(contextWithVersion())
     await vi.advanceTimersByTimeAsync(1600)
     expect(findCompatibleReleaseMock).not.toHaveBeenCalled()

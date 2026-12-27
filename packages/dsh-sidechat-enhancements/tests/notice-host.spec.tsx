@@ -124,7 +124,7 @@ describe('NoticeHost', () => {
     await act(async () => { root.unmount() })
   })
 
-  it('shows the bundle name as a distinct mention-style badge on its warnings', async () => {
+  it('shows the bundle name as a distinct mention-style badge on its notices', async () => {
     noticeCenter.upsert({
       id: 'dsh-version:0.4.0-alpha.1',
       message: 'Unsupported DSH',
@@ -137,6 +137,12 @@ describe('NoticeHost', () => {
       tone: 'warning',
       priority: 50,
     })
+    noticeCenter.upsert({
+      id: 'plugin-update:0.4.1',
+      message: 'Update available: 0.4.1',
+      tone: 'neutral',
+      priority: 60,
+    })
     noticeCenter.notify({
       id: 'sidechat.install-feedback',
       message: 'Official Side chat plugin missing',
@@ -145,7 +151,7 @@ describe('NoticeHost', () => {
     const root = await renderHost()
 
     const badges = root.root.findAll(node => node.props.className?.includes?.('noticePlugin'))
-    expect(badges).toHaveLength(2)
+    expect(badges).toHaveLength(3)
     for (const badge of badges) expect(text(badge)).toBe(SELF_PACKAGE)
     expect(text(root.root)).toContain('Official Side chat plugin missing')
     await act(async () => { root.unmount() })

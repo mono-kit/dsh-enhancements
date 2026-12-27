@@ -21,7 +21,7 @@
 
 - [dsh-sidechat-enhancements](packages/dsh-sidechat-enhancements/README.zh.md) — 一个 DSH 插件 bundle，内部包含多个功能：侧聊自动标题、官方 Side chat 安装引导和版本状态、DSH 兼容性与更新面板、右侧栏加号上的已关闭侧聊菜单、会话状态指示、更宽的右侧栏标签，以及 Web macOS 快捷键迁移。
 
-侧聊增强 bundle 的 0.3.x 版本线基于 DSH 0.3.0-rc.2，不声明 `engines.dsh` 或 DSH peer dependency 范围。Host 和 Client 入口在同一个 compat manifest 中声明各功能，并通过共享兼容门禁挂载；每个功能都有自己的 Cordis 子作用域、必需服务检查与可选能力探测，因此 Session 标题结构不兼容、slot/remote API 缺失或快捷键服务缺失时，只会跳过受影响的功能。用户看到的始终是一个“侧聊增强”，只需要安装、启用或卸载一次。
+侧聊增强 bundle 的 0.3.x 版本线基于 DSH 0.3.0-rc.2。每个 DSH bundle 都把 `support.json` 中的 `dsh.supportedRange` 镜像到 `engines.dsh`；DSH 会在安装、提示更新和加载 profile 前读取这个 manifest 字段，因此不支持当前 DSH 的版本会被拒绝，已安装但不兼容的 bundle 会在启动时被跳过。在支持的范围内，Host 和 Client 入口仍在同一个 compat manifest 中声明各功能，并通过共享兼容门禁挂载；每个功能都有自己的 Cordis 子作用域、必需服务检查与可选能力探测，因此 Session 标题结构不兼容、slot/remote API 缺失或快捷键服务缺失时，只会跳过受影响的功能。存在兼容当前 DSH 的更新版本时，本包还会通过 DSH 自带的 Plugin Manager 提供行内更新。用户看到的始终是一个“侧聊增强”，只需要安装、启用或卸载一次。
 
 不要因为内部功能可以各自失败就预先拆成多个 DSH 包。只有当用户确实需要单独安装或开关某项产品能力时，才把那个功能提升为独立 bundle。
 
@@ -56,6 +56,8 @@
 | `pnpm run check:api` | 用 TypeScript AST 扫描插件源码，报告还没有 compat checker 的 DSH API 名称。 |
 | `pnpm run gen:compat` | 根据每个包唯一的 `src/compat.manifest.ts` manifest 和 `@compat-feature` 标记，生成 Host/Client 的 compat 接线文件。 |
 | `pnpm run check:compat` | 检查生成的 compat 文件是否缺失或过期。 |
+| `pnpm run gen:engines` | 根据各 DSH bundle 的 `support.json` 中 `dsh.supportedRange` 刷新 `engines.dsh`。 |
+| `pnpm run check:engines` | 检查 DSH bundle 生成的 `engines.dsh` 是否缺失或过期。 |
 | `pnpm upstream:status` | 显示 ledger 的复核版本、包版本 pin 以及 npm 上 `@deepseek-ai/dsh` 的 dist-tags。 |
 | `pnpm run release:tag:sidechat` | 发布后按 `support.json` 基线为侧聊增强添加 `dsh-<major>.<minor>` npm dist-tag（支持 `--dry-run` 与 `--line`）。 |
 | `pnpm release <package> <patch\|minor\|major\|x.y.z>` | 升级一个可发布 workspace 包、生成其 changelog、跑发布检查和构建、提交、打 `<package>@<version>` tag 并推送（`--dry-run` 只预览不改文件）。 |

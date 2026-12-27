@@ -30,13 +30,18 @@ packages. The root is private and is not a plugin.
   panel, a closed-history menu on the right-sidebar add button, session activity
   indicators, wider right-sidebar tabs, and a Web macOS shortcut migration.
 
-The side-chat bundle's 0.3.x line is built against DSH 0.3.0-rc.2 and declares no
-`engines.dsh` or DSH peer dependency range. Its Host and Client entries declare each
-feature in one compat manifest and mount them through a shared compatibility gate;
-every feature gets its own Cordis child scope, required-service check and optional
-capability probe, so an incompatible Session title structure, missing slot/remote API or
-missing shortcut service skips only the affected feature. Users install, enable and
-remove it once as “Side chat enhancements”.
+The side-chat bundle's 0.3.x line is built against DSH 0.3.0-rc.2. Each DSH bundle
+mirrors `dsh.supportedRange` from its `support.json` into `engines.dsh`; DSH reads that
+manifest field before installing, offering an update or loading the profile, so
+releases outside the supported range are refused, and an installed bundle that rejects
+the running DSH is skipped at startup. Within that range, its Host and Client entries
+declare each feature in one compat manifest and mount them through a shared
+compatibility gate; every feature gets its own Cordis child scope, required-service
+check and optional capability probe, so an incompatible Session title structure,
+missing slot/remote API or missing shortcut service skips only the affected feature.
+When a newer compatible plugin release exists, the bundle also offers an inline
+update through DSH's Plugin Manager. Users install, enable and remove it once as
+“Side chat enhancements”.
 
 Do not split internal features into separate DSH packages merely because they can fail
 independently. A feature becomes its own bundle only when users need to install or
@@ -90,6 +95,8 @@ Node.js and pnpm are required. Run these from the repository root:
 | `pnpm run check:api` | Scan plugin sources with the TypeScript AST and report DSH API names without a compat checker. |
 | `pnpm run gen:compat` | Generate the Host/Client compat wiring from each package's single `src/compat.manifest.ts` manifest and `@compat-feature` markers. |
 | `pnpm run check:compat` | Fail when the generated compat wiring is missing or stale. |
+| `pnpm run gen:engines` | Refresh each DSH bundle's `engines.dsh` from its `support.json` `dsh.supportedRange`. |
+| `pnpm run check:engines` | Fail when a DSH bundle's generated `engines.dsh` is missing or stale. |
 | `pnpm upstream:status` | Show verified versions, package pins, and the published `@deepseek-ai/dsh` dist-tags. |
 | `pnpm run release:tag:sidechat` | After publishing, add `dsh-<major>.<minor>` npm dist-tags for the side-chat enhancement from its `support.json` baseline (`--dry-run` and `--line` supported). |
 | `pnpm release <package> <patch\|minor\|major\|x.y.z>` | Bump one publishable workspace package, regenerate its changelog, run release checks and build, commit, tag `<package>@<version>`, and push (`--dry-run` previews without editing). |

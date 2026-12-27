@@ -1,7 +1,7 @@
 /** Sidechat-bound adapter for the shared generic notice overlay host. */
 import type { ReactElement } from 'react';
 import { NoticeHost as SharedNoticeHost } from '@monozx/dsh-notices/ui';
-import type { Notice } from '@monozx/dsh-notices';
+import { PLUGIN_UPDATE_NOTICE_PREFIX, type Notice } from '@monozx/dsh-notices';
 import { noticeCenter } from './center.ts';
 import {
   dismissDshWarning,
@@ -12,6 +12,7 @@ import { SELF_PACKAGE, SELF_VERSION } from './updater.ts';
 /** Package badge for notices that describe this bundle or its updates. */
 function noticePlugin(notice: Notice): string | undefined {
   return notice.id.startsWith('dsh-version:')
+    || notice.id.startsWith(PLUGIN_UPDATE_NOTICE_PREFIX)
     || notice.id.startsWith('compat:')
     || notice.id.startsWith('self-update:')
     || notice.id.startsWith('self-update-failed:')

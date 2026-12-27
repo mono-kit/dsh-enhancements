@@ -25,6 +25,14 @@ import {
 /** Default wait for boot-time service registration before durable warnings. */
 export const DEFAULT_NOTICE_SETTLE_DELAY_MS = 1500
 
+/** Prefix of sticky notice ids for a newer compatible plugin release. */
+export const PLUGIN_UPDATE_NOTICE_PREFIX = 'plugin-update:'
+
+/** Build the sticky notice id for one available compatible plugin release. */
+export function pluginUpdateNoticeId(version: string): string {
+  return `${PLUGIN_UPDATE_NOTICE_PREFIX}${version}`
+}
+
 /** Plugin metadata and storage bindings required by the update notice policy. */
 export interface PluginUpdateNoticeOptions {
   /** DSH-shaped Context carrying modules and remote.pluginManager. */
@@ -123,12 +131,19 @@ export function startPluginUpdateNotices(options: PluginUpdateNoticeOptions): ()
   }
 
   function checkForCompatibleUpdate(): void {
-    if (disposed || currentVersion === undefined || !versionOutOfRange || updatePhase !== 'idle') return
+    if (disposed || currentVersion === undefined || updatePhase !== 'idle') return
     void checkSelfUpdate(ctx, currentVersion, { packageName, installedVersion }).then((check) => {
       if (disposed || updating || updatePhase !== 'idle' || check.status !== 'available') return
       const firstCandidate = availableUpdate === undefined
       availableUpdate = check.candidate
       versionEmitted = true
+      // A supported DSH needs no compatibility warning, but a newer compatible
+      // plugin release is still worth offering. Out-of-range builds keep the
+      // combined warning for explicitly exempted or legacy installs that load.
+      if (!versionOutOfRange) {
+        publishUpdateNotice()
+        return
+      }
       if (firstCandidate) {
         // A dismissed static warning must not suppress an actionable update.
         // Clear only the in-memory dismissal; the persisted one continues to
@@ -138,6 +153,22 @@ export function startPluginUpdateNotices(options: PluginUpdateNoticeOptions): ()
       publishVersionWarning()
     }).catch(() => {
       // A failed advisory lookup leaves only the optional non-update warning.
+    })
+  }
+
+  function publishUpdateNotice(): void {
+    if (disposed || versionOutOfRange || updatePhase !== 'idle' || availableUpdate === undefined) return
+    const candidate = availableUpdate
+    const id = pluginUpdateNoticeId(candidate.version)
+    center.upsert({
+      id,
+      message: withVersion('dshUpdateAvailable', candidate.version),
+      tone: 'neutral',
+      priority: versionPriority,
+      action: {
+        label: withVersion('dshUpdateAction', candidate.version),
+        onClick: () => { void runSelfUpdate(id, candidate) },
+      },
     })
   }
 
@@ -274,11 +305,11 @@ export function startPluginUpdateNotices(options: PluginUpdateNoticeOptions): ()
     })
   }
 
-  if (currentVersion !== undefined && versionOutOfRange) {
+  if (currentVersion !== undefined) {
     versionTimer = setTimeout(() => {
       versionTimer = undefined
       if (disposed) return
-      if (!versionDismissed) {
+      if (versionOutOfRange && !versionDismissed) {
         versionEmitted = true
         publishVersionWarning()
       }

@@ -14,10 +14,10 @@ Side chat enhancements is a companion bundle for the official experimental **Sid
 | **Closed-sidechat menu** | The right-sidebar **+** lists closed side chats. Reopen one, rename it inline, or archive it without leaving the current sidebar. |
 | **Activity at a glance** | Running, unread, and waiting states surface on the Session row, side-chat tabs, and the right-sidebar **+** button. |
 | **Guided official-plugin setup** | When the official Side chat plugin is missing, disabled, or below the minimum version, a notice and state-aware guide show the exact next step. |
-| **Compatibility and updates** | Out-of-range does not mean broken: the bundle keeps running, degrades only the features it cannot use, and automatically checks for a compatible release with an inline update path. |
+| **Compatibility and updates** | DSH refuses or skips releases whose generated `engines.dsh` does not accept the running version; inside the supported range each feature degrades independently, and a newer compatible release is offered as an inline update. |
 | **Everyday polish** | A macOS Web shortcut that Chrome does not swallow, wider right-sidebar tabs, and eight interface languages. |
 
-> **Out-of-range does not mean broken.** If DSH moves beyond the declared support range, the bundle still loads. Each feature probes the APIs it needs, so a changed API or missing service disables only that feature instead of taking the bundle down. The warning is advisory, and the bundle automatically checks for a newer release that supports the running DSH version, offering an inline update through DSH's Plugin Manager when one is available.
+> **Gated by DSH, resilient inside the range.** DSH reads the `engines.dsh` generated from this bundle's `support.json` and refuses or skips releases that do not accept the running DSH version. After a DSH upgrade moves beyond the range, the profile skips this bundle, so DSH's Plugins page is the recovery path for installing a compatible release. Within the range, each feature probes the APIs it needs, so a changed API or missing service disables only that feature, and a newer compatible plugin release is offered as an inline update through DSH's Plugin Manager. A legacy or explicitly exempted build that still loads out of range keeps the advisory warning and compatible-update check.
 
 The official **Side chat** plugin must be installed and enabled in the same DSH profile. This bundle detects it and stays available with setup guidance when it is missing.
 
@@ -75,15 +75,16 @@ The bundle's Plugins page shows the official Side chat plugin's catalog target, 
 
 ### Compatibility and updates without guesswork
 
-The Plugins page shows the running DSH version, declared support range, validated baseline, startup compatibility result, and any unavailable features. When the running DSH version is outside the declared range:
+The Plugins page shows the running DSH version, declared support range, validated baseline, startup compatibility result, and any unavailable features. DSH enforces the generated `engines.dsh` when it installs a release, offers an update, or loads the profile:
 
-- **The bundle keeps working as far as it can.** The warning is advisory and never blocks startup. Each feature checks its required DSH APIs independently; a missing service or changed API disables only the affected feature.
-- **The warning shows the facts.** It names the running DSH version, declared support, and validated baseline. Dismissal is remembered for that DSH and bundle version pair, so the warning stays quiet across refreshes.
-- **Compatible updates are detected for you.** The bundle checks for the newest non-deprecated release whose own `support.json` accepts the running DSH version. When one exists and this install is registry-updatable, it offers an inline update through DSH's Plugin Manager. Even after the warning is dismissed, the background check can bring back an update offer when a compatible release appears. Local `file:`, `link:`, and Git installs remain warning-only.
+- **Incompatible releases are gated before plugin code runs.** DSH refuses a release that does not accept the running version, and skips an installed bundle after a DSH upgrade moves beyond its range. When a compatible release exists, update this bundle from DSH's Plugins page.
+- **Features degrade inside the supported range.** Each feature checks its required DSH APIs independently; a missing service or changed API disables only the affected feature.
+- **Compatible updates are detected for you.** When this bundle loads, it checks for the newest non-deprecated release newer than the installed version whose own `support.json` accepts the running DSH version. For a supported runtime this appears as a dismissible update notice with an inline action; the same lookup runs from the compatibility and updates panel. When the install is registry-updatable, DSH's Plugin Manager performs the update. Local `file:`, `link:`, and Git installs get no inline action.
+- **The out-of-range warning is a fallback.** A legacy build without `engines.dsh` or an explicitly version-exempted install can still load outside the declared range. It shows a dismissible warning naming the running DSH version, declared support, and validated baseline; dismissal is remembered for that DSH and bundle version pair. The background check can still surface a compatible release after dismissal. Local `file:`, `link:`, and Git installs remain warning-only for updates.
 
 ![The out-of-range warning showing the running DSH version, declared support, explanation, and dismiss action](docs/screenshots/sidechat-out-of-range-warning.png)
 
-*On an out-of-range DSH version, the warning explains the mismatch and stays dismissible without blocking the app.*
+*On a legacy or exempted install that still loads outside the declared range, the warning explains the mismatch and stays dismissible.*
 
 ![The DSH compatibility and updates panel showing running DSH, declared support, compatibility status, and update check](docs/screenshots/sidechat-compatibility-panel.png)
 
@@ -97,7 +98,7 @@ The Plugins page shows the running DSH version, declared support range, validate
 
 ## Compatibility
 
-This 0.3.x line is built against DSH `0.3.0-rc.2`. The current supported range is always in [`support.json`](support.json). Each feature probes the DSH APIs it needs at startup; a missing service or changed API skips only that feature. An out-of-range DSH version gets an advisory warning but is never blocked from starting, and local `file:`, `link:`, and Git installs remain warning-only.
+This 0.3.x line is built against DSH `0.3.0-rc.2`. The current supported range is in [`support.json`](support.json) and mirrored into `engines.dsh`, which DSH checks before installing or offering a version and when loading the profile. Inside the supported range, each feature probes the DSH APIs it needs at startup, so a missing service or changed API skips only that feature. When a newer compatible release exists, the bundle offers an inline update through DSH's Plugin Manager. A legacy or explicitly exempted install that still loads outside the declared range gets an advisory warning; local `file:`, `link:`, and Git installs remain warning-only for updates.
 
 ## Learn more
 

@@ -35,20 +35,38 @@ tools/*                              standalone CLI/tool packages
 
 ## Runtime compatibility
 
-Every DSH bundle here omits `engines.dsh` and `@deepseek-ai/dsh*` peer dependency
-ranges. The side-chat bundle's 0.3.x line is built against the DSH 0.3.0-rc.2 API
-shapes. Compatibility is decided per feature at startup, never by comparing release
-numbers.
+Every DSH bundle here declares `engines.dsh` and omits `@deepseek-ai/dsh*` peer
+dependency ranges. The field is generated from the same bundle's `support.json`
+`dsh.supportedRange` by `pnpm run gen:engines`; `pnpm run check:engines`, CI, release
+checks and the publish script refuse a stale value. DSH evaluates this manifest field
+before installing or offering an update, and the profile loader skips a bundle whose
+`engines.dsh` rejects the running DSH. This is the install-time and load-time
+compatibility boundary. Once DSH moves beyond that boundary, the bundle's own code
+cannot show a warning; recovery is DSH's Plugins page, which can replace an installed
+registry bundle with a release whose `engines.dsh` accepts the new runtime.
+
+Within that boundary, the side-chat bundle's 0.3.x line is built against the DSH
+0.3.0-rc.2 API shapes. Each feature's compatibility is still decided at startup by its
+own capability probe rather than by comparing release numbers, so a missing optional
+service or changed private structure skips only that feature. Runtime degradation does
+not widen the install boundary: a release that needs a newer DSH must raise
+`dsh.supportedRange` and regenerate `engines.dsh`.
 
 The side-chat bundle also publishes an npm dist-tag `dsh-<major>.<minor>` for each
-DSH release line it supports. Its unsupported-DSH warning detects available releases
-through `@monozx/dsh-release`: it reads the npm package metadata and each
-candidate's own `support.json`, then returns the newest release whose
-`dsh.supportedRange` accepts the running DSH version. Dist-tags are release metadata,
-not the compatibility decision, and DSH's `engines.dsh` field is neither required
-nor consulted. DSH's Plugin Manager is used only to confirm that the installation
-is registry-updatable and to perform the chosen update; local `file:`/`link:` and
-Git installs keep the warning without an install action.
+DSH release line it supports. When the bundle loads, `@monozx/dsh-release` looks for a
+newer compatible release at startup for any known running DSH version, and on demand
+from the bundle's Plugins page: it reads the npm package metadata and each
+candidate's own `support.json`, then returns the newest release newer than the
+installed one whose `dsh.supportedRange` accepts the running DSH version. DSH's Plugin
+Manager confirms that the installation is registry-updatable and performs the chosen
+update; local `file:`/`link:` and Git installs get no inline action. A supported
+install shows a neutral update notice; an out-of-range warning survives only as a
+fallback for installs that still load, such as legacy releases without `engines.dsh`
+or an explicit DSH version exemption. Dist-tags remain release metadata and are not
+consulted by DSH when it selects an update. Because `engines.dsh` gates installs, an
+old DSH skips newer incompatible releases; a fresh install of a package name whose
+`latest` is outside the range must instead name a compatible older release (for
+example through its DSH tag).
 
 The merged bundle's root Host and Client `apply` functions require no optional
 service themselves; they delegate to `runCompat` with the generated definitions from

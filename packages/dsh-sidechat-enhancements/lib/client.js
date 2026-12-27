@@ -2275,6 +2275,12 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
+		/** Prefix of sticky notice ids for a newer compatible plugin release. */
+		const PLUGIN_UPDATE_NOTICE_PREFIX = "plugin-update:";
+		/** Build the sticky notice id for one available compatible plugin release. */
+		function pluginUpdateNoticeId(version) {
+			return `${PLUGIN_UPDATE_NOTICE_PREFIX}${version}`;
+		}
 		/**
 		* Keep one plugin's notice center in sync with its compat status and DSH
 		* release check. Returns a disposer that removes timers, listeners and notices.
@@ -2330,7 +2336,7 @@ window.__ModuleLoader__.load({
 				versionId = id;
 			}
 			function checkForCompatibleUpdate() {
-				if (disposed || currentVersion === void 0 || !versionOutOfRange || updatePhase !== "idle") return;
+				if (disposed || currentVersion === void 0 || updatePhase !== "idle") return;
 				checkSelfUpdate(ctx, currentVersion, {
 					packageName,
 					installedVersion
@@ -2339,9 +2345,30 @@ window.__ModuleLoader__.load({
 					const firstCandidate = availableUpdate === void 0;
 					availableUpdate = check.candidate;
 					versionEmitted = true;
+					if (!versionOutOfRange) {
+						publishUpdateNotice();
+						return;
+					}
 					if (firstCandidate) center.remove(dshVersionNoticeId(currentVersion));
 					publishVersionWarning();
 				}).catch(() => {});
+			}
+			function publishUpdateNotice() {
+				if (disposed || versionOutOfRange || updatePhase !== "idle" || availableUpdate === void 0) return;
+				const candidate = availableUpdate;
+				const id = pluginUpdateNoticeId(candidate.version);
+				center.upsert({
+					id,
+					message: withVersion("dshUpdateAvailable", candidate.version),
+					tone: "neutral",
+					priority: versionPriority,
+					action: {
+						label: withVersion("dshUpdateAction", candidate.version),
+						onClick: () => {
+							runSelfUpdate(id, candidate);
+						}
+					}
+				});
 			}
 			const clearCompat = () => {
 				if (compatTimer !== void 0) {
@@ -2467,10 +2494,10 @@ window.__ModuleLoader__.load({
 					}
 				});
 			}
-			if (currentVersion !== void 0 && versionOutOfRange) versionTimer = setTimeout(() => {
+			if (currentVersion !== void 0) versionTimer = setTimeout(() => {
 				versionTimer = void 0;
 				if (disposed) return;
-				if (!versionDismissed) {
+				if (versionOutOfRange && !versionDismissed) {
 					versionEmitted = true;
 					publishVersionWarning();
 				}
@@ -6832,7 +6859,7 @@ window.__ModuleLoader__.load({
 		//#region src/client/notices/NoticeHost.tsx
 		/** Package badge for notices that describe this bundle or its updates. */
 		function noticePlugin(notice) {
-			return notice.id.startsWith("dsh-version:") || notice.id.startsWith("compat:") || notice.id.startsWith("self-update:") || notice.id.startsWith("self-update-failed:") ? SELF_PACKAGE : void 0;
+			return notice.id.startsWith("dsh-version:") || notice.id.startsWith("plugin-update:") || notice.id.startsWith("compat:") || notice.id.startsWith("self-update:") || notice.id.startsWith("self-update-failed:") ? SELF_PACKAGE : void 0;
 		}
 		/**
 		* Render sidechat's notice stack through the shared generic host.

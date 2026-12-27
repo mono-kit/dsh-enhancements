@@ -167,7 +167,8 @@ features cannot affect its mounting or visibility.
    `@deepseek-ai/cordis` follows its own line).
    Update any matching dev dependency in
    [`package.json`](../packages/dsh-sidechat-enhancements/package.json), such as
-   `@deepseek-ai/dsh-client-ui-primitives`.
+   `@deepseek-ai/dsh-client-ui-primitives`. Run `pnpm run gen:engines` (also part of
+   `pnpm run build`) so the bundle's `engines.dsh` mirrors the updated range.
 2. Set `requiredPlugins["@deepseek-ai/dsh-client-ui-sidechat"].minimumVersion` in
    [`support.json`](../packages/dsh-sidechat-enhancements/support.json) to the lowest
    official Side chat version this build supports.
@@ -190,15 +191,23 @@ features cannot affect its mounting or visibility.
    consulting these tags; keep the tags as release metadata for tooling and
    consumers that select a DSH line.
 
-Do not add `engines.dsh` or DSH peer dependency ranges in the 0.3.x line:
-compatibility is decided by each feature's runtime probe.
+Do not hand-edit a DSH bundle's `engines.dsh` independently of `support.json`: it is
+generated from `dsh.supportedRange` by `pnpm run gen:engines`, and
+`pnpm run check:engines` fails when it drifts. DSH reads `engines.dsh` before
+installing or offering an update, and skips a mismatching installed bundle when it
+loads the profile. The plugin's own update selection reads `support.json` and runs for
+any known DSH version that loads the bundle; its out-of-range warning is a fallback for
+legacy releases or explicit DSH version exemptions that still load. Keeping the two
+declarations equal gives these paths the same boundary. Inside that boundary,
+compatibility is still decided by each feature's runtime probe.
 [`support.json`](../packages/dsh-sidechat-enhancements/support.json) holds this
 bundle's runtime policy:
 `requiredPlugins["@deepseek-ai/dsh-client-ui-sidechat"].minimumVersion` is the policy
 gate for the official Side chat package, detected at runtime rather than declared in
 `dsh.client.inject`; `dsh.baseline` records the release the build was validated
-against, and `dsh.supportedRange` controls both the advisory version warning and the
-DSH lines for which release tags are appropriate.
+against, and `dsh.supportedRange` controls the generated `engines.dsh`, compatible
+release selection, the fallback version warning, and the DSH lines for which release
+tags are appropriate.
 
 ## Localization
 

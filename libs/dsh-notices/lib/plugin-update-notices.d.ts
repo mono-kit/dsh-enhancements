@@ -9,6 +9,10 @@ import type { NoticeCenter } from './index.js';
 import { type WarningDismissalStore } from './warning-dismissal.js';
 /** Default wait for boot-time service registration before durable warnings. */
 export declare const DEFAULT_NOTICE_SETTLE_DELAY_MS = 1500;
+/** Prefix of sticky notice ids for a newer compatible plugin release. */
+export declare const PLUGIN_UPDATE_NOTICE_PREFIX = "plugin-update:";
+/** Build the sticky notice id for one available compatible plugin release. */
+export declare function pluginUpdateNoticeId(version: string): string;
 /** Plugin metadata and storage bindings required by the update notice policy. */
 export interface PluginUpdateNoticeOptions {
     /** DSH-shaped Context carrying modules and remote.pluginManager. */
