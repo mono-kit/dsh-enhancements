@@ -1,0 +1,8 @@
+{
+  "dsh": {
+    "baseline": "0.3.0-rc.2",
+    "supportedRange": "^0.3.0-rc.2",
+    "runtimeProbed": true,
+    "runtimeTargets": ["0.3.0-rc.2", "0.4.0-alpha.1"]
+  }
+}

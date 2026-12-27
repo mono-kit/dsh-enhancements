@@ -215,9 +215,24 @@ it still updates the PR comment with a failure notice.
   on DSH `0.4.0-alpha.1` the out-of-support warning shows the running version
   and declared support, and dismissing it persists across reload.
 
-`@monozx/dsh-enhancements` declares `^0.4.0-alpha.1` in `support.json` and owns
-`manager-panel`: its Plugins detail page renders the enhancement manager region
-and the sidechat bundle row.
+`@monozx/dsh-enhancements-updater` is runtime-probed and omits `engines.dsh`. Its
+`enhancements-hub` scenario has `scope: 'all'`, and its `support.json` sets
+`dsh.runtimeTargets` to `0.3.0-rc.2` and `0.4.0-alpha.1`. The default PR and full
+matrix profiles therefore run it on both lines without a manual `--dsh`; the overlay
+must render the whitelisted sidechat entry's install action on each target. The
+scenario then:
+
+- breaks the temporary profile's pnpm workspace and clicks Install, asserting the
+  overlay shows `Action failed:` and keeps the Install action for retry;
+- restores the profile and clicks Install again, waits for the success note and
+  verifies the sidechat bundle appears on DSH's native Plugins page;
+- asserts that installing the newest 0.3-compatible release does not immediately
+  offer the historical 0.4.0 release whose published manifest predates `engines.dsh`.
+
+Unit tests in `tests/hub.spec.ts` and `tests/hub-ui.spec.tsx` cover update success
+and failure, a new version appearing while dismissed, registry tag lookup failures,
+and the line-tag check that prevents a newer-but-incompatible release from being
+offered just because its old manifest lacks a generated engine gate.
 
 `tools/dsh-compat-matrix/tests/coverage.test.mjs` enforces the coverage gate:
 every feature declared in a runtime package's generated `compat.client.ts` or

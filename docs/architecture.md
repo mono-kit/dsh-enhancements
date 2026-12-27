@@ -16,7 +16,7 @@ DSH-facing units are **product plugin bundles**, not internal features.
 
 ```
 packages/dsh-sidechat-enhancements   one DSH plugin bundle: side-chat features
-packages/dsh-enhancements            optional management UI for real bundles
+packages/dsh-enhancements-updater    runtime-probed install/update hub for a whitelist
 libs/dsh-compat                      DSH-shaped context wrapper, API/capability checks + build helper
 libs/dsh-release                     DSH/npm version lookup, self-update and update receipts
 libs/dsh-notices                     notice instances/order center, update-warning policy + generic UI
@@ -25,17 +25,18 @@ tools/*                              standalone CLI/tool packages
 
 - `packages/` are the only published DSH bundles. `libs/` and `tools/` declare no
   `dsh.bundle`, `dsh.client` or `engines.dsh`.
-- Enhancement bundles do not depend on the manager or on one another.
-- The manager lists real DSH plugin bundles in a static catalog (currently just
-  `@monozx/dsh-sidechat-enhancements`) and calls DSH's Plugin Manager Remote for
-  every state change. It keeps no second copy of enablement state.
+- Enhancement bundles do not depend on the hub or on one another.
+- The hub owns a static whitelist (currently just
+  `@monozx/dsh-sidechat-enhancements`), checks only those packages through DSH's
+  Plugin Manager Remote and never installs or updates without a click. Enable,
+  disable and uninstall stay in DSH's Plugin Manager.
 - Enhancement feature modules stay inside their bundle: `src/auto-title`,
   `src/client/install-guide`, `src/client/sidechat`, `src/client/notices` and
   `src/client/sidechat-shortcut-setting.ts` are implementation details, not packages.
 
 ## Runtime compatibility
 
-Every DSH bundle here declares `engines.dsh` and omits `@deepseek-ai/dsh*` peer
+Version-gated DSH bundles here declare `engines.dsh` and omit `@deepseek-ai/dsh*` peer
 dependency ranges. The field is generated from the same bundle's `support.json`
 `dsh.supportedRange` by `pnpm run gen:engines`; `pnpm run check:engines`, CI, release
 checks and the publish script refuse a stale value. DSH evaluates this manifest field
@@ -45,11 +46,21 @@ compatibility boundary. Once DSH moves beyond that boundary, the bundle's own co
 cannot show a warning; recovery is DSH's Plugins page, which can replace an installed
 registry bundle with a release whose `engines.dsh` accepts the new runtime.
 
-Within that boundary, the side-chat bundle's 0.3.x line is built against the DSH
-0.3.0-rc.2 API shapes. Each feature's compatibility is still decided at startup by its
-own capability probe rather than by comparing release numbers, so a missing optional
-service or changed private structure skips only that feature. Runtime degradation does
-not widen the install boundary: a release that needs a newer DSH must raise
+The `dsh-enhancements-updater` hub is the deliberate survivor. Its `support.json` sets
+`dsh.runtimeProbed: true`; `gen:engines` then ensures its manifest carries no
+`engines.dsh`, so DSH does not skip it merely because the running version moved past a
+declared range. Instead its client entry uses a small common subset of the Plugin
+Manager Remote and `shell.overlay`, and renders nothing when those capabilities are
+absent. That keeps it available to install or update whitelisted bundles that are
+themselves skipped. It is still not a universal guarantee: DSH's native Plugins page
+remains the final recovery path when the hub cannot run or cannot find a compatible
+release.
+
+The side-chat bundle's 0.3.x line is built against DSH 0.3.0-rc.2 API shapes. Within
+its boundary, each feature's compatibility is decided at startup by its own capability
+probe rather than by comparing release numbers, so a missing optional service or
+changed private structure skips only that feature. Runtime degradation does not widen
+the install boundary: a release that needs a newer DSH must raise
 `dsh.supportedRange` and regenerate `engines.dsh`.
 
 The side-chat bundle also publishes an npm dist-tag `dsh-<major>.<minor>` for each
@@ -189,19 +200,21 @@ maintenance signal for those, together with tests against real DSH releases.
 The [testing strategy](testing.md) maps these boundaries to package-owned
 capability suites, shared-library contracts and ledger-linked tests.
 
-## Management UI
+## Minimal install/update hub
 
-`@monozx/dsh-enhancements` registers a `plugins.bundle.settings` list entry and
-renders it only when the open Plugins page is its own bundle. For each catalog
-entry it shows state from `remote:pluginManager.listBundles({})` and offers
-Install, Enable, Disable and (confirmed) Uninstall, calling `installBundle`,
-`setBundleEnabled` and `removeBundle` respectively. It refreshes on
-`plugin-manager/changed` and shows an unavailable notice if the Remote or a
-needed method is absent.
+`@monozx/dsh-enhancements-updater` keeps a preconfigured whitelist of this repository's
+bundles and never discovers or inspects other installed packages. After startup it
+reads `remote:pluginManager.listBundles({})` only to match that whitelist. A missing
+entry gets an Install action using a `dsh-<major>.<minor>` npm dist-tag resolved from
+the running DSH version; an installed registry bundle gets an Update action when DSH's
+`listVersions` reports a newer stable, non-deprecated, compatible bundle. Clicks call
+`installBundle` or `updateBundle`; nothing changes without a click, and enable,
+disable and uninstall are not exposed here.
 
-DSH's own `Running` state only means a bundle mounted. A feature can skip itself
-after mounting; its skip reason is logged by the owning bundle. Reporting
-per-feature capability status into the manager would be a separate increment.
+The overlay is one `shell.overlay` entry built with plain React and inline styles. It
+shows only actionable whitelist entries, keeps a dismissal for the same DSH version
+and action set, and renders nothing when the Remote or overlay slot is unavailable.
+There is no full management page to keep in sync with the Plugins page.
 
 ## Workspace
 

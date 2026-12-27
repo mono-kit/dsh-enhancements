@@ -319,7 +319,7 @@ async function dismissStartupNotice(page) {
   }).first().waitFor({ state: 'visible', timeout: 20000 })
 }
 
-async function runOneScenario({ scenario, server, browser, target, packageInfo, outDir, mock, slowMs }) {
+async function runOneScenario({ scenario, server, browser, target, packageInfo, outDir, mock, slowMs, dshHome }) {
   const started = Date.now()
   const targetDir = join(outDir, 'targets', safeSegment(packageInfo.name), safeSegment(target.dshVersion), safeSegment(scenario.id))
   const screenshotsDir = join(targetDir, 'screenshots')
@@ -368,6 +368,7 @@ async function runOneScenario({ scenario, server, browser, target, packageInfo, 
           mock,
           slowMs,
           outDir,
+          dshHome,
           screenshotsDir,
           screenshot,
           note: text => { notes.push(String(text)) },
@@ -481,7 +482,7 @@ async function runTarget({ root, packageInfo, target, tarball, outDir, scenarioL
     const results = []
     for (const scenario of scenarioList) {
       const result = await runOneScenario({
-        scenario, server, browser, target, packageInfo, outDir, mock, slowMs,
+        scenario, server, browser, target, packageInfo, outDir, mock, slowMs, dshHome,
       })
       results.push(result)
       log(`${label} / ${scenario.id}: ${result.status} (${(result.durationMs / 1000).toFixed(1)}s)`)

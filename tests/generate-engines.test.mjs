@@ -89,6 +89,39 @@ test('check mode reports drift without writing and update mode repairs it', () =
   }
 })
 
+test('runtime-probed bundles omit engines.dsh and remove a stale generated gate', () => {
+  const root = fixture({
+    'packages/bundle/package.json': bundlePackage({ engines: { node: '>=22', dsh: '^0.3.0-rc.2' } }),
+    'packages/bundle/support.json': {
+      dsh: { baseline: '0.3.0-rc.2', supportedRange: '^0.3.0-rc.2', runtimeProbed: true },
+    },
+  })
+  try {
+    const path = join(root, 'packages/bundle/package.json')
+    const stale = syncBundleEngines(root, { check: true })
+    assert.deepEqual(stale.map(entry => [entry.declared, entry.expected]), [['^0.3.0-rc.2', undefined]])
+    assert.equal(JSON.parse(readFileSync(path, 'utf8')).engines.dsh, '^0.3.0-rc.2')
+    syncBundleEngines(root)
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).engines, { node: '>=22' })
+    assert.deepEqual(syncBundleEngines(root), [])
+
+    const onlyDsh = fixture({
+      'packages/bundle/package.json': bundlePackage({ engines: { dsh: '^0.3.0-rc.2' } }),
+      'packages/bundle/support.json': {
+        dsh: { baseline: '0.3.0-rc.2', supportedRange: '^0.3.0-rc.2', runtimeProbed: true },
+      },
+    })
+    try {
+      syncBundleEngines(onlyDsh)
+      assert.equal(JSON.parse(readFileSync(join(onlyDsh, 'packages/bundle/package.json'), 'utf8')).engines, undefined)
+    } finally {
+      rmSync(onlyDsh, { recursive: true, force: true })
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('rejects bundles without support metadata or invalid engines fields', () => {
   const missing = fixture({ 'packages/bundle/package.json': bundlePackage() })
   const invalid = fixture({

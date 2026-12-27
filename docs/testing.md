@@ -83,7 +83,7 @@ Current dedicated capability suites:
 | | macOS Web shortcut migration (`sidechat-shortcut-web-macos`) | `tests/sidechat-shortcut-setting.spec.ts` |
 | | right-sidebar tab width (`sidechat-tab-min-width`) | `tests/tab-width.spec.ts` |
 | | right-sidebar plus menu for closed sidechats (`sidechat-closed-history-menu`) | `tests/closed-history-menu.spec.tsx`, `tests/add-tab-menu.spec.tsx`, `tests/popup-menu-list.spec.tsx`, `tests/sidechat-menu-actions.spec.ts` |
-| `packages/dsh-enhancements` | manager panel: catalog state, install/enable/disable/uninstall calls, unavailable Remote | `tests/manager-logic.spec.ts`, `tests/manager-ui.spec.tsx`, `tests/apply.spec.ts` |
+| `packages/dsh-enhancements-updater` | whitelist inspection, first-install spec per DSH line, compatible updates, overlay actions and dismissal | `tests/hub.spec.ts`, `tests/hub-ui.spec.tsx`, `tests/apply.spec.ts` |
 | `libs/dsh-compat` | runtime checks, capability issues, transparent context wrapper, feature gate, build helper | `tests/runtime-checks.spec.ts`, `tests/issues.spec.ts`, `tests/compat.spec.ts`, `tests/define-compat.spec.ts`, `tests/build.spec.ts` |
 | `libs/dsh-release` | DSH/npm release lookup, self-update identity and update receipts | `tests/release-check.spec.ts`, `tests/semver.spec.ts`, `tests/dsh-version.spec.ts`, `tests/self-update.spec.ts`, `tests/update-receipt.spec.ts` |
 | `libs/dsh-notices` | notice centers/managers, dismissal storage, update-warning policy | `tests/notices.spec.ts`, `tests/manager.spec.ts`, `tests/warning-dismissal.spec.ts` |

@@ -6,6 +6,8 @@
  * DSH reads `engines.dsh` before installing or offering an update, while the
  * plugin's own update notice reads `support.json`; keeping both values equal
  * gives install-time gating and in-plugin update hints the same boundary.
+ * A bundle that explicitly sets `dsh.runtimeProbed` is a deliberate exception:
+ * its code feature-probes the host, so its `engines.dsh` must stay absent.
  *
  * Run with `--check` to fail when a generated manifest field is stale.
  */
@@ -58,19 +60,25 @@ export function syncBundleEngines(root = ROOT, options = {}) {
     }
     const support = JSON.parse(readFileSync(supportPath, 'utf8'))
     const range = dshRangeFromSupport(support, `${pkg.key}/support.json`)
+    const runtimeProbed = support?.dsh?.runtimeProbed === true
     const engines = manifest.engines === undefined ? {} : manifest.engines
     if (typeof engines !== 'object' || engines === null || Array.isArray(engines)) {
       throw new Error(`${pkg.key}/package.json: engines must be an object`)
     }
-    if (engines.dsh === range) continue
+    const expected = runtimeProbed ? undefined : range
+    if (engines.dsh === expected) continue
     drift.push({
       key: pkg.key,
       manifestPath: pkg.manifestPath,
       declared: engines.dsh,
-      expected: range,
+      expected,
     })
     if (check) continue
-    manifest.engines = { ...engines, dsh: range }
+    const nextEngines = { ...engines }
+    if (expected === undefined) delete nextEngines.dsh
+    else nextEngines.dsh = expected
+    if (Object.keys(nextEngines).length === 0) delete manifest.engines
+    else manifest.engines = nextEngines
     writeFileSync(pkg.manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
   }
   return drift
@@ -87,7 +95,8 @@ function main(argv = process.argv.slice(2)) {
     const drift = syncBundleEngines(ROOT, { check })
     if (check) {
       for (const entry of drift) {
-        console.error(`generate-engines: ${entry.key}/package.json engines.dsh is ${JSON.stringify(entry.declared ?? null)}, expected ${JSON.stringify(entry.expected)} from support.json`)
+        const expected = entry.expected === undefined ? 'omitted (runtimeProbed)' : JSON.stringify(entry.expected)
+        console.error(`generate-engines: ${entry.key}/package.json engines.dsh is ${JSON.stringify(entry.declared ?? null)}, expected ${expected} from support.json`)
       }
       if (drift.length > 0) {
         console.error('generate-engines: run `pnpm run gen:engines` to refresh the DSH install requirements')
@@ -97,7 +106,7 @@ function main(argv = process.argv.slice(2)) {
       return 0
     }
     for (const entry of drift) {
-      console.log(`generate-engines: ${entry.key}/package.json engines.dsh = ${entry.expected}`)
+      console.log(`generate-engines: ${entry.key}/package.json engines.dsh = ${entry.expected ?? '(omitted by runtimeProbed)'}`)
     }
     if (drift.length === 0) console.log('generate-engines: every DSH bundle manifest matches support.json')
     return 0

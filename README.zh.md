@@ -15,13 +15,13 @@
 
 ### 管理
 
-- [dsh-enhancements](packages/dsh-enhancements/README.zh.md) — 仓库中 DSH 插件 bundle 的管理面板。打开它在 Plugins 页的详情页，可以查看安装状态，并通过 DSH 自带的 Plugin Manager 安装、启用、停用或卸载每个 bundle。目录按真实的 DSH 插件 bundle 列出，目前是 `@monozx/dsh-sidechat-enhancements`。
+- [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.zh.md) — 面向本仓库白名单 DSH bundle（当前为 `@monozx/dsh-sidechat-enhancements`）的最小安装与更新入口。它通过该包的 DSH 版本线 npm dist-tag 提供首次安装，并通过 DSH 的 Plugin Manager 提示兼容更新；启用、停用和卸载仍由 DSH 的 Plugins 页负责。它按运行时能力探测，刻意不声明 `engines.dsh`，因此子插件被跳过后它仍能提供帮助。
 
 ### 增强插件
 
 - [dsh-sidechat-enhancements](packages/dsh-sidechat-enhancements/README.zh.md) — 一个 DSH 插件 bundle，内部包含多个功能：侧聊自动标题、官方 Side chat 安装引导和版本状态、DSH 兼容性与更新面板、右侧栏加号上的已关闭侧聊菜单、会话状态指示、更宽的右侧栏标签，以及 Web macOS 快捷键迁移。
 
-侧聊增强 bundle 的 0.3.x 版本线基于 DSH 0.3.0-rc.2。每个 DSH bundle 都把 `support.json` 中的 `dsh.supportedRange` 镜像到 `engines.dsh`；DSH 会在安装、提示更新和加载 profile 前读取这个 manifest 字段，因此不支持当前 DSH 的版本会被拒绝，已安装但不兼容的 bundle 会在启动时被跳过。在支持的范围内，Host 和 Client 入口仍在同一个 compat manifest 中声明各功能，并通过共享兼容门禁挂载；每个功能都有自己的 Cordis 子作用域、必需服务检查与可选能力探测，因此 Session 标题结构不兼容、slot/remote API 缺失或快捷键服务缺失时，只会跳过受影响的功能。存在兼容当前 DSH 的更新版本时，本包还会通过 DSH 自带的 Plugin Manager 提供行内更新。用户看到的始终是一个“侧聊增强”，只需要安装、启用或卸载一次。
+侧聊增强 bundle 的 0.3.x 版本线基于 DSH 0.3.0-rc.2。按版本门禁的 DSH bundle 会把 `support.json` 中的 `dsh.supportedRange` 镜像到 `engines.dsh`；DSH 会在安装、提示更新和加载 profile 前读取这个 manifest 字段，因此不支持当前 DSH 的版本会被拒绝，已安装但不兼容的 bundle 会在启动时被跳过。`dsh-enhancements-updater` 是刻意设置的例外：它在支持策略中设置 `dsh.runtimeProbed` 并省略 `engines.dsh`，因为它的少量 API 在运行时探测宿主，可在子插件被跳过后继续负责安装或更新。在支持的范围内，侧聊增强 bundle 的 Host 和 Client 入口仍在同一个 compat manifest 中声明各功能，并通过共享兼容门禁挂载；每个功能都有自己的 Cordis 子作用域、必需服务检查与可选能力探测，因此 Session 标题结构不兼容、slot/remote API 缺失或快捷键服务缺失时，只会跳过受影响的功能。存在兼容当前 DSH 的更新版本时，本包还会通过 DSH 自带的 Plugin Manager 提供行内更新。用户看到的始终是一个“侧聊增强”，只需要安装、启用或卸载一次。
 
 不要因为内部功能可以各自失败就预先拆成多个 DSH 包。只有当用户确实需要单独安装或开关某项产品能力时，才把那个功能提升为独立 bundle。
 
@@ -83,7 +83,7 @@ pnpm --filter @monozx/dsh-sidechat-enhancements run build
 dsh plugin --profile web add ./packages/dsh-sidechat-enhancements
 ```
 
-也可以先安装管理插件 dsh-enhancements，再从它在 Plugins 页的详情页安装其他插件。管理插件不包含也不依赖任何增强插件，所以安装或卸载管理插件不会影响增强插件的生命周期。
+也可以先安装 dsh-enhancements-updater；它会在白名单内发现尚未安装或可更新的自有插件，并提供安装与更新操作。该 hub 不包含也不依赖任何增强插件，所以安装或卸载它不会影响增强插件的生命周期。
 
 ## 上游缺口台账
 

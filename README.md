@@ -16,11 +16,12 @@ packages. The root is private and is not a plugin.
 
 ### Management
 
-- [dsh-enhancements](packages/dsh-enhancements/README.md) — control panel for the
-  repository's DSH plugin bundles. Open its Plugins detail page to see installed state
-  and install, enable, disable or remove each bundle through DSH's own Plugin Manager.
-  Its catalog lists real DSH plugin bundles, currently
-  `@monozx/dsh-sidechat-enhancements`.
+- [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.md) — a minimal install/update hub
+  for a preconfigured whitelist of this repository's DSH bundles, currently
+  `@monozx/dsh-sidechat-enhancements`. It offers first installation through that
+  package's DSH-line npm dist-tag and compatible updates through DSH's Plugin Manager;
+  enable, disable and uninstall stay in DSH's Plugins page. It is runtime-probed and
+  deliberately omits `engines.dsh` so it can still help after a bundle is skipped.
 
 ### Enhancement plug-ins
 
@@ -30,18 +31,21 @@ packages. The root is private and is not a plugin.
   panel, a closed-history menu on the right-sidebar add button, session activity
   indicators, wider right-sidebar tabs, and a Web macOS shortcut migration.
 
-The side-chat bundle's 0.3.x line is built against DSH 0.3.0-rc.2. Each DSH bundle
-mirrors `dsh.supportedRange` from its `support.json` into `engines.dsh`; DSH reads that
-manifest field before installing, offering an update or loading the profile, so
-releases outside the supported range are refused, and an installed bundle that rejects
-the running DSH is skipped at startup. Within that range, its Host and Client entries
-declare each feature in one compat manifest and mount them through a shared
-compatibility gate; every feature gets its own Cordis child scope, required-service
-check and optional capability probe, so an incompatible Session title structure,
-missing slot/remote API or missing shortcut service skips only the affected feature.
-When a newer compatible plugin release exists, the bundle also offers an inline
-update through DSH's Plugin Manager. Users install, enable and remove it once as
-“Side chat enhancements”.
+The side-chat bundle's 0.3.x line is built against DSH 0.3.0-rc.2. Version-gated DSH
+bundles mirror `dsh.supportedRange` from their `support.json` into `engines.dsh`; DSH
+reads that manifest field before installing, offering an update or loading the profile,
+so releases outside the supported range are refused, and an installed bundle that
+rejects the running DSH is skipped at startup. The `dsh-enhancements-updater` hub is the
+deliberate exception: it sets `dsh.runtimeProbed` in its support policy and omits
+`engines.dsh`, because its small API surface probes the host at runtime so it can
+still install or update skipped bundles. Within its supported range, the side-chat
+bundle's Host and Client entries declare each feature in one compat manifest and mount
+them through a shared compatibility gate; every feature gets its own Cordis child
+scope, required-service check and optional capability probe, so an incompatible
+Session title structure, missing slot/remote API or missing shortcut service skips
+only the affected feature. When a newer compatible plugin release exists, the bundle
+also offers an inline update through DSH's Plugin Manager. Users install, enable and
+remove it once as “Side chat enhancements”.
 
 Do not split internal features into separate DSH packages merely because they can fail
 independently. A feature becomes its own bundle only when users need to install or
@@ -124,9 +128,10 @@ Install the side-chat enhancement plugin:
 dsh plugin --profile web add ./packages/dsh-sidechat-enhancements
 ```
 
-Or install the manager bundle and use its Plugins detail page to install the others.
-The manager does not embed or depend on any enhancement bundle, so installing or
-removing it never changes an enhancement's lifecycle.
+Or install the dsh-enhancements-updater hub first; it finds whitelisted bundles that are not
+installed or have compatible updates and offers their Install and Update actions. The
+hub embeds no enhancement bundle and none depends on it, so installing or removing it
+never changes an enhancement's lifecycle.
 
 ## Upstream gap ledger
 

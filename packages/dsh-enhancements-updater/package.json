@@ -1,0 +1,75 @@
+{
+  "name": "@monozx/dsh-enhancements-updater",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A minimal runtime-compatible install and update hub for this repository's whitelisted DSH enhancement bundles.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mono-kit/dsh-enhancements.git",
+    "directory": "packages/dsh-enhancements-updater"
+  },
+  "author": {
+    "name": "mono",
+    "email": "monoasefect@gmail.com",
+    "url": "https://github.com/mono-kit"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek",
+    "dsh",
+    "plugin-manager"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE",
+    "README.md",
+    "README.zh.md",
+    "support.json"
+  ],
+  "scripts": {
+    "build": "dsh-typegen --package . && tsdown --config tsdown.config.ts && tsdown --config tsdown.client.config.ts",
+    "watch": "tsdown --config tsdown.client.config.ts --watch",
+    "typecheck": "dsh-typegen --package . && tsc -p tsconfig.client-check.json && tsc -p tsconfig.host.json",
+    "test": "vitest run",
+    "gen:types": "dsh-typegen --package .",
+    "gen:types:lock": "dsh-typegen --package . --update-lock",
+    "check:types": "dsh-typegen --package . --check"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "dependencies": {
+    "@monozx/dsh-compat": "workspace:^"
+  },
+  "devDependencies": {
+    "@monozx/dsh-typegen": "workspace:^",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-test-renderer": "catalog:",
+    "react": "catalog:",
+    "react-test-renderer": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

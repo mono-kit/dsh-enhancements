@@ -18,7 +18,7 @@ test('discovers all publishable packages in dependency order', () => {
     '@monozx/dsh-compat',
     '@monozx/dsh-release',
     '@monozx/dsh-notices',
-    '@monozx/dsh-enhancements',
+    '@monozx/dsh-enhancements-updater',
     '@monozx/dsh-sidechat-enhancements',
     '@monozx/dsh-compat-matrix',
     '@monozx/dsh-typegen',
@@ -27,7 +27,7 @@ test('discovers all publishable packages in dependency order', () => {
   const index = name => packages.findIndex(packageInfo => packageInfo.name === name)
   assert.ok(index('@monozx/dsh-compat') < index('@monozx/dsh-notices'))
   assert.ok(index('@monozx/dsh-release') < index('@monozx/dsh-notices'))
-  assert.ok(index('@monozx/dsh-compat') < index('@monozx/dsh-enhancements'))
+  assert.ok(index('@monozx/dsh-compat') < index('@monozx/dsh-enhancements-updater'))
   assert.ok(index('@monozx/dsh-compat') < index('@monozx/dsh-sidechat-enhancements'))
   assert.ok(index('@monozx/dsh-release') < index('@monozx/dsh-sidechat-enhancements'))
   assert.ok(index('@monozx/dsh-notices') < index('@monozx/dsh-sidechat-enhancements'))

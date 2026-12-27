@@ -59,12 +59,18 @@ The legacy sidechat `v0.3.x` tags stay where they are for existing GitHub Releas
 
 ## DSH bundle install compatibility
 
-Each DSH bundle's `engines.dsh` is generated from `dsh.supportedRange` in its
-`support.json`. `pnpm run gen:engines` refreshes the manifests, the root build runs
+Each version-gated DSH bundle's `engines.dsh` is generated from `dsh.supportedRange` in
+its `support.json`. `pnpm run gen:engines` refreshes the manifests, the root build runs
 that generator, and `pnpm run check:engines` runs in CI, release checks and the release
 workflow. The publish script also refuses to pack a bundle whose generated field is
 stale. After changing a bundle's supported DSH range, run `pnpm run gen:engines` and
 commit the manifest change with the source change; do not edit `engines.dsh` by hand.
+
+A bundle that sets `dsh.runtimeProbed: true` is an explicit exception: the generator
+removes `engines.dsh` so DSH does not skip it, and the bundle must feature-probe the
+host at runtime. Currently this applies only to the `dsh-enhancements-updater` install/update
+hub, which depends on a small common subset of the Plugin Manager Remote and overlay
+slot. Do not use this exception for ordinary feature bundles.
 
 ## npm Trusted Publisher
 
