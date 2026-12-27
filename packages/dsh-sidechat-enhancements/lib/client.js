@@ -3641,7 +3641,7 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region package.json
 		var name = "@monozx/dsh-sidechat-enhancements";
-		var version = "0.3.4";
+		var version = "0.3.5";
 		//#endregion
 		//#region src/client/notices/updater.ts
 		/** Package whose compatible release is offered by the DSH version warning. */

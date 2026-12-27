@@ -6,6 +6,13 @@ Entries are generated from Conventional Commits by `pnpm release dsh-sidechat-en
 
 ## [Unreleased]
 
+## [0.3.5](https://github.com/mono-kit/dsh-enhancements/compare/dsh-sidechat-enhancements@0.3.4...dsh-sidechat-enhancements@0.3.5) - 2026-12-27
+
+### Compatibility
+
+- Offer compatible updates on supported DSH ([ccbc5fb](https://github.com/mono-kit/dsh-enhancements/commit/ccbc5fb0985636960d86a1c37fba16dcbb972a86))
+- Gate installs with generated engines.dsh ([7d81cf2](https://github.com/mono-kit/dsh-enhancements/commit/7d81cf2631419b2d02fdcf9dcf76a1fa76bfcbc0))
+
 ## [0.3.4](https://github.com/mono-kit/dsh-enhancements/compare/dsh-sidechat-enhancements@0.3.3...dsh-sidechat-enhancements@0.3.4) - 2026-12-26
 
 ### Added
