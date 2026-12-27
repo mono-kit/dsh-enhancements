@@ -15,7 +15,7 @@
 
 ### 管理
 
-- [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.zh.md) — 面向本仓库白名单 DSH bundle（当前为 `@monozx/dsh-sidechat-enhancements`）的最小安装与更新入口。它通过该包的 DSH 版本线 npm dist-tag 提供首次安装，并通过 DSH 的 Plugin Manager 提示兼容更新；启用、停用和卸载仍由 DSH 的 Plugins 页负责。它按运行时能力探测，刻意不声明 `engines.dsh`，因此子插件被跳过后它仍能提供帮助。
+- [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.zh.md) — 面向已安装 DSH 插件的最小跨版本安装与更新入口。它检查 DSH 报告为可从 registry 更新的全部已安装 profile 插件：本仓库白名单（当前为 `@monozx/dsh-sidechat-enhancements`）使用 DSH 版本线 npm dist-tag 提供首次安装和经版本线校验的更新；其他已安装插件使用 DSH 通用检测给出的兼容更新候选。启用、停用和卸载仍由 DSH 的 Plugins 页负责。它按运行时能力探测，刻意不声明 `engines.dsh`，因此子插件被跳过后它仍能提供帮助。
 
 ### 增强插件
 

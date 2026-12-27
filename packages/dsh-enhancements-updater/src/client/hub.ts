@@ -1,20 +1,23 @@
 /**
- * Whitelist-driven installation and update checks for this repository's DSH
- * bundles. This file deliberately uses only narrow structural faces of the
- * Plugin Manager Remote; the overlay treats every capability as optional.
+ * Installation and update checks for installed user plugins. Whitelisted
+ * repository plugins use this repository's line-tag policy; all other
+ * installed registry plugins use DSH's generic listVersions decision.
+ * This file uses only narrow structural faces of the Plugin Manager Remote;
+ * the overlay treats every capability as optional.
  */
+import { PLUGIN_ID } from '../types.ts'
 
-/** One plugin this hub is allowed to inspect and act on. */
+/** One plugin that uses this repository's line-tag policy. */
 export interface ManagedPlugin {
   /** npm package name and DSH bundle name. */
   readonly packageName: string
   /** Install spec template; `{line}` becomes the running DSH major.minor. */
   readonly installSpec: string
-  /** Locale key of the display title. */
-  readonly titleKey: string
+  /** Locale key of the display title; absent for generic installed plugins. */
+  readonly titleKey?: string
 }
 
-/** The complete whitelist: add a sub-repository plugin here before managing it. */
+/** The whitelist: these plugins get first-install actions and line-tag updates. */
 export const MANAGED_PLUGINS: readonly ManagedPlugin[] = [
   {
     packageName: '@monozx/dsh-sidechat-enhancements',
@@ -102,7 +105,7 @@ export interface InstallAction {
   readonly spec: string
 }
 
-/** An installed whitelisted plugin with a compatible newer release. */
+/** An installed plugin with a compatible newer release. */
 export interface UpdateAction {
   readonly kind: 'update'
   readonly entry: ManagedPlugin
@@ -113,7 +116,7 @@ export interface UpdateAction {
 /** One action the minimal overlay can offer. */
 export type HubAction = InstallAction | UpdateAction
 
-/** Result of inspecting the whitelist against the current profile. */
+/** Result of inspecting all installed user plugins against the current profile. */
 export interface HubInspection {
   readonly actions: readonly HubAction[]
   readonly problem?: string
@@ -275,9 +278,11 @@ export function pickUpdateCandidate(listing: VersionListing | undefined): Update
 }
 
 /**
- * Inspect only the configured whitelist. Missing entries get an install action
- * only when a safe dist-tag install spec can be formed; installed entries are
- * checked for a compatible update without ever inspecting other packages.
+ * Inspect every installed registry plugin from DSH's user profile.
+ * Whitelisted entries use this repository's line-tag policy for both first
+ * installs and updates. Other installed plugins use DSH's own generic
+ * `listVersions` compatibility decision. Uninstalled unknown plugins are not
+ * discoverable and are left to DSH's native Plugins page.
  */
 export async function inspectManagedPlugins(
   manager: PluginManagerLike,
@@ -352,6 +357,28 @@ export async function inspectManagedPlugins(
       })
     } catch {
       // One inaccessible package must not hide actions for the rest of the whitelist.
+    }
+  }
+  const configured = new Set(entries.map(entry => entry.packageName))
+  for (const bundle of [...byName.values()].sort((left, right) => left.name.localeCompare(right.name))) {
+    if (configured.has(bundle.name) || bundle.name === PLUGIN_ID) continue
+    if (bundle.installed !== true) continue
+    if (bundle.availability !== undefined && bundle.availability !== 'profile') continue
+    if (bundle.update !== 'registry') continue
+    if (typeof manager.listVersions !== 'function' || typeof manager.updateBundle !== 'function') continue
+    try {
+      const listing = await manager.listVersions(bundle.name, {})
+      if (!listing.ok) continue
+      const candidate = pickUpdateCandidate(listing.value)
+      if (candidate === undefined) continue
+      actions.push({
+        kind: 'update',
+        entry: { packageName: bundle.name, installSpec: '' },
+        candidate,
+        ...bundle.version === undefined ? {} : { installedVersion: bundle.version },
+      })
+    } catch {
+      // One inaccessible package must not hide actions for the other plugins.
     }
   }
   return { actions }

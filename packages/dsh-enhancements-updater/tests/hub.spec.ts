@@ -17,6 +17,7 @@ import {
   type ManagedPlugin,
   type PluginManagerLike,
 } from '../src/client/hub.ts'
+import { PLUGIN_ID } from '../src/types.ts'
 
 const ENTRY: ManagedPlugin = {
   packageName: '@monozx/dsh-sidechat-enhancements',
@@ -97,14 +98,21 @@ describe('hub compatibility helpers', () => {
 })
 
 describe('inspectManagedPlugins', () => {
-  it('checks only whitelisted packages and never inspects arbitrary installed bundles', async () => {
+  it('uses the line policy for whitelisted plugins and DSH generic candidates for other installed plugins', async () => {
     const listVersions = vi.fn(async (name: string) => ok(name === ENTRY.packageName
       ? {
           status: 'listed',
           registry: 'https://registry.npmjs.org/',
           versions: [{ version: '0.3.5', bundle: true }],
         }
-      : { status: 'listed', versions: [] }))
+      : {
+          status: 'listed',
+          registry: 'https://registry.npmjs.org/',
+          versions: [
+            { version: '10.0.0', bundle: true, incompatible: { 'engines.dsh': '^0.5.0' } },
+            { version: '9.1.0', bundle: true },
+          ],
+        }))
     const manager = {
       listBundles: vi.fn(async () => ok([
         { name: '@other/plugin', installed: true, availability: 'profile', update: 'registry', version: '9.0.0' },
@@ -115,14 +123,55 @@ describe('inspectManagedPlugins', () => {
     } as unknown as PluginManagerLike
 
     const result = await inspectManagedPlugins(manager, '0.3.0-rc.2', undefined, async () => '0.3.5')
-    expect(listVersions).toHaveBeenCalledExactlyOnceWith(ENTRY.packageName, {})
-    expect(listVersions).not.toHaveBeenCalledWith('@other/plugin', {})
-    expect(result.actions).toEqual([{
-      kind: 'update',
-      entry: ENTRY,
-      installedVersion: '0.3.4',
-      candidate: { version: '0.3.5', registry: 'https://registry.npmjs.org/' },
-    }])
+    expect(listVersions).toHaveBeenCalledTimes(2)
+    expect(listVersions).toHaveBeenCalledWith(ENTRY.packageName, {})
+    expect(listVersions).toHaveBeenCalledWith('@other/plugin', {})
+    expect(result.actions).toEqual([
+      {
+        kind: 'update',
+        entry: ENTRY,
+        installedVersion: '0.3.4',
+        candidate: { version: '0.3.5', registry: 'https://registry.npmjs.org/' },
+      },
+      {
+        kind: 'update',
+        entry: { packageName: '@other/plugin', installSpec: '' },
+        installedVersion: '9.0.0',
+        candidate: { version: '9.1.0', registry: 'https://registry.npmjs.org/' },
+      },
+    ])
+  })
+
+  it('leaves uninstalled non-whitelisted plugins untouched and skips the updater itself', async () => {
+    const listVersions = vi.fn(async () => ok({
+      status: 'listed',
+      registry: 'https://registry.npmjs.org/',
+      versions: [{ version: '9.1.0', bundle: true }],
+    }))
+    const manager = {
+      listBundles: vi.fn(async () => ok([
+        { name: '@other/missing', installed: false, availability: 'missing', update: 'registry' },
+        { name: PLUGIN_ID, installed: true, availability: 'profile', update: 'registry', version: '0.1.0' },
+      ])),
+      listVersions,
+      installBundle: vi.fn(),
+      updateBundle: vi.fn(),
+    } as unknown as PluginManagerLike
+    expect((await inspectManagedPlugins(manager, '0.3.0-rc.2', [])).actions).toEqual([])
+    expect(listVersions).not.toHaveBeenCalled()
+  })
+
+  it('skips non-whitelisted installed plugins that DSH cannot update from the registry', async () => {
+    const listVersions = vi.fn()
+    const manager = {
+      listBundles: vi.fn(async () => ok([
+        { name: '@other/linked', installed: true, availability: 'profile', version: '1.0.0' },
+      ])),
+      listVersions,
+      updateBundle: vi.fn(),
+    } as unknown as PluginManagerLike
+    expect((await inspectManagedPlugins(manager, '0.3.0-rc.2')).actions).toEqual([])
+    expect(listVersions).not.toHaveBeenCalled()
   })
 
   it('offers an install spec for a missing whitelisted plugin using the running DSH line', async () => {

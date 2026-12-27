@@ -481,9 +481,18 @@ window.__ModuleLoader__.load({
 				} catch {}
 			};
 		}
+		/** Package name used as the bundle's stable identity. */
+		const MANAGER_PACKAGE = "@monozx/dsh-enhancements-updater";
 		//#endregion
 		//#region src/client/hub.ts
-		/** The complete whitelist: add a sub-repository plugin here before managing it. */
+		/**
+		* Installation and update checks for installed user plugins. Whitelisted
+		* repository plugins use this repository's line-tag policy; all other
+		* installed registry plugins use DSH's generic listVersions decision.
+		* This file uses only narrow structural faces of the Plugin Manager Remote;
+		* the overlay treats every capability as optional.
+		*/
+		/** The whitelist: these plugins get first-install actions and line-tag updates. */
 		const MANAGED_PLUGINS = [{
 			packageName: "@monozx/dsh-sidechat-enhancements",
 			installSpec: "@monozx/dsh-sidechat-enhancements@dsh-{line}",
@@ -578,9 +587,27 @@ window.__ModuleLoader__.load({
 			return version.prerelease !== true && !version.version.includes("-");
 		}
 		/**
-		* Inspect only the configured whitelist. Missing entries get an install action
-		* only when a safe dist-tag install spec can be formed; installed entries are
-		* checked for a compatible update without ever inspecting other packages.
+		* Pick the newest stable, compatible, non-deprecated bundle release from DSH's
+		* own `listVersions` answer. DSH has already evaluated each candidate's
+		* `engines.dsh`, so this hub never interprets compatibility ranges itself.
+		*/
+		function pickUpdateCandidate(listing) {
+			if (listing === void 0) return void 0;
+			if (listing.status !== void 0 && listing.status !== "listed") return void 0;
+			if (!Array.isArray(listing.versions)) return void 0;
+			const match = listing.versions.find(usableRelease);
+			if (match === void 0) return void 0;
+			return {
+				version: match.version,
+				...listing.registry === void 0 ? {} : { registry: listing.registry }
+			};
+		}
+		/**
+		* Inspect every installed registry plugin from DSH's user profile.
+		* Whitelisted entries use this repository's line-tag policy for both first
+		* installs and updates. Other installed plugins use DSH's own generic
+		* `listVersions` compatibility decision. Uninstalled unknown plugins are not
+		* discoverable and are left to DSH's native Plugins page.
 		*/
 		async function inspectManagedPlugins(manager, dshVersion, entries = MANAGED_PLUGINS, resolveLineVersion = resolveDistTagVersion) {
 			let listed;
@@ -640,6 +667,29 @@ window.__ModuleLoader__.load({
 					actions.push({
 						kind: "update",
 						entry,
+						candidate,
+						...bundle.version === void 0 ? {} : { installedVersion: bundle.version }
+					});
+				} catch {}
+			}
+			const configured = new Set(entries.map((entry) => entry.packageName));
+			for (const bundle of [...byName.values()].sort((left, right) => left.name.localeCompare(right.name))) {
+				if (configured.has(bundle.name) || bundle.name === "@monozx/dsh-enhancements-updater") continue;
+				if (bundle.installed !== true) continue;
+				if (bundle.availability !== void 0 && bundle.availability !== "profile") continue;
+				if (bundle.update !== "registry") continue;
+				if (typeof manager.listVersions !== "function" || typeof manager.updateBundle !== "function") continue;
+				try {
+					const listing = await manager.listVersions(bundle.name, {});
+					if (!listing.ok) continue;
+					const candidate = pickUpdateCandidate(listing.value);
+					if (candidate === void 0) continue;
+					actions.push({
+						kind: "update",
+						entry: {
+							packageName: bundle.name,
+							installSpec: ""
+						},
 						candidate,
 						...bundle.version === void 0 ? {} : { installedVersion: bundle.version }
 					});
@@ -731,6 +781,8 @@ window.__ModuleLoader__.load({
 				zIndex: 1100,
 				boxSizing: "border-box",
 				width: "min(360px, calc(100vw - 24px))",
+				maxHeight: "min(70vh, 520px)",
+				overflowY: "auto",
 				padding: "12px 14px",
 				border: "1px solid var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.35))",
 				borderRadius: "12px",
@@ -801,8 +853,9 @@ window.__ModuleLoader__.load({
 			return template.replaceAll("{count}", String(count));
 		}
 		/**
-		* Render an actionable, dismissible card only when a whitelisted plugin can be
-		* installed or updated. Missing manager/slot capabilities simply render nothing.
+		* Render an actionable, dismissible card when a whitelisted plugin can be
+		* installed or any installed registry plugin has a compatible update. Missing
+		* manager or slot capabilities simply render nothing.
 		*/
 		function EnhancementsHub({ ctx, t }) {
 			const [view, setView] = (0, react.useState)({ phase: "hidden" });
@@ -904,12 +957,13 @@ window.__ModuleLoader__.load({
 					actions.map((action) => {
 						const key = actionKey(action);
 						const working = busy === key;
+						const title = action.entry.titleKey === void 0 ? action.entry.packageName : t(action.entry.titleKey);
 						const label = action.kind === "install" ? working ? t("installing") : t("install") : working ? t("updating") : t("updateTo").replaceAll("{version}", action.candidate.version);
 						return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 							style: styles.row,
 							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 								style: styles.label,
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t(action.entry.titleKey) }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: title }), action.entry.titleKey === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									style: styles.note,
 									children: action.entry.packageName
 								})]
@@ -1002,8 +1056,6 @@ window.__ModuleLoader__.load({
 			mount: mountEnhancementsHub,
 			requires: ["slots", "locale"]
 		} } });
-		/** Package name used as the bundle's stable identity. */
-		const MANAGER_PACKAGE = "@monozx/dsh-enhancements-updater";
 		//#endregion
 		//#region src/client/index.ts
 		/** No optional service is required for this bundle to start; the gate handles them. */

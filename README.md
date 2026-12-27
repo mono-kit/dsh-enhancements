@@ -16,12 +16,15 @@ packages. The root is private and is not a plugin.
 
 ### Management
 
-- [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.md) — a minimal install/update hub
-  for a preconfigured whitelist of this repository's DSH bundles, currently
-  `@monozx/dsh-sidechat-enhancements`. It offers first installation through that
-  package's DSH-line npm dist-tag and compatible updates through DSH's Plugin Manager;
-  enable, disable and uninstall stay in DSH's Plugins page. It is runtime-probed and
-  deliberately omits `engines.dsh` so it can still help after a bundle is skipped.
+- [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.md) — a minimal
+  cross-version install/update hub for installed DSH plugins. It checks every
+  installed profile plugin that DSH reports as registry-updatable: the configured
+  whitelist of this repository's bundles (currently
+  `@monozx/dsh-sidechat-enhancements`) gets first-install offers from its DSH-line npm
+  dist-tag and line-tag-validated updates, while other installed plugins get DSH's
+  generic compatible-release candidate. Enable, disable and uninstall stay in DSH's
+  Plugins page. It is runtime-probed and deliberately omits `engines.dsh` so it can
+  still help after a bundle is skipped.
 
 ### Enhancement plug-ins
 

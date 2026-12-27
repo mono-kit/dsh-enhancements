@@ -16,7 +16,7 @@ DSH-facing units are **product plugin bundles**, not internal features.
 
 ```
 packages/dsh-sidechat-enhancements   one DSH plugin bundle: side-chat features
-packages/dsh-enhancements-updater    runtime-probed install/update hub for a whitelist
+packages/dsh-enhancements-updater    runtime-probed install/update hub for installed plugins
 libs/dsh-compat                      DSH-shaped context wrapper, API/capability checks + build helper
 libs/dsh-release                     DSH/npm version lookup, self-update and update receipts
 libs/dsh-notices                     notice instances/order center, update-warning policy + generic UI
@@ -26,10 +26,11 @@ tools/*                              standalone CLI/tool packages
 - `packages/` are the only published DSH bundles. `libs/` and `tools/` declare no
   `dsh.bundle`, `dsh.client` or `engines.dsh`.
 - Enhancement bundles do not depend on the hub or on one another.
-- The hub owns a static whitelist (currently just
-  `@monozx/dsh-sidechat-enhancements`), checks only those packages through DSH's
-  Plugin Manager Remote and never installs or updates without a click. Enable,
-  disable and uninstall stay in DSH's Plugin Manager.
+- The hub checks every installed profile plugin that DSH reports as registry-updatable.
+  Its static whitelist (currently just `@monozx/dsh-sidechat-enhancements`) selects the
+  repository-specific install and line-tag update policy; other installed plugins get
+  DSH's generic compatible-release candidate. It never installs or updates without a
+  click. Enable, disable and uninstall stay in DSH's Plugin Manager.
 - Enhancement feature modules stay inside their bundle: `src/auto-title`,
   `src/client/install-guide`, `src/client/sidechat`, `src/client/notices` and
   `src/client/sidechat-shortcut-setting.ts` are implementation details, not packages.
@@ -51,8 +52,9 @@ The `dsh-enhancements-updater` hub is the deliberate survivor. Its `support.json
 `engines.dsh`, so DSH does not skip it merely because the running version moved past a
 declared range. Instead its client entry uses a small common subset of the Plugin
 Manager Remote and `shell.overlay`, and renders nothing when those capabilities are
-absent. That keeps it available to install or update whitelisted bundles that are
-themselves skipped. It is still not a universal guarantee: DSH's native Plugins page
+absent. That keeps it available to offer first installs for whitelisted bundles and
+updates for installed plugins that are themselves skipped. It is still not a universal
+guarantee: DSH's native Plugins page
 remains the final recovery path when the hub cannot run or cannot find a compatible
 release.
 
@@ -202,19 +204,29 @@ capability suites, shared-library contracts and ledger-linked tests.
 
 ## Minimal install/update hub
 
-`@monozx/dsh-enhancements-updater` keeps a preconfigured whitelist of this repository's
-bundles and never discovers or inspects other installed packages. After startup it
-reads `remote:pluginManager.listBundles({})` only to match that whitelist. A missing
-entry gets an Install action using a `dsh-<major>.<minor>` npm dist-tag resolved from
-the running DSH version; an installed registry bundle gets an Update action when DSH's
-`listVersions` reports a newer stable, non-deprecated, compatible bundle. Clicks call
-`installBundle` or `updateBundle`; nothing changes without a click, and enable,
-disable and uninstall are not exposed here.
+`@monozx/dsh-enhancements-updater` reads
+`remote:pluginManager.listBundles({})` and considers every installed profile plugin
+that DSH marks `update: 'registry'` and that is not the hub itself. Its preconfigured
+whitelist selects the repository-specific policy, not the inspection scope. A missing
+whitelisted entry gets an Install action using a `dsh-<major>.<minor>` npm dist-tag
+resolved from the running DSH version through DSH's `inspect`. An installed whitelisted
+bundle gets an Update action only when that line tag names a version that DSH's
+`listVersions` also reports as a newer usable release.
+
+Every other installed registry plugin is checked through DSH's generic
+`listVersions` decision: the newest stable, non-deprecated, compatible bundle release.
+Those generic rows use the package name as their title and call the same
+`updateBundle`. Uninstalled non-whitelisted plugins are not known to the hub and stay
+with DSH's native Plugins page; file, link and Git installations without
+`update: 'registry'` are skipped. Clicks call `installBundle` or `updateBundle`;
+nothing changes without a click, and enable, disable and uninstall are not exposed
+here.
 
 The overlay is one `shell.overlay` entry built with plain React and inline styles. It
-shows only actionable whitelist entries, keeps a dismissal for the same DSH version
-and action set, and renders nothing when the Remote or overlay slot is unavailable.
-There is no full management page to keep in sync with the Plugins page.
+shows the aggregated actionable install and update rows, keeps a dismissal for the
+same DSH version and action set, and renders nothing when the Remote or overlay slot
+is unavailable. There is no full management page to keep in sync with the Plugins
+page.
 
 ## Workspace
 

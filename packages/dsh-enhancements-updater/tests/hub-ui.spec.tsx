@@ -152,6 +152,49 @@ describe('EnhancementsHub', () => {
     await act(async () => { root.unmount() })
   })
 
+  it('offers a DSH generic update for a non-whitelisted installed plugin', async () => {
+    stubRegistry('0.3.4')
+    const other = {
+      name: '@acme/editor-plugin',
+      installed: true,
+      availability: 'profile',
+      update: 'registry',
+      version: '1.0.0',
+    }
+    const listVersions = vi.fn(async () => ({
+      ok: true,
+      value: {
+        status: 'listed',
+        registry: 'https://registry.npmjs.org/',
+        versions: [{ version: '1.1.0', bundle: true }],
+      },
+    }))
+    const updateBundle = vi.fn(async () => ({
+      ok: true,
+      value: { step: 'install', result: { application: 'restart-required' } },
+    }))
+    const root = await mount(context({
+      listBundles: vi.fn(async () => ({ ok: true, value: [other] })),
+      listVersions,
+      updateBundle,
+    }))
+    let body = text(root.root)
+    expect(body).toContain('@acme/editor-plugin')
+    expect(body).toContain('1 个可更新')
+    expect(body).toContain('更新到 1.1.0')
+    const update = root.root.findAllByType('button').find(button => text(button) === '更新到 1.1.0')
+    await act(async () => { await update?.props.onClick() })
+    await flush()
+    expect(updateBundle).toHaveBeenCalledExactlyOnceWith(
+      '@acme/editor-plugin',
+      '1.1.0',
+      { registry: 'https://registry.npmjs.org/' },
+    )
+    body = text(root.root)
+    expect(body).toContain('已完成，重启 DSH 后生效。')
+    await act(async () => { root.unmount() })
+  })
+
   it('shows an install failure and keeps the install action for retry', async () => {
     stubRegistry('0.3.4')
     const listBundles = vi.fn(async () => ({ ok: true, value: [] }))

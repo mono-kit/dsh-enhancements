@@ -35,6 +35,8 @@ const styles: Record<string, CSSProperties> = {
     zIndex: 1100,
     boxSizing: 'border-box',
     width: 'min(360px, calc(100vw - 24px))',
+    maxHeight: 'min(70vh, 520px)',
+    overflowY: 'auto',
     padding: '12px 14px',
     border: '1px solid var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.35))',
     borderRadius: '12px',
@@ -83,8 +85,9 @@ function withCount(template: string, count: number): string {
 }
 
 /**
- * Render an actionable, dismissible card only when a whitelisted plugin can be
- * installed or updated. Missing manager/slot capabilities simply render nothing.
+ * Render an actionable, dismissible card when a whitelisted plugin can be
+ * installed or any installed registry plugin has a compatible update. Missing
+ * manager or slot capabilities simply render nothing.
  */
 export function EnhancementsHub({ ctx, t }: EnhancementsHubProps): ReactElement | null {
   const [view, setView] = useState<HubView>({ phase: 'hidden' })
@@ -167,14 +170,17 @@ export function EnhancementsHub({ ctx, t }: EnhancementsHubProps): ReactElement 
       {actions.map(action => {
         const key = actionKey(action)
         const working = busy === key
+        const title = action.entry.titleKey === undefined ? action.entry.packageName : t(action.entry.titleKey)
         const label = action.kind === 'install'
           ? working ? t('installing') : t('install')
           : working ? t('updating') : t('updateTo').replaceAll('{version}', action.candidate.version)
         return (
           <div style={styles.row} key={key}>
             <span style={styles.label}>
-              <span>{t(action.entry.titleKey)}</span>
-              <span style={styles.note}>{action.entry.packageName}</span>
+              <span>{title}</span>
+              {action.entry.titleKey === undefined
+                ? null
+                : <span style={styles.note}>{action.entry.packageName}</span>}
             </span>
             <button
               type="button"
