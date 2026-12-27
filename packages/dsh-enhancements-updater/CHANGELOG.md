@@ -6,6 +6,20 @@ Entries are generated from Conventional Commits by `pnpm release dsh-enhancement
 
 ## [Unreleased]
 
+## [0.1.0](https://github.com/mono-kit/dsh-enhancements/releases/tag/dsh-enhancements-updater@0.1.0) - 2026-12-27
+
+### Breaking Changes
+
+- Replace manager with runtime-probed updater ([cf882b6](https://github.com/mono-kit/dsh-enhancements/commit/cf882b6e7f3c22daa3627954ac93ff227e628699))
+
+### Compatibility
+
+- Replace manager with runtime-probed updater ([cf882b6](https://github.com/mono-kit/dsh-enhancements/commit/cf882b6e7f3c22daa3627954ac93ff227e628699))
+
+### Added
+
+- **updater:** Inspect all installed plugins ([c571289](https://github.com/mono-kit/dsh-enhancements/commit/c5712893e132bd62631c74fcedcd5bae6afd2209))
+
 ## [0.4.0-alpha.0](https://github.com/mono-kit/dsh-enhancements/releases/tag/dsh-enhancements@0.4.0-alpha.0) - 2026-12-26
 
 ### Added
