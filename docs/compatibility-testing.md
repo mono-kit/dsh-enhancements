@@ -228,6 +228,10 @@ scenario then:
   verifies the sidechat bundle appears on DSH's native Plugins page;
 - asserts that installing the newest 0.3-compatible release does not immediately
   offer the historical 0.4.0 release whose published manifest predates `engines.dsh`.
+- installs `dsh-plugin-message-history@1.0.5` into the temporary profile as a
+  non-whitelisted third-party fixture, reloads, asserts the overlay shows the
+  package-name row with an Update action from DSH's generic candidate, and clicks
+  that Update (the fixture is not enabled or loaded).
 
 Unit tests in `tests/hub.spec.ts` and `tests/hub-ui.spec.tsx` cover update success
 and failure, a new version appearing while dismissed, registry tag lookup failures,
