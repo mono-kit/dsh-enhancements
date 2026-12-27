@@ -1,6 +1,6 @@
 {
   "name": "@monozx/dsh-compat-matrix",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Run package-owned compatibility scenarios against real DSH Web clients and publish PR evidence.",
   "license": "MIT",
