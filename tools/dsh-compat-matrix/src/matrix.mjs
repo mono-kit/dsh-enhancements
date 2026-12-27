@@ -105,15 +105,22 @@ export function resolveTargets({ support, versions, profile = 'pr', negativeTarg
   const baseline = support?.dsh?.baseline
   if (typeof range !== 'string' || range.trim() === '') throw new Error('support.json requires dsh.supportedRange')
   if (typeof baseline !== 'string' || !isValidVersion(baseline)) throw new Error('support.json requires a valid dsh.baseline')
+  const runtimeTargets = support?.dsh?.runtimeTargets ?? []
+  if (!Array.isArray(runtimeTargets)) throw new Error('support.json requires dsh.runtimeTargets to be an array')
+  for (const version of runtimeTargets) {
+    if (typeof version !== 'string' || !isValidVersion(version)) {
+      throw new Error(`support.json requires valid DSH versions in dsh.runtimeTargets, got ${String(version)}`)
+    }
+  }
   const supported = [...new Set(versions)].filter(version => isDshVersionSupported(version, range)).sort(compareVersions)
   if (profile === 'full') {
     if (supported.length === 0) throw new Error(`no published DSH version satisfies ${range}`)
-    return supported
+    return [...new Set([...supported, ...runtimeTargets])].sort(compareVersions)
   }
   if (profile !== 'pr') throw new Error(`unknown matrix profile: ${profile}`)
   const latest = supported.at(-1)
-  const targets = [baseline, ...(latest === undefined ? [] : [latest])]
   if (supported.length === 0) throw new Error(`no published DSH version satisfies ${range}`)
+  const targets = [baseline, latest, ...runtimeTargets]
   return [...new Set(targets)].sort(compareVersions)
 }
 

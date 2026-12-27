@@ -34,6 +34,30 @@ describe('DSH compatibility matrix resolution', () => {
     ])
   })
 
+  it('adds explicitly tested runtime targets to the PR and full profiles', () => {
+    const runtimeSupport = {
+      dsh: {
+        ...support.dsh,
+        runtimeTargets: ['0.4.0-alpha.1', '0.3.0-rc.2'],
+      },
+    }
+    assert.deepEqual(resolveTargets({ support: runtimeSupport, versions, profile: 'pr' }), [
+      '0.3.0-rc.2', '0.3.0-rc.5', '0.4.0-alpha.1',
+    ])
+    assert.deepEqual(resolveTargets({ support: runtimeSupport, versions, profile: 'full' }), [
+      '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1',
+    ])
+    assert.deepEqual(resolveTargets({ support: runtimeSupport, versions, profile: 'negative', negativeTargets: ['0.4.0-alpha.2'] }), ['0.4.0-alpha.2'])
+    assert.throws(
+      () => resolveTargets({ support: { dsh: { ...support.dsh, runtimeTargets: 'not-an-array' } }, versions }),
+      /runtimeTargets to be an array/u,
+    )
+    assert.throws(
+      () => resolveTargets({ support: { dsh: { ...support.dsh, runtimeTargets: ['not-a-version'] } }, versions }),
+      /valid DSH versions in dsh\.runtimeTargets/u,
+    )
+  })
+
   it('accepts explicit targets for local investigations and rejects malformed versions', () => {
     assert.deepEqual(resolveTargets({ support, versions, explicit: ['0.4.0-alpha.2', '0.3.0-rc.3'] }), [
       '0.3.0-rc.3', '0.4.0-alpha.2',
