@@ -12,6 +12,14 @@ import {
   buildComment, publishEvidence, rawEvidenceUrl, COMMENT_MARKER,
 } from '../src/publish.mjs'
 
+describe('DSH compatibility matrix CLI entry', () => {
+  it('can be imported without running the CLI', async () => {
+    const exitCode = process.exitCode
+    await import('../src/cli.mjs')
+    assert.equal(process.exitCode, exitCode)
+  })
+})
+
 const support = {
   dsh: { baseline: '0.3.0-rc.2', supportedRange: '^0.3.0-rc.2' },
   requiredPlugins: {

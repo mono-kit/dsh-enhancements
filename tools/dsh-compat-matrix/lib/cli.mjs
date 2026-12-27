@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /** CLI entrypoint for the real-DSH compatibility matrix. */
-import { dirname, resolve } from 'node:path'
+import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { runMatrix } from './runner.mjs'
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+// Run from the workspace root. An npm-installed binary resolves its module
+// path inside node_modules, which is not the workspace being tested.
+const ROOT = process.cwd()
 
 const HELP = `Usage: pnpm run test:dsh-compat -- [options]
 
@@ -101,4 +103,13 @@ async function main() {
   }
 }
 
-await main()
+function isCliEntry() {
+  if (process.argv[1] === undefined) return false
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])
+  } catch {
+    return false
+  }
+}
+
+if (isCliEntry()) await main()

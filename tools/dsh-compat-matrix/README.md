@@ -3,7 +3,10 @@
 Real-DSH compatibility testing for the workspace's DSH enhancement packages.
 The package is published publicly on npm as `@monozx/dsh-compat-matrix`; its
 `dsh-compat-matrix` and `dsh-compat-publish` binaries are built from `src/`
-into the published `lib/` directory.
+into the published `lib/` directory. Run the binaries from the root of a
+workspace that follows this repository's `packages/<name>/support.json`
+layout; the matrix discovers packages relative to the current working
+directory.
 
 The package owns:
 
