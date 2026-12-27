@@ -9,6 +9,7 @@
     "url": "git+https://github.com/mono-kit/dsh-enhancements.git",
     "directory": "libs/dsh-release"
   },
+  "homepage": "https://github.com/mono-kit/dsh-enhancements/tree/main/libs/dsh-release",
   "author": {
     "name": "mono",
     "email": "monoasefect@gmail.com",

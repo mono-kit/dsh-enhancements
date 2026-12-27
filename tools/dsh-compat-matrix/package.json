@@ -9,6 +9,7 @@
     "url": "git+https://github.com/mono-kit/dsh-enhancements.git",
     "directory": "tools/dsh-compat-matrix"
   },
+  "homepage": "https://github.com/mono-kit/dsh-enhancements/tree/main/tools/dsh-compat-matrix",
   "author": {
     "name": "mono",
     "email": "monoasefect@gmail.com",
