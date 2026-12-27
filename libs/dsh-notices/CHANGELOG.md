@@ -6,6 +6,16 @@ Entries are generated from Conventional Commits by `pnpm release dsh-notices`. O
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/mono-kit/dsh-enhancements/compare/dsh-notices@0.2.0...dsh-notices@0.2.1) - 2026-12-27
+
+### Compatibility
+
+- Offer compatible updates on supported DSH ([ccbc5fb](https://github.com/mono-kit/dsh-enhancements/commit/ccbc5fb0985636960d86a1c37fba16dcbb972a86))
+
+### Added
+
+- Support multiple inline actions on notices ([47df7f9](https://github.com/mono-kit/dsh-enhancements/commit/47df7f9dc8ba734a36d35895a29d6da7c4fdce44))
+
 ## [0.2.0](https://github.com/mono-kit/dsh-enhancements/compare/dsh-notices@0.1.1-alpha.0...dsh-notices@0.2.0) - 2026-12-26
 
 ### Changed
