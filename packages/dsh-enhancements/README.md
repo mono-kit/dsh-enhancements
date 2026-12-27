@@ -10,5 +10,7 @@ It keeps no enable state of its own and never edits profile files directly.
 Enhancement bundles do not depend on this package, so the panel can be
 uninstalled or unavailable without affecting them.
 
-This bundle has no `engines.dsh` declaration. Its panel checks the plugin
-manager methods it calls and shows an unavailable notice when they are absent.
+This bundle's `engines.dsh` is generated from `support.json`'s
+`dsh.supportedRange`, so DSH installs or offers it only on supported releases. Its
+panel checks the plugin manager methods it calls and shows an unavailable notice when
+they are absent.

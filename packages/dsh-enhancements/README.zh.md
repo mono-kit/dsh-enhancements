@@ -4,4 +4,4 @@ DSH 增强插件的管理入口。从 **Plugins → DSH Enhancements** 打开，
 
 所有状态变更都通过 DSH 自带的 Plugin Manager Remote 完成；本包不保存第二份启用状态，也不直接修改 profile 文件。各增强插件不依赖这个管理包，所以管理包被卸载或不可用时不影响它们工作。
 
-本 bundle 不声明 `engines.dsh`。面板会检查所需的 Plugin Manager 方法，缺失时显示不可用说明。
+本 bundle 的 `engines.dsh` 由 `support.json` 的 `dsh.supportedRange` 生成，因此 DSH 只会在受支持的版本上安装或提示更新本包。面板会检查所需的 Plugin Manager 方法，缺失时显示不可用说明。

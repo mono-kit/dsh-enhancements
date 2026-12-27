@@ -57,6 +57,15 @@ dsh-sidechat-enhancements@0.3.2
 
 The legacy sidechat `v0.3.x` tags stay where they are for existing GitHub Releases. They are not reused for new releases; sidechat's release command uses its newest legacy tag once as a changelog/version baseline until the first package-scoped tag exists.
 
+## DSH bundle install compatibility
+
+Each DSH bundle's `engines.dsh` is generated from `dsh.supportedRange` in its
+`support.json`. `pnpm run gen:engines` refreshes the manifests, the root build runs
+that generator, and `pnpm run check:engines` runs in CI, release checks and the release
+workflow. The publish script also refuses to pack a bundle whose generated field is
+stale. After changing a bundle's supported DSH range, run `pnpm run gen:engines` and
+commit the manifest change with the source change; do not edit `engines.dsh` by hand.
+
 ## npm Trusted Publisher
 
 Configure once per package on npmjs.com: **Package → Settings → Trusted publishing → GitHub Actions**:

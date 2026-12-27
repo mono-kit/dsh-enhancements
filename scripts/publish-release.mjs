@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { syncBundleEngines } from './generate-engines.mjs'
 import { discoverReleasePackages, parseReleaseTag } from './release-packages.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -172,6 +173,10 @@ async function main(argv = process.argv.slice(2)) {
   const packages = discoverReleasePackages(ROOT)
   const { packageInfo, version } = parseReleaseTag(options.tag, packages)
   const publishTag = npmTagForVersion(version)
+  const staleEngine = syncBundleEngines(ROOT, { check: true }).find(entry => entry.key === packageInfo.directory)
+  if (staleEngine !== undefined) {
+    throw new Error(`${packageInfo.directory}: engines.dsh is ${JSON.stringify(staleEngine.declared ?? null)}, expected ${JSON.stringify(staleEngine.expected)} from support.json; run pnpm run gen:engines before publishing`)
+  }
   const alreadyPublished = await registryVersionExists(packageInfo.name, version)
   const tagScript = tagReleaseScript(packageInfo)
 

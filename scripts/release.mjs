@@ -24,6 +24,7 @@ import {
 const ROOT = resolve(import.meta.dirname, '..')
 const LEGACY_TAG_FALLBACK = new Set(['dsh-sidechat-enhancements'])
 const CHECK_COMMANDS = [
+  ['run', 'check:engines'],
   ['run', 'check:compat'],
   ['run', 'typecheck'],
   ['run', 'check:upstream'],

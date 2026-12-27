@@ -36,6 +36,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:release
+      - run: pnpm run check:engines
       - run: pnpm run check:compat
       - run: pnpm run typecheck
       - run: pnpm run check:upstream
