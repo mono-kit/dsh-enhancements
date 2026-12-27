@@ -992,7 +992,7 @@ window.__ModuleLoader__.load({
 		/** Client locale namespace of this bundle. */
 		const NS = "dshEnhancementsHub";
 		const en = {
-			heading: "DSH Enhancements",
+			heading: "DSH Enhancements Updater",
 			missingCount: "{count} not installed",
 			updateCount: "{count} update(s) available",
 			install: "Install",
@@ -1009,7 +1009,7 @@ window.__ModuleLoader__.load({
 		/** Dictionaries for every locale DSH registers. */
 		const dictionaries = {
 			zh: {
-				heading: "DSH 增强插件",
+				heading: "DSH 增强插件更新器",
 				missingCount: "{count} 个尚未安装",
 				updateCount: "{count} 个可更新",
 				install: "安装",

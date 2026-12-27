@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "DSH 增强插件",
+    "title": "DSH 增强插件更新器",
     "description": "面向已安装 DSH 插件的最小跨版本安装与更新入口；本仓库白名单使用版本线 tag。"
   }
 }

@@ -13,13 +13,13 @@ export default {
   timeoutMs: 180000,
   async run({ page, screenshot, note, dshHome }) {
     await page.locator('[data-composer-input="true"]').first().waitFor({ state: 'visible', timeout: 25000 })
-    const hub = page.getByRole('region', { name: 'DSH Enhancements' }).first()
+    const hub = page.getByRole('region', { name: 'DSH Enhancements Updater' }).first()
     await hub.waitFor({ state: 'visible', timeout: 15000 })
     const body = await hub.innerText()
     assert.match(body, /Side chat enhancements/iu)
     assert.match(body, /Not installed|Install/iu)
     assert.doesNotMatch(body, /@other\/plugin/iu)
-    await screenshot('01-enhancements-hub', 'DSH Enhancements install/update hub overlay')
+    await screenshot('01-enhancements-hub', 'DSH Enhancements Updater overlay')
     note('Initial hub offer: ' + body.replaceAll('\n', ' | '))
 
     const install = hub.getByRole('button', { name: 'Install', exact: true })
@@ -68,7 +68,7 @@ export default {
       stdio: 'pipe',
     })
     await page.reload({ waitUntil: 'domcontentloaded' })
-    const refreshed = page.getByRole('region', { name: 'DSH Enhancements' }).first()
+    const refreshed = page.getByRole('region', { name: 'DSH Enhancements Updater' }).first()
     await refreshed.waitFor({ state: 'visible', timeout: 30000 })
     const genericBody = await refreshed.innerText()
     note('Non-whitelist update offer: ' + genericBody.replaceAll('\n', ' | '))

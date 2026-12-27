@@ -7,7 +7,7 @@ export const NS = 'dshEnhancementsHub'
 export type Dictionary = Readonly<Record<string, string>>
 
 const en: Dictionary = {
-  heading: 'DSH Enhancements',
+  heading: 'DSH Enhancements Updater',
   missingCount: '{count} not installed',
   updateCount: '{count} update(s) available',
   install: 'Install',
@@ -23,7 +23,7 @@ const en: Dictionary = {
 }
 
 const zh: Dictionary = {
-  heading: 'DSH 增强插件',
+  heading: 'DSH 增强插件更新器',
   missingCount: '{count} 个尚未安装',
   updateCount: '{count} 个可更新',
   install: '安装',

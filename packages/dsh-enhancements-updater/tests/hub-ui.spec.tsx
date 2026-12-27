@@ -88,7 +88,7 @@ describe('EnhancementsHub', () => {
     const root = await mount(context({ listBundles, installBundle, listVersions, inspect, updateBundle: vi.fn() }))
 
     let body = text(root.root)
-    expect(body).toContain('DSH 增强插件')
+    expect(body).toContain('DSH 增强插件更新器')
     expect(body).toContain('侧聊增强')
     expect(body).toContain('1 个尚未安装')
     const install = root.root.findAllByType('button').find(button => text(button) === '安装')
