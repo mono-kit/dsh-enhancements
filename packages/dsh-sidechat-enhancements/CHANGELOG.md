@@ -6,6 +6,20 @@ Entries are generated from Conventional Commits by `pnpm release dsh-sidechat-en
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/mono-kit/dsh-enhancements/compare/dsh-sidechat-enhancements@0.3.5...dsh-sidechat-enhancements@0.4.0) - 2026-12-28
+
+### Breaking Changes
+
+- **dsh:** Target DSH 0.4.0-rc.1 ([27f9a7a](https://github.com/mono-kit/dsh-enhancements/commit/27f9a7a9cf8be793f0d82c7cb831d7391269dd2c))
+
+### Added
+
+- **dsh:** Target DSH 0.4.0-rc.1 ([27f9a7a](https://github.com/mono-kit/dsh-enhancements/commit/27f9a7a9cf8be793f0d82c7cb831d7391269dd2c))
+
+### Documentation
+
+- Document DSH 0.4 compatibility changes ([2ce9f90](https://github.com/mono-kit/dsh-enhancements/commit/2ce9f90418c6196fb7af74ffad75293d9ac20481))
+
 ## [0.3.5](https://github.com/mono-kit/dsh-enhancements/compare/dsh-sidechat-enhancements@0.3.4...dsh-sidechat-enhancements@0.3.5) - 2026-12-27
 
 ### Compatibility
