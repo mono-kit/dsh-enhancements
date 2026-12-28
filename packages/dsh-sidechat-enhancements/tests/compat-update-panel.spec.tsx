@@ -6,6 +6,7 @@ import { CompatibilityUpdatePanel } from '../src/client/install-guide/Compatibil
 import { compatStatus } from '../src/client/compat-status.ts'
 import { clearUpdateReceipt } from '../src/client/notices/update-receipt.ts'
 import { SELF_PACKAGE, SELF_VERSION } from '../src/client/notices/updater.ts'
+import { NEXT_VERSION } from './next-version.ts'
 
 const { checkSelfUpdateMock, installSelfUpdateMock } = vi.hoisted(() => ({
   checkSelfUpdateMock: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock('@monozx/dsh-release', async (importOriginal) => {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const CANDIDATE = { version: '0.4.1', registry: 'https://registry.npmjs.org/' }
+const CANDIDATE = { version: NEXT_VERSION, registry: 'https://registry.npmjs.org/' }
 const TEMPLATES: Record<string, string> = {
   compatBaseline: 'Baseline: {baseline}',
   compatUpdateAvailable: 'Latest compatible release: {version}',
@@ -72,7 +73,7 @@ describe('CompatibilityUpdatePanel', () => {
     expect(body).toContain('^0.4.0-rc.1')
     expect(body).toContain('Baseline: 0.4.0-rc.1')
     expect(body).toContain('compatUnsupportedNoIssues')
-    expect(body).toContain('Latest compatible release: 0.4.1')
+    expect(body).toContain(`Latest compatible release: ${NEXT_VERSION}`)
     expect(checkSelfUpdateMock).toHaveBeenCalledExactlyOnceWith(
       ctx,
       '0.4.0-alpha.1',
@@ -80,7 +81,7 @@ describe('CompatibilityUpdatePanel', () => {
     )
 
     const update = root.root.findAll(node => node.type === 'button')
-      .find(button => text(button) === 'Update to 0.4.1')
+      .find(button => text(button) === `Update to ${NEXT_VERSION}`)
     expect(update).toBeDefined()
     await act(async () => { await update?.props.onClick() })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
@@ -90,7 +91,7 @@ describe('CompatibilityUpdatePanel', () => {
       CANDIDATE,
     )
     body = text(root.root)
-    expect(body).toContain('Updated to 0.4.1')
+    expect(body).toContain(`Updated to ${NEXT_VERSION}`)
     await act(async () => { root.unmount() })
   })
 
@@ -110,8 +111,8 @@ describe('CompatibilityUpdatePanel', () => {
     const root = await renderPanel(contextWithDshVersion('0.4.0-rc.1'))
     const body = text(root.root)
     expect(body).toContain('compatSupported')
-    expect(body).toContain('Latest compatible release: 0.4.1')
-    expect(body).toContain('Update to 0.4.1')
+    expect(body).toContain(`Latest compatible release: ${NEXT_VERSION}`)
+    expect(body).toContain(`Update to ${NEXT_VERSION}`)
     expect(body).not.toContain('compatUnsupported')
     await act(async () => { root.unmount() })
   })
@@ -121,14 +122,14 @@ describe('CompatibilityUpdatePanel', () => {
     installSelfUpdateMock.mockResolvedValue({ ok: false, restartRequired: false, error: 'registry rejected' })
     const root = await renderPanel()
     const update = root.root.findAll(node => node.type === 'button')
-      .find(button => text(button) === 'Update to 0.4.1')
+      .find(button => text(button) === `Update to ${NEXT_VERSION}`)
     await act(async () => { await update?.props.onClick() })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     const body = text(root.root)
     expect(body).toContain('compatUpdateFailed')
     expect(body).toContain('registry rejected')
     const retry = root.root.findAll(node => node.type === 'button')
-      .find(button => text(button) === 'Update to 0.4.1')
+      .find(button => text(button) === `Update to ${NEXT_VERSION}`)
     expect(retry).toBeDefined()
     await act(async () => { root.unmount() })
   })

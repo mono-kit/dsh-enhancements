@@ -10,6 +10,7 @@ import {
 import { startNoticeSources } from '../src/client/notices/index.tsx'
 import { clearUpdateReceipt, consumeUpdateReceipt, writeUpdateReceipt } from '../src/client/notices/update-receipt.ts'
 import { SELF_VERSION } from '../src/client/notices/updater.ts'
+import { NEXT_VERSION } from './next-version.ts'
 
 const { findCompatibleReleaseMock } = vi.hoisted(() => ({ findCompatibleReleaseMock: vi.fn() }))
 vi.mock('@monozx/dsh-release', async (importOriginal) => {
@@ -114,7 +115,7 @@ function start(ctx: SourceContext, t: (key: string) => string = translate): void
 const REGISTRY = 'https://registry.npmjs.org/'
 const CANDIDATE_RELEASE = {
   name: '@monozx/dsh-sidechat-enhancements',
-  version: '0.4.1',
+  version: NEXT_VERSION,
   registry: REGISTRY,
   support: { supportedRange: '^0.4.0-rc.1' },
 }
@@ -123,7 +124,7 @@ function availableDetection(): void {
   findCompatibleReleaseMock.mockResolvedValue({
     status: 'found',
     release: CANDIDATE_RELEASE,
-    latestVersion: '0.4.1',
+    latestVersion: NEXT_VERSION,
   })
 }
 
@@ -284,8 +285,8 @@ describe('startNoticeSources', () => {
     expect(noticeCenter.getSnapshot()).toEqual([expect.objectContaining({
       id: 'dsh-version:0.4.0-alpha.1',
       tone: 'warning',
-      title: expect.stringContaining('Update available: 0.4.1'),
-      action: expect.objectContaining({ label: 'Update to 0.4.1' }),
+      title: expect.stringContaining(`Update available: ${NEXT_VERSION}`),
+      action: expect.objectContaining({ label: `Update to ${NEXT_VERSION}` }),
     })])
   })
 
@@ -304,12 +305,12 @@ describe('startNoticeSources', () => {
     resolveDetection?.({
       status: 'found',
       release: CANDIDATE_RELEASE,
-      latestVersion: '0.4.1',
+      latestVersion: NEXT_VERSION,
     })
     await vi.advanceTimersByTimeAsync(0)
     expect(noticeCenter.getSnapshot()).toEqual([expect.objectContaining({
       id,
-      action: expect.objectContaining({ label: 'Update to 0.4.1' }),
+      action: expect.objectContaining({ label: `Update to ${NEXT_VERSION}` }),
     })])
   })
 
@@ -337,8 +338,8 @@ describe('startNoticeSources', () => {
     expect(notice).toMatchObject({
       id: 'dsh-version:0.4.0-alpha.1',
       tone: 'warning',
-      title: expect.stringContaining('Update available: 0.4.1'),
-      action: { label: 'Update to 0.4.1' },
+      title: expect.stringContaining(`Update available: ${NEXT_VERSION}`),
+      action: { label: `Update to ${NEXT_VERSION}` },
     })
   })
 
@@ -356,19 +357,19 @@ describe('startNoticeSources', () => {
 
   it('reports a rolled-back update and still offers the compatible release on the warning', async () => {
     availableDetection()
-    writeUpdateReceipt(SELF_VERSION, '0.4.1')
+    writeUpdateReceipt(SELF_VERSION, NEXT_VERSION)
     start(contextWithVersion('0.4.0-alpha.1', availableManager()))
     expect(noticeCenter.getSnapshot()[0]).toMatchObject({
-      id: 'self-update-failed:0.4.1',
+      id: `self-update-failed:${NEXT_VERSION}`,
       tone: 'error',
-      message: 'Could not update to 0.4.1',
+      message: `Could not update to ${NEXT_VERSION}`,
     })
     await vi.advanceTimersByTimeAsync(1500)
     expect(noticeCenter.getSnapshot()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'self-update-failed:0.4.1', tone: 'error' }),
+      expect.objectContaining({ id: `self-update-failed:${NEXT_VERSION}`, tone: 'error' }),
       expect.objectContaining({
         id: 'dsh-version:0.4.0-alpha.1',
-        action: expect.objectContaining({ label: 'Update to 0.4.1' }),
+        action: expect.objectContaining({ label: `Update to ${NEXT_VERSION}` }),
       }),
     ]))
   })
@@ -402,20 +403,20 @@ describe('startNoticeSources', () => {
 
     noticeCenter.getSnapshot()[0]?.action?.onClick()
     await vi.advanceTimersByTimeAsync(0)
-    expect(updateBundle).toHaveBeenCalledExactlyOnceWith('@monozx/dsh-sidechat-enhancements', '0.4.1', { registry: REGISTRY })
+    expect(updateBundle).toHaveBeenCalledExactlyOnceWith('@monozx/dsh-sidechat-enhancements', NEXT_VERSION, { registry: REGISTRY })
     expect(noticeCenter.getSnapshot()[0]).toMatchObject({
-      message: 'Updating to 0.4.1…', tone: 'warning', dismissible: false,
+      message: `Updating to ${NEXT_VERSION}…`, tone: 'warning', dismissible: false,
     })
     expect(noticeCenter.getSnapshot()[0]?.action).toBeUndefined()
-    expect(consumeUpdateReceipt()).toEqual({ from: SELF_VERSION, to: '0.4.1', startedAt: expect.any(Number) })
+    expect(consumeUpdateReceipt()).toEqual({ from: SELF_VERSION, to: NEXT_VERSION, startedAt: expect.any(Number) })
 
     resolveUpdate?.({
       ok: true,
-      value: { from: '0.3.1', to: '0.4.1', step: 'install', result: { application: 'applied' } },
+      value: { from: '0.3.1', to: NEXT_VERSION, step: 'install', result: { application: 'applied' } },
     })
     await vi.advanceTimersByTimeAsync(0)
     expect(noticeCenter.getSnapshot()[0]).toMatchObject({
-      id: 'dsh-version:0.4.0-alpha.1', message: 'Updated to 0.4.1', tone: 'success',
+      id: 'dsh-version:0.4.0-alpha.1', message: `Updated to ${NEXT_VERSION}`, tone: 'success',
     })
     expect(noticeCenter.getSnapshot()[0]?.action).toBeUndefined()
   })
@@ -426,13 +427,13 @@ describe('startNoticeSources', () => {
       .mockResolvedValueOnce({
         ok: true,
         value: {
-          from: '0.3.1', to: '0.4.1', step: 'install',
-          result: { application: 'failed', error: { diagnostic: 'registry rejected 0.4.1' } },
+          from: '0.3.1', to: NEXT_VERSION, step: 'install',
+          result: { application: 'failed', error: { diagnostic: `registry rejected ${NEXT_VERSION}` } },
         },
       })
       .mockResolvedValueOnce({
         ok: true,
-        value: { from: '0.3.1', to: '0.4.1', step: 'install', result: { application: 'applied' } },
+        value: { from: '0.3.1', to: NEXT_VERSION, step: 'install', result: { application: 'applied' } },
       })
     start(contextWithVersion('0.4.0-alpha.1', availableManager(updateBundle)))
     await vi.advanceTimersByTimeAsync(1500)
@@ -442,14 +443,14 @@ describe('startNoticeSources', () => {
     const failed = noticeCenter.getSnapshot()[0]
     expect(consumeUpdateReceipt()).toBeUndefined()
     expect(failed).toMatchObject({
-      message: 'Could not update to 0.4.1', tone: 'error', title: 'registry rejected 0.4.1',
-      action: { label: 'Update to 0.4.1' },
+      message: `Could not update to ${NEXT_VERSION}`, tone: 'error', title: `registry rejected ${NEXT_VERSION}`,
+      action: { label: `Update to ${NEXT_VERSION}` },
     })
 
     failed?.action?.onClick()
     await vi.advanceTimersByTimeAsync(0)
     expect(updateBundle).toHaveBeenCalledTimes(2)
-    expect(noticeCenter.getSnapshot()[0]).toMatchObject({ message: 'Updated to 0.4.1', tone: 'success' })
+    expect(noticeCenter.getSnapshot()[0]).toMatchObject({ message: `Updated to ${NEXT_VERSION}`, tone: 'success' })
   })
 
   it('offers a newer compatible release on a supported DSH without a compatibility warning', async () => {

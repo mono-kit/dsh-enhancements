@@ -8,6 +8,7 @@ import {
   checkSelfUpdate,
   installSelfUpdate,
 } from '../src/client/notices/updater.ts'
+import { NEXT_VERSION } from './next-version.ts'
 
 const REGISTRY = 'https://registry.npmjs.org/'
 const PACKUMENT_URL = `${REGISTRY}@monozx%2fdsh-sidechat-enhancements`
@@ -16,7 +17,7 @@ function response(body: unknown, status = 200): ReleaseResponse {
   return { ok: status >= 200 && status < 300, status, json: async () => body }
 }
 
-function candidateTransport(version = '0.4.1', supportedRange = '^0.4.0-alpha.1'): ReleaseFetch {
+function candidateTransport(version = NEXT_VERSION, supportedRange = '^0.4.0-alpha.1'): ReleaseFetch {
   const metadata = {
     name: SELF_PACKAGE,
     'dist-tags': { latest: version },
@@ -63,11 +64,11 @@ describe('checkSelfUpdate', () => {
     expect(result).toEqual({
       status: 'available',
       installed: SELF_VERSION,
-      candidate: { version: '0.4.1', registry: REGISTRY },
+      candidate: { version: NEXT_VERSION, registry: REGISTRY },
     })
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
       PACKUMENT_URL,
-      'https://cdn.jsdelivr.net/npm/@monozx/dsh-sidechat-enhancements@0.4.1/support.json',
+      `https://cdn.jsdelivr.net/npm/@monozx/dsh-sidechat-enhancements@${NEXT_VERSION}/support.json`,
     ])
     expect(manager.listBundles).toHaveBeenCalledOnce()
   })
@@ -130,12 +131,12 @@ describe('installSelfUpdate', () => {
     const updateBundle = vi.fn(async () => ({
       ok: true as const,
       value: {
-        from: SELF_VERSION, to: '0.4.1', step: 'install' as const,
+        from: SELF_VERSION, to: NEXT_VERSION, step: 'install' as const,
         result: { changed: true, application: 'applied' as const, stage: 'install' as const, target: SELF_PACKAGE },
       },
     }))
-    const outcome = await installSelfUpdate(client({ updateBundle }), { version: '0.4.1', registry: REGISTRY })
-    expect(updateBundle).toHaveBeenCalledExactlyOnceWith(SELF_PACKAGE, '0.4.1', { registry: REGISTRY })
+    const outcome = await installSelfUpdate(client({ updateBundle }), { version: NEXT_VERSION, registry: REGISTRY })
+    expect(updateBundle).toHaveBeenCalledExactlyOnceWith(SELF_PACKAGE, NEXT_VERSION, { registry: REGISTRY })
     expect(outcome).toEqual({ ok: true, restartRequired: false })
   })
 
@@ -144,14 +145,14 @@ describe('installSelfUpdate', () => {
       updateBundle: async () => ({
         ok: true as const,
         value: {
-          from: SELF_VERSION, to: '0.4.1', step: 'install' as const,
+          from: SELF_VERSION, to: NEXT_VERSION, step: 'install' as const,
           result: {
             changed: true, application: 'restart-required' as const, stage: 'install' as const,
             target: SELF_PACKAGE, restartReason: 'no-hmr' as const,
           },
         },
       }),
-    }), { version: '0.4.1', registry: REGISTRY })
+    }), { version: NEXT_VERSION, registry: REGISTRY })
     expect(outcome).toEqual({ ok: true, restartRequired: true })
   })
 
@@ -160,27 +161,27 @@ describe('installSelfUpdate', () => {
       updateBundle: async () => ({
         ok: true as const,
         value: {
-          from: SELF_VERSION, to: '0.4.1', step: 'install' as const,
+          from: SELF_VERSION, to: NEXT_VERSION, step: 'install' as const,
           result: {
             changed: false, application: 'failed' as const, stage: 'install' as const,
-            target: SELF_PACKAGE, error: { code: 'incompatible-version', diagnostic: 'registry rejected 0.4.1' },
+            target: SELF_PACKAGE, error: { code: 'incompatible-version', diagnostic: `registry rejected ${NEXT_VERSION}` },
           },
         },
       }),
-    }), { version: '0.4.1', registry: REGISTRY })
-    expect(failed).toEqual({ ok: false, restartRequired: false, error: 'registry rejected 0.4.1' })
+    }), { version: NEXT_VERSION, registry: REGISTRY })
+    expect(failed).toEqual({ ok: false, restartRequired: false, error: `registry rejected ${NEXT_VERSION}` })
 
     const refused = await installSelfUpdate(client({
       updateBundle: async () => ({ ok: false as const, error: { code: 'gateway/internal', message: 'offline' } }),
-    }), { version: '0.4.1', registry: REGISTRY })
+    }), { version: NEXT_VERSION, registry: REGISTRY })
     expect(refused).toEqual({ ok: false, restartRequired: false, error: 'offline' })
 
     const thrown = await installSelfUpdate(client({
       updateBundle: async () => { throw new Error('transport down') },
-    }), { version: '0.4.1', registry: REGISTRY })
+    }), { version: NEXT_VERSION, registry: REGISTRY })
     expect(thrown).toEqual({ ok: false, restartRequired: false, error: 'transport down' })
 
-    const missing = await installSelfUpdate(client(undefined), { version: '0.4.1', registry: REGISTRY })
+    const missing = await installSelfUpdate(client(undefined), { version: NEXT_VERSION, registry: REGISTRY })
     expect(missing.ok).toBe(false)
   })
 })
