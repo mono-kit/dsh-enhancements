@@ -493,7 +493,16 @@ function WorktreeRowView({
   const reserved = reservation !== null && !active
   const dirty = row.dirty
   const displayName = branchName(row, t)
-  const firstSession = row.sessions[0]
+  const holderIds = new Set(row.holders.map(holder => holder.sessionId))
+  const linkedSessions = row.sessions.filter(session => !holderIds.has(session.sessionId))
+  const firstLinked = linkedSessions[0]
+  const firstHolder = row.holders[0]
+  const firstHolderName = firstHolder === undefined
+    ? ''
+    : firstHolder.title ?? shortSession(firstHolder.sessionId)
+  const holderNames = row.holders
+    .map(holder => holder.title ?? shortSession(holder.sessionId))
+    .join(' · ')
   const relation: string[] = []
   if (row.baseBranch !== null) {
     if (row.merged === true) relation.push(t('row.merged', { branch: row.baseBranch }))
@@ -503,7 +512,7 @@ function WorktreeRowView({
     }
   }
   return (
-    <div className="wtm-row" data-worktree-path={row.path}>
+    <div className={`wtm-row${active ? ' is-in-use' : ''}`} data-worktree-path={row.path}>
       <div className="wtm-row-head" onClick={onToggle}>
         <button
           type="button"
@@ -521,6 +530,22 @@ function WorktreeRowView({
               <span className="wtm-usage-dot" aria-hidden="true" />
               {active ? t('row.active') : reserved ? t('row.reserved') : t('row.idle')}
             </span>
+            {firstHolder !== undefined && (
+              <button
+                type="button"
+                className="wtm-holder-chip"
+                title={t('row.usingHint', { sessions: holderNames, session: firstHolderName })}
+                aria-label={t('row.usingHint', { sessions: holderNames, session: firstHolderName })}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onOpenSession(firstHolder.sessionId)
+                }}
+              >
+                <span className="wtm-holder-chip-label">{t('row.using')}</span>
+                <span className="wtm-holder-chip-name">{firstHolderName}</span>
+                {row.holders.length > 1 && <span className="wtm-holder-chip-more">+{row.holders.length - 1}</span>}
+              </button>
+            )}
             {row.locked && <span className="wtm-chip">{t('row.locked')}</span>}
             <span className={`wtm-dirty${row.missing || row.error !== null ? ' is-error' : dirty !== null && dirty.files > 0 ? ' is-warn' : ''}`}>
               {!row.missing && dirty !== null && dirty.files > 0
@@ -536,21 +561,21 @@ function WorktreeRowView({
             <span title={row.repositoryRoot}>{row.repositoryName}</span>
             {row.baseBranch !== null && <span>· {t('row.basedOn', { branch: row.baseBranch })}</span>}
             {relation.length > 0 && <span>· {relation.join(' · ')}</span>}
-            {firstSession !== undefined && (
+            {firstLinked !== undefined && (
               <>
                 <span>·</span>
                 <button
                   type="button"
                   className="wtm-link"
                   title={t('row.openSession')}
-                  onClick={(event) => { event.stopPropagation(); onOpenSession(firstSession.sessionId) }}
+                  onClick={(event) => { event.stopPropagation(); onOpenSession(firstLinked.sessionId) }}
                 >
-                  {firstSession.title ?? shortSession(firstSession.sessionId)}
+                  {firstLinked.title ?? shortSession(firstLinked.sessionId)}
                 </button>
-                {row.sessions.length > 1 && <span>+{row.sessions.length - 1}</span>}
+                {linkedSessions.length > 1 && <span>+{linkedSessions.length - 1}</span>}
               </>
             )}
-            {firstSession === undefined && <span>· {t('row.noSessions')}</span>}
+            {firstLinked === undefined && !active && <span>· {t('row.noSessions')}</span>}
           </div>
         </div>
       </div>
@@ -571,15 +596,38 @@ function WorktreeRowView({
                 <div className="wtm-value"><span className="wtm-path" title={row.meta.parentPath}>{row.meta.parentPath}</span></div>
               </>
             )}
-            <div className="wtm-label">{t('detail.sessions')}</div>
-            <div className="wtm-value">
-              {row.sessions.length === 0 && <span className="wtm-muted">{t('row.noSessions')}</span>}
-              {row.sessions.map(session => (
-                <button key={session.sessionId} type="button" className="wtm-link" onClick={() => onOpenSession(session.sessionId)}>
-                  {session.title ?? shortSession(session.sessionId)}
-                </button>
-              ))}
-            </div>
+            {active && (
+              <>
+                <div className="wtm-label">{t('detail.holders')}</div>
+                <div className="wtm-value wtm-holder-sessions">
+                  {row.holders.map(holder => (
+                    <button
+                      key={holder.sessionId}
+                      type="button"
+                      className="wtm-link wtm-holder-session"
+                      title={holder.sessionId}
+                      onClick={() => onOpenSession(holder.sessionId)}
+                    >
+                      <span className="wtm-holder-live-dot" aria-hidden="true" />
+                      {holder.title ?? shortSession(holder.sessionId)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {(linkedSessions.length > 0 || !active) && (
+              <>
+                <div className="wtm-label">{active ? t('detail.otherSessions') : t('detail.sessions')}</div>
+                <div className="wtm-value">
+                  {linkedSessions.length === 0 && <span className="wtm-muted">{t('row.noSessions')}</span>}
+                  {linkedSessions.map(session => (
+                    <button key={session.sessionId} type="button" className="wtm-link" onClick={() => onOpenSession(session.sessionId)}>
+                      {session.title ?? shortSession(session.sessionId)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             {reservation !== null && (
               <>
                 <div className="wtm-label">{t('detail.reservation')}</div>

@@ -158,6 +158,67 @@ describe('worktree manager client surfaces', () => {
     await act(async () => { renderer.unmount() })
   })
 
+  it('highlights in-use rows and opens the holder Session separately from linked Sessions', async () => {
+    const active = row('/repo/.agents/worktrees/feat-active', {
+      branch: 'feat-active',
+      holders: [
+        { sessionId: 'session-holder-1', title: 'Worktree lab' },
+        { sessionId: 'session-holder-2', title: 'Second worker' },
+      ],
+      sessions: [
+        { sessionId: 'session-holder-1', title: 'Worktree lab', live: true },
+        { sessionId: 'session-holder-2', title: 'Second worker', live: true },
+        { sessionId: 'session-old', title: 'Older session', live: false },
+      ],
+    })
+    const idle = row('/repo/.agents/worktrees/feat-idle', { branch: 'feat-idle' })
+    const api = {
+      list: vi.fn().mockResolvedValue({ ok: true, value: snapshot([active, idle]) }),
+      updateMeta: vi.fn(),
+      remove: vi.fn(),
+      sessionWorktree: vi.fn(),
+    }
+    const openSession = vi.fn()
+    let renderer!: ReactTestRenderer
+    await act(async () => {
+      renderer = create(
+        <WorktreePanel t={t} api={api as any} navigation={{ focusPath: null }} openSession={openSession} />,
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await flush()
+
+    const activeRow = renderer.root.findByProps({ 'data-worktree-path': active.path })
+    expect(activeRow.props.className).toBe('wtm-row is-in-use')
+    expect(renderer.root.findByProps({ 'data-worktree-path': idle.path }).props.className).toBe('wtm-row')
+    const holderChip = activeRow.findByProps({ className: 'wtm-holder-chip' })
+    expect(labelOf(holderChip)).toContain('Using')
+    expect(labelOf(holderChip)).toContain('Worktree lab')
+    expect(labelOf(holderChip)).toContain('+1')
+    expect(holderChip.props.title).toContain('Worktree lab · Second worker')
+    const collapsedText = labelOf(activeRow)
+    expect(collapsedText).toContain('Older session')
+    expect(collapsedText.match(/Worktree lab/gu)).toHaveLength(1)
+
+    const stopPropagation = vi.fn()
+    act(() => { holderChip.props.onClick({ stopPropagation }) })
+    expect(stopPropagation).toHaveBeenCalledOnce()
+    expect(openSession).toHaveBeenLastCalledWith('session-holder-1')
+
+    act(() => { activeRow.findByProps({ className: 'wtm-row-head' }).props.onClick() })
+    const labels = renderer.root.findAllByProps({ className: 'wtm-label' }).map(labelOf)
+    expect(labels).toContain('In use by')
+    expect(labels).toContain('Other sessions')
+    expect(labels).not.toContain('Sessions')
+    const holderButtons = renderer.root.findAll(node =>
+      node.type === 'button' && node.props.className === 'wtm-link wtm-holder-session')
+    expect(holderButtons.map(labelOf)).toEqual(['Worktree lab', 'Second worker'])
+    act(() => { holderButtons[1]!.props.onClick() })
+    expect(openSession).toHaveBeenLastCalledWith('session-holder-2')
+    await act(async () => { renderer.unmount() })
+  })
+
   it('hides the repository title for an empty filter while reserving its layout slot', async () => {
     const clean = row('/repo/.agents/worktrees/feat-clean', { branch: 'feat-clean' })
     const api = {

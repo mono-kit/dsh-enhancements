@@ -715,11 +715,21 @@ window.__ModuleLoader__.load({
 }
 .wtm-row { border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .wtm-row:last-child { border-bottom: none; }
+.wtm-row.is-in-use {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, transparent) 0%,
+    color-mix(in srgb, var(--dsw-alias-state-success-primary) 3%, transparent) 34%,
+    transparent 62%);
+  box-shadow: inset 3px 0 0 var(--dsw-alias-state-success-primary);
+}
 .wtm-row-head {
   display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 9px 12px;
   cursor: pointer; outline: none;
 }
 .wtm-row-head:hover { background: var(--dsw-alias-bg-layer-2); }
+.wtm-row.is-in-use .wtm-row-head:hover {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 7%, transparent);
+}
 .wtm-chevron {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 22px; height: 24px; padding: 0; border: none; border-radius: 5px;
@@ -746,11 +756,19 @@ window.__ModuleLoader__.load({
   display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; min-height: 20px;
   border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 500;
   color: var(--dsw-alias-label-secondary); white-space: nowrap;
+  border: 1px solid transparent;
 }
 .wtm-usage-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
 .wtm-usage.is-active {
   color: var(--dsw-alias-state-success-primary);
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 13%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 18%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 42%, transparent);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent);
+}
+.wtm-usage.is-active .wtm-usage-dot {
+  width: 7px; height: 7px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-success-primary) 20%, transparent);
 }
 .wtm-usage.is-reserved {
   color: var(--dsw-alias-brand-primary);
@@ -758,6 +776,21 @@ window.__ModuleLoader__.load({
 }
 .wtm-usage.is-idle { padding-left: 0; padding-right: 0; font-weight: 400; }
 .wtm-usage.is-idle .wtm-usage-dot { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.wtm-holder-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: min(340px, 100%);
+  min-height: 22px; padding: 1px 8px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-success-primary) 28%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 11px; line-height: 18px;
+  cursor: pointer; white-space: nowrap;
+}
+.wtm-holder-chip:hover {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 15%, var(--dsw-alias-bg-layer-2));
+}
+.wtm-holder-chip:focus-visible { outline: 2px solid var(--dsw-alias-state-success-primary); outline-offset: 1px; }
+.wtm-holder-chip-label { flex: none; font-weight: 600; color: var(--dsw-alias-state-success-primary); }
+.wtm-holder-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.wtm-holder-chip-more { flex: none; color: var(--dsw-alias-label-secondary); }
 .wtm-dirty { font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
 .wtm-dirty.is-warn { color: var(--dsw-alias-state-warn-primary); }
 .wtm-dirty.is-error { color: var(--dsw-alias-state-error-primary); }
@@ -779,6 +812,14 @@ window.__ModuleLoader__.load({
 .wtm-detail-divider::after { content: ''; flex: 1; height: 1px; background: var(--dsw-alias-border-l1); opacity: 0.6; }
 .wtm-label { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 22px; }
 .wtm-value { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.wtm-holder-sessions { gap: 6px 14px; }
+.wtm-holder-session { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.wtm-holder-session:hover { text-decoration: underline; }
+.wtm-holder-live-dot {
+  width: 7px; height: 7px; flex: none; border-radius: 50%;
+  background: var(--dsw-alias-state-success-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-success-primary) 20%, transparent);
+}
 .wtm-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 20px; word-break: break-all; }
 .wtm-note-row { display: flex; align-items: center; gap: 8px; width: 100%; }
 .wtm-note-row .wtm-input { flex: 1; }
@@ -961,6 +1002,8 @@ window.__ModuleLoader__.load({
 			"row.active": "使用中",
 			"row.reserved": "已预留",
 			"row.idle": "空闲",
+			"row.using": "占用",
+			"row.usingHint": "当前占用会话：{sessions}。点击打开 {session}",
 			"row.missing": "缺失",
 			"row.changed": "有改动",
 			"row.clean": "无改动",
@@ -986,7 +1029,9 @@ window.__ModuleLoader__.load({
 			"detail.path": "路径",
 			"detail.copy": "复制",
 			"detail.copied": "已复制",
-			"detail.sessions": "会话",
+			"detail.sessions": "关联会话",
+			"detail.holders": "占用会话",
+			"detail.otherSessions": "其他关联会话",
 			"detail.parent": "父工作树",
 			"detail.status": "状态",
 			"detail.userSection": "我的标记",
@@ -1061,6 +1106,8 @@ window.__ModuleLoader__.load({
 			"row.active": "In use",
 			"row.reserved": "Reserved",
 			"row.idle": "Idle",
+			"row.using": "Using",
+			"row.usingHint": "In use by {sessions}. Open {session}",
 			"row.missing": "Missing",
 			"row.changed": "Changed",
 			"row.clean": "No changes",
@@ -1087,6 +1134,8 @@ window.__ModuleLoader__.load({
 			"detail.copy": "Copy",
 			"detail.copied": "Copied",
 			"detail.sessions": "Sessions",
+			"detail.holders": "In use by",
+			"detail.otherSessions": "Other sessions",
 			"detail.parent": "Parent worktree",
 			"detail.status": "Status",
 			"detail.userSection": "My labels",
@@ -1673,7 +1722,12 @@ window.__ModuleLoader__.load({
 			const reserved = reservation !== null && !active;
 			const dirty = row.dirty;
 			const displayName = branchName(row, t);
-			const firstSession = row.sessions[0];
+			const holderIds = new Set(row.holders.map((holder) => holder.sessionId));
+			const linkedSessions = row.sessions.filter((session) => !holderIds.has(session.sessionId));
+			const firstLinked = linkedSessions[0];
+			const firstHolder = row.holders[0];
+			const firstHolderName = firstHolder === void 0 ? "" : firstHolder.title ?? shortSession(firstHolder.sessionId);
+			const holderNames = row.holders.map((holder) => holder.title ?? shortSession(holder.sessionId)).join(" · ");
 			const relation = [];
 			if (row.baseBranch !== null) if (row.merged === true) relation.push(t("row.merged", { branch: row.baseBranch }));
 			else {
@@ -1681,7 +1735,7 @@ window.__ModuleLoader__.load({
 				if (row.behind !== null && row.behind > 0) relation.push(t("row.behind", { n: row.behind }));
 			}
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				className: "wtm-row",
+				className: `wtm-row${active ? " is-in-use" : ""}`,
 				"data-worktree-path": row.path,
 				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: "wtm-row-head",
@@ -1713,6 +1767,36 @@ window.__ModuleLoader__.load({
 										"aria-hidden": "true"
 									}), active ? t("row.active") : reserved ? t("row.reserved") : t("row.idle")]
 								}),
+								firstHolder !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+									type: "button",
+									className: "wtm-holder-chip",
+									title: t("row.usingHint", {
+										sessions: holderNames,
+										session: firstHolderName
+									}),
+									"aria-label": t("row.usingHint", {
+										sessions: holderNames,
+										session: firstHolderName
+									}),
+									onClick: (event) => {
+										event.stopPropagation();
+										onOpenSession(firstHolder.sessionId);
+									},
+									children: [
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: "wtm-holder-chip-label",
+											children: t("row.using")
+										}),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: "wtm-holder-chip-name",
+											children: firstHolderName
+										}),
+										row.holders.length > 1 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+											className: "wtm-holder-chip-more",
+											children: ["+", row.holders.length - 1]
+										})
+									]
+								}),
 								row.locked && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									className: "wtm-chip",
 									children: t("row.locked")
@@ -1740,7 +1824,7 @@ window.__ModuleLoader__.load({
 								}),
 								row.baseBranch !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["· ", t("row.basedOn", { branch: row.baseBranch })] }),
 								relation.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["· ", relation.join(" · ")] }),
-								firstSession !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+								firstLinked !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
 									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: "·" }),
 									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 										type: "button",
@@ -1748,13 +1832,13 @@ window.__ModuleLoader__.load({
 										title: t("row.openSession"),
 										onClick: (event) => {
 											event.stopPropagation();
-											onOpenSession(firstSession.sessionId);
+											onOpenSession(firstLinked.sessionId);
 										},
-										children: firstSession.title ?? shortSession(firstSession.sessionId)
+										children: firstLinked.title ?? shortSession(firstLinked.sessionId)
 									}),
-									row.sessions.length > 1 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["+", row.sessions.length - 1] })
+									linkedSessions.length > 1 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["+", linkedSessions.length - 1] })
 								] }),
-								firstSession === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["· ", t("row.noSessions")] })
+								firstLinked === void 0 && !active && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["· ", t("row.noSessions")] })
 							]
 						})]
 					})]
@@ -1807,22 +1891,37 @@ window.__ModuleLoader__.load({
 										children: row.meta.parentPath
 									})
 								})] }),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+								active && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 									className: "wtm-label",
-									children: t("detail.sessions")
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									children: t("detail.holders")
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: "wtm-value wtm-holder-sessions",
+									children: row.holders.map((holder) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+										type: "button",
+										className: "wtm-link wtm-holder-session",
+										title: holder.sessionId,
+										onClick: () => onOpenSession(holder.sessionId),
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: "wtm-holder-live-dot",
+											"aria-hidden": "true"
+										}), holder.title ?? shortSession(holder.sessionId)]
+									}, holder.sessionId))
+								})] }),
+								(linkedSessions.length > 0 || !active) && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: "wtm-label",
+									children: active ? t("detail.otherSessions") : t("detail.sessions")
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 									className: "wtm-value",
-									children: [row.sessions.length === 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									children: [linkedSessions.length === 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 										className: "wtm-muted",
 										children: t("row.noSessions")
-									}), row.sessions.map((session) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+									}), linkedSessions.map((session) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 										type: "button",
 										className: "wtm-link",
 										onClick: () => onOpenSession(session.sessionId),
 										children: session.title ?? shortSession(session.sessionId)
 									}, session.sessionId))]
-								}),
+								})] }),
 								reservation !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 									className: "wtm-label",
 									children: t("detail.reservation")
