@@ -71,12 +71,23 @@ interface SelfUpdateManager {
 }
 
 function managerOf(ctx: Pick<DshContextLike, 'get'>): SelfUpdateManager | undefined {
+  let read: (name: string) => unknown
   try {
-    const read = ctx.get.bind(ctx) as (name: string) => unknown
-    return read('remote.pluginManager') as SelfUpdateManager | undefined
+    read = ctx.get.bind(ctx) as (name: string) => unknown
   } catch {
     return undefined
   }
+  // DSH 0.4 names the Remote `remote:pluginManager`; DSH 0.3 uses the dot
+  // spelling. Try both so the shared library keeps working on both lines.
+  for (const name of ['remote:pluginManager', 'remote.pluginManager']) {
+    try {
+      const candidate = read(name)
+      if (candidate !== null && typeof candidate === 'object') return candidate as SelfUpdateManager
+    } catch {
+      // Try the other spelling when this lookup is unavailable or throws.
+    }
+  }
+  return undefined
 }
 
 function problemText(problem: RemoteProblem | undefined): string | undefined {
@@ -92,7 +103,7 @@ function errorText(error: unknown): string {
  * Detect a newer compatible release directly from npm metadata and each
  * release's support.json. DSH's Plugin Manager is consulted only afterwards,
  * to confirm that this installation can be updated from the registry.
- * @param ctx - context carrying `remote.pluginManager`.
+ * @param ctx - context carrying the remote Plugin Manager (`remote:pluginManager`, or legacy `remote.pluginManager`).
  * @param dshVersion - running DSH release version.
  * @param identity - package name and installed version.
  * @param options - optional transport overrides for tests or a custom lookup.
@@ -147,7 +158,7 @@ export async function checkSelfUpdate(
  * Install the chosen release through the Plugin Manager from the registry that
  * supplied the compatible release. DSH replaces the installed bundle and rolls
  * back its own removal if the target installation fails.
- * @param ctx - context carrying `remote.pluginManager`.
+ * @param ctx - context carrying the remote Plugin Manager (`remote:pluginManager`, or legacy `remote.pluginManager`).
  * @param identity - package name and installed version.
  * @param candidate - version and registry returned by {@link checkSelfUpdate}.
  * @returns whether the update was applied and whether it needs a restart.
