@@ -1,6 +1,6 @@
 {
   "name": "@monozx/dsh-release",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "DSH runtime release lookup, npm/support.json compatibility discovery, self-update and update receipts for plugin bundles.",
   "license": "MIT",

@@ -8,6 +8,12 @@ All notable changes to `@monozx/dsh-release` are documented in this file.
 
 - Consolidated DSH running-version reading, compatible npm release discovery, self-update orchestration and per-plugin update receipts.
 
+## [0.1.1](https://github.com/mono-kit/dsh-enhancements/compare/dsh-release@0.1.0...dsh-release@0.1.1) - 2026-12-28
+
+### Fixed
+
+- **release:** Accept both plugin manager spellings ([f9e0d95](https://github.com/mono-kit/dsh-enhancements/commit/f9e0d9506c7f9aa31e201e11ae61bcb5317323df))
+
 ## [0.1.0](https://github.com/mono-kit/dsh-enhancements/releases/tag/dsh-release@0.1.0) - 2026-12-26
 
 ### Changed
