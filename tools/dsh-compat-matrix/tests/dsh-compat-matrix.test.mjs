@@ -9,7 +9,7 @@ import {
 } from '../src/matrix.mjs'
 import { renderReportHtml, renderSummaryMarkdown } from '../src/report.mjs'
 import {
-  buildComment, publishEvidence, rawEvidenceUrl, COMMENT_MARKER,
+  buildComment, gitAuthorization, publishEvidence, rawEvidenceUrl, COMMENT_MARKER,
 } from '../src/publish.mjs'
 import { renderProfilePatch } from '../src/runner.mjs'
 
@@ -225,6 +225,13 @@ describe('DSH compatibility reports', () => {
 })
 
 describe('PR evidence publishing helpers', () => {
+  it('authenticates Git smart HTTP with the installation token basic header', () => {
+    assert.equal(
+      gitAuthorization('test-token'),
+      `AUTHORIZATION: basic ${Buffer.from('x-access-token:test-token').toString('base64')}`,
+    )
+  })
+
   it('builds immutable public raw URLs for evidence images', () => {
     assert.equal(rawEvidenceUrl({
       repo: 'mono-kit/dsh-enhancements', pr: 42, runId: 9001,

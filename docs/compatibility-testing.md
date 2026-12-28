@@ -184,7 +184,10 @@ the trusted default branch via `workflow_run`, with `contents: write`,
 `summary.png` / `report.json` / `summary.md` to the `ci-artifacts` branch under
 `pr-<number>/<run-id>/`, and upserts one bot-managed PR comment containing the
 inline image and detailed results. The `ci-artifacts` branch is created on the
-first publish if it does not exist.
+first publish if it does not exist. Git smart HTTP authenticates with the
+workflow token as an `x-access-token` Basic credential; the checkout keeps
+credentials out of the trusted default-branch worktree, and the temporary
+evidence repository uses the header only for its fetch and push commands.
 
 Because `mono-kit/dsh-enhancements` is public, the comment can embed a public
 `raw.githubusercontent.com/.../ci-artifacts/.../summary.png` URL. For a private
