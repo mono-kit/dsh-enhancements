@@ -11,12 +11,24 @@ import { renderReportHtml, renderSummaryMarkdown } from '../src/report.mjs'
 import {
   buildComment, publishEvidence, rawEvidenceUrl, COMMENT_MARKER,
 } from '../src/publish.mjs'
+import { renderProfilePatch } from '../src/runner.mjs'
 
 describe('DSH compatibility matrix CLI entry', () => {
   it('can be imported without running the CLI', async () => {
     const exitCode = process.exitCode
     await import('../src/cli.mjs')
     assert.equal(process.exitCode, exitCode)
+  })
+})
+
+describe('DSH compatibility temporary profile', () => {
+  it('pins first-use workspace creation to the isolated Documents directory', () => {
+    const dshHome = join(tmpdir(), 'dsh-compat-profile-test')
+    const mockUrl = 'http://127.0.0.1:43123/v1'
+    const patch = renderProfilePatch({ dshHome, mockUrl })
+    const documentsDirectory = JSON.stringify(join(dshHome, 'Documents'))
+    assert.ok(patch.includes('- id: workspace-controller\n  config:\n    documentsDirectory: ' + documentsDirectory + '\n'))
+    assert.ok(patch.includes('        baseURL: ' + mockUrl + '\n'))
   })
 })
 

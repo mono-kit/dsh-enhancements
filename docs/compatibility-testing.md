@@ -68,6 +68,12 @@ reads the real `~/.dsh` profile or credentials.
 The model is always the local deterministic mock. The DSH Host, Client,
 official plugins and the package under test are real.
 
+The generated profile also pins `workspace-controller.documentsDirectory` to
+`<DSH_HOME>/Documents`. DSH therefore creates its first-use default Workspace
+inside the temporary home even on CI runners without a configured system
+Documents directory, leaving the chat composer ready for scenarios and never
+touching the real user directory.
+
 ## Scenario contract
 
 `support.json` owns the DSH version and companion-plugin policy. Put real DSH
