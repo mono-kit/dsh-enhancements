@@ -239,6 +239,7 @@ export class WorktreeManagerCore {
       }
       const worktreePath = await canonicalPath(request.path)
       const normalized: WorktreeMetaRequest = { ...request, path: worktreePath }
+      let parentPath: string | undefined
       if (request.parentPath !== undefined) {
         if (request.parentPath === null) {
           normalized.parentPath = null
@@ -246,14 +247,25 @@ export class WorktreeManagerCore {
           if (typeof request.parentPath !== 'string' || request.parentPath.length === 0) {
             throw new TypeError('worktree parentPath must be a non-empty string or null')
           }
-          const parentPath = await canonicalPath(request.parentPath)
-          await this.validateParent(worktreePath, parentPath)
+          parentPath = await canonicalPath(request.parentPath)
           normalized.parentPath = parentPath
         }
       }
-      const meta = await this.deps.meta.update(normalized)
-      this.invalidateInventory()
-      return meta
+      const write = async (): Promise<WorktreeMeta> => {
+        const meta = await this.deps.meta.update(normalized)
+        this.invalidateInventory()
+        return meta
+      }
+      if (parentPath !== undefined) {
+        // Validate and write the parent edge under one metadata transaction so
+        // concurrent A→B and B→A assignments cannot both observe an acyclic
+        // graph before either edge is persisted.
+        return await this.deps.meta.transaction(async () => {
+          await this.validateParent(worktreePath, parentPath)
+          return write()
+        })
+      }
+      return await write()
     } catch (error: unknown) {
       if (error instanceof TypeError) {
         throw new WorktreeManagerError('worktree-manager/invalid-argument', error.message, { message: error.message })
@@ -324,25 +336,29 @@ export class WorktreeManagerCore {
           throw new TypeError('worktree parentPath must be a non-empty string or null')
         }
         parentPath = await canonicalPath(request.parentPath)
-        await this.validateParent(worktreePath, parentPath)
       }
-      const previous = await this.deps.leases.reservation(worktreePath)
-      const reservation = await this.deps.leases.reserve(worktreePath, request, signal)
-      try {
-        let meta: WorktreeMeta
-        if (parentPath === undefined) {
-          meta = await this.deps.meta.get(worktreePath)
-        } else {
-          meta = await this.deps.meta.update({ path: worktreePath, parentPath })
+      const execute = async (): Promise<WorktreePlacement> => {
+        if (typeof parentPath === 'string') await this.validateParent(worktreePath, parentPath)
+        const previous = await this.deps.leases.reservation(worktreePath)
+        const reservation = await this.deps.leases.reserve(worktreePath, request, signal)
+        try {
+          let meta: WorktreeMeta
+          if (parentPath === undefined) {
+            meta = await this.deps.meta.get(worktreePath)
+          } else {
+            meta = await this.deps.meta.update({ path: worktreePath, parentPath })
+          }
+          this.invalidateInventory()
+          return { reservation, meta }
+        } catch (error: unknown) {
+          if (previous?.id !== reservation.id) {
+            await this.deps.leases.releaseReservation(worktreePath, { id: reservation.id, owner: reservation.owner }).catch(() => {})
+          }
+          throw error
         }
-        this.invalidateInventory()
-        return { reservation, meta }
-      } catch (error: unknown) {
-        if (previous?.id !== reservation.id) {
-          await this.deps.leases.releaseReservation(worktreePath, { id: reservation.id, owner: reservation.owner }).catch(() => {})
-        }
-        throw error
       }
+      if (typeof parentPath === 'string') return await this.deps.meta.transaction(execute)
+      return await execute()
     } catch (error: unknown) {
       if (error instanceof TypeError) {
         throw new WorktreeManagerError('worktree-manager/invalid-argument', error.message, { message: error.message })
@@ -527,9 +543,20 @@ export class WorktreeManagerCore {
       this.deps.logger?.warn(`could not list sessions for worktree association: ${errorMessage(error)}`)
     }
     const roots = [...rows.map(row => row.path), ...repos.map(repo => repo.root)]
-    const candidates = records.filter(record => {
-      const cwd = record.header.cwd
-      return typeof cwd === 'string' && roots.some(root => isWithin(root, cwd))
+    const canonicalByRaw = new Map<string, string>()
+    const canonicalHeaderCwd = new Map<string, string>()
+    const candidates: SessionRecordLike[] = []
+    await mapLimit(records, 8, async record => {
+      const raw = record.header.cwd
+      if (typeof raw !== 'string' || raw.length === 0) return
+      let cwd = canonicalByRaw.get(raw)
+      if (cwd === undefined) {
+        cwd = await canonicalPath(raw)
+        canonicalByRaw.set(raw, cwd)
+      }
+      if (!roots.some(root => isWithin(root, cwd))) return
+      canonicalHeaderCwd.set(record.header.id, cwd)
+      candidates.push(record)
     })
     const effective = new Map<string, { cwd: string; live: boolean }>()
     await mapLimit(candidates, 8, async record => {
@@ -539,7 +566,12 @@ export class WorktreeManagerCore {
       // back to the recorded header directory.
       const cwd = record.live
         ? await this.sessionCwd(record.header.id, signal, record)
-        : this.cachedWorkingDirectory(record.header) ?? record.header.cwd
+        : await canonicalPath(
+            this.cachedWorkingDirectory(record.header)
+              ?? canonicalHeaderCwd.get(record.header.id)
+              ?? record.header.cwd
+              ?? '',
+          )
       if (cwd !== undefined) effective.set(record.header.id, { cwd, live: record.live })
     })
     const holderIds = new Map<string, string[]>()
@@ -597,14 +629,18 @@ export class WorktreeManagerCore {
       })
       const state = observation.data.getState('workingDirectory')
       const value = state?.value
-      if (typeof value === 'string' && value.length > 0) return value
-      if (record?.header.cwd !== undefined) return record.header.cwd
-      const headerCwd = (observation as unknown as { header?: { cwd?: string } }).header?.cwd
-      return headerCwd
+      const raw = typeof value === 'string' && value.length > 0
+        ? value
+        : record?.header.cwd
+          ?? (observation as unknown as { header?: { cwd?: string } }).header?.cwd
+      if (raw === undefined || raw.length === 0) return undefined
+      return await canonicalPath(raw)
     } catch (error: unknown) {
       if (signal?.aborted === true) throw error
       this.deps.logger?.warn(`could not inspect working directory of session ${sessionId}: ${errorMessage(error)}`)
-      return record?.header.cwd
+      return record?.header.cwd === undefined || record.header.cwd.length === 0
+        ? undefined
+        : await canonicalPath(record.header.cwd)
     } finally {
       disposeObservation(observation)
     }

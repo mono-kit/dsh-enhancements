@@ -928,16 +928,23 @@ var WorktreeManagerCore = class {
 				...request,
 				path: worktreePath
 			};
+			let parentPath;
 			if (request.parentPath !== void 0) if (request.parentPath === null) normalized.parentPath = null;
 			else {
 				if (typeof request.parentPath !== "string" || request.parentPath.length === 0) throw new TypeError("worktree parentPath must be a non-empty string or null");
-				const parentPath = await canonicalPath(request.parentPath);
-				await this.validateParent(worktreePath, parentPath);
+				parentPath = await canonicalPath(request.parentPath);
 				normalized.parentPath = parentPath;
 			}
-			const meta = await this.deps.meta.update(normalized);
-			this.invalidateInventory();
-			return meta;
+			const write = async () => {
+				const meta = await this.deps.meta.update(normalized);
+				this.invalidateInventory();
+				return meta;
+			};
+			if (parentPath !== void 0) return await this.deps.meta.transaction(async () => {
+				await this.validateParent(worktreePath, parentPath);
+				return write();
+			});
+			return await write();
 		} catch (error) {
 			if (error instanceof TypeError) throw new WorktreeManagerError("worktree-manager/invalid-argument", error.message, { message: error.message });
 			throw error;
@@ -990,29 +997,33 @@ var WorktreeManagerCore = class {
 			else if (request.parentPath !== void 0) {
 				if (typeof request.parentPath !== "string" || request.parentPath.length === 0) throw new TypeError("worktree parentPath must be a non-empty string or null");
 				parentPath = await canonicalPath(request.parentPath);
-				await this.validateParent(worktreePath, parentPath);
 			}
-			const previous = await this.deps.leases.reservation(worktreePath);
-			const reservation = await this.deps.leases.reserve(worktreePath, request, signal);
-			try {
-				let meta;
-				if (parentPath === void 0) meta = await this.deps.meta.get(worktreePath);
-				else meta = await this.deps.meta.update({
-					path: worktreePath,
-					parentPath
-				});
-				this.invalidateInventory();
-				return {
-					reservation,
-					meta
-				};
-			} catch (error) {
-				if (previous?.id !== reservation.id) await this.deps.leases.releaseReservation(worktreePath, {
-					id: reservation.id,
-					owner: reservation.owner
-				}).catch(() => {});
-				throw error;
-			}
+			const execute = async () => {
+				if (typeof parentPath === "string") await this.validateParent(worktreePath, parentPath);
+				const previous = await this.deps.leases.reservation(worktreePath);
+				const reservation = await this.deps.leases.reserve(worktreePath, request, signal);
+				try {
+					let meta;
+					if (parentPath === void 0) meta = await this.deps.meta.get(worktreePath);
+					else meta = await this.deps.meta.update({
+						path: worktreePath,
+						parentPath
+					});
+					this.invalidateInventory();
+					return {
+						reservation,
+						meta
+					};
+				} catch (error) {
+					if (previous?.id !== reservation.id) await this.deps.leases.releaseReservation(worktreePath, {
+						id: reservation.id,
+						owner: reservation.owner
+					}).catch(() => {});
+					throw error;
+				}
+			};
+			if (typeof parentPath === "string") return await this.deps.meta.transaction(execute);
+			return await execute();
 		} catch (error) {
 			if (error instanceof TypeError) throw new WorktreeManagerError("worktree-manager/invalid-argument", error.message, { message: error.message });
 			throw error;
@@ -1183,13 +1194,24 @@ var WorktreeManagerCore = class {
 			this.deps.logger?.warn(`could not list sessions for worktree association: ${errorMessage(error)}`);
 		}
 		const roots = [...rows.map((row) => row.path), ...repos.map((repo) => repo.root)];
-		const candidates = records.filter((record) => {
-			const cwd = record.header.cwd;
-			return typeof cwd === "string" && roots.some((root) => isWithin(root, cwd));
+		const canonicalByRaw = /* @__PURE__ */ new Map();
+		const canonicalHeaderCwd = /* @__PURE__ */ new Map();
+		const candidates = [];
+		await mapLimit(records, 8, async (record) => {
+			const raw = record.header.cwd;
+			if (typeof raw !== "string" || raw.length === 0) return;
+			let cwd = canonicalByRaw.get(raw);
+			if (cwd === void 0) {
+				cwd = await canonicalPath(raw);
+				canonicalByRaw.set(raw, cwd);
+			}
+			if (!roots.some((root) => isWithin(root, cwd))) return;
+			canonicalHeaderCwd.set(record.header.id, cwd);
+			candidates.push(record);
 		});
 		const effective = /* @__PURE__ */ new Map();
 		await mapLimit(candidates, 8, async (record) => {
-			const cwd = record.live ? await this.sessionCwd(record.header.id, signal, record) : this.cachedWorkingDirectory(record.header) ?? record.header.cwd;
+			const cwd = record.live ? await this.sessionCwd(record.header.id, signal, record) : await canonicalPath(this.cachedWorkingDirectory(record.header) ?? canonicalHeaderCwd.get(record.header.id) ?? record.header.cwd ?? "");
 			if (cwd !== void 0) effective.set(record.header.id, {
 				cwd,
 				live: record.live
@@ -1254,13 +1276,13 @@ var WorktreeManagerCore = class {
 				projectionMode: "all"
 			});
 			const value = observation.data.getState("workingDirectory")?.value;
-			if (typeof value === "string" && value.length > 0) return value;
-			if (record?.header.cwd !== void 0) return record.header.cwd;
-			return observation.header?.cwd;
+			const raw = typeof value === "string" && value.length > 0 ? value : record?.header.cwd ?? observation.header?.cwd;
+			if (raw === void 0 || raw.length === 0) return void 0;
+			return await canonicalPath(raw);
 		} catch (error) {
 			if (signal?.aborted === true) throw error;
 			this.deps.logger?.warn(`could not inspect working directory of session ${sessionId}: ${errorMessage(error)}`);
-			return record?.header.cwd;
+			return record?.header.cwd === void 0 || record.header.cwd.length === 0 ? void 0 : await canonicalPath(record.header.cwd);
 		} finally {
 			disposeObservation(observation);
 		}
@@ -1429,7 +1451,7 @@ var LeaseCoordinator = class LeaseCoordinator {
 		return process.platform === "linux" || process.platform === "darwin";
 	}
 	/** Acquire one Session's long-held holder lock for a worktree. */
-	async acquireHolder(worktreePath, sessionId, signal) {
+	async acquireHolder(worktreePath, sessionId, signal, options = {}) {
 		this.assertSupported();
 		signal?.throwIfAborted();
 		const gate = await this.acquireGateOrThrow(worktreePath, 1500, signal);
@@ -1437,9 +1459,11 @@ var LeaseCoordinator = class LeaseCoordinator {
 		try {
 			const pending = await this.readReservation(worktreePath);
 			let consumeReservation = false;
+			let pendingReservationId;
 			if (pending.kind === "active") {
 				if (pending.reservation.sessionId !== sessionId) throw reservedError(worktreePath, pending.reservation);
-				consumeReservation = true;
+				if (options.deferReservationConsumption === true) pendingReservationId = pending.reservation.id;
+				else consumeReservation = true;
 			} else if (pending.kind === "expired" || pending.kind === "invalid") await this.removeReservationFile(worktreePath);
 			const holderPath = join(this.holdersDirectory(worktreePath), `${encodeURIComponent(sessionId)}.lock`);
 			await mkdir(dirname(holderPath), {
@@ -1475,12 +1499,32 @@ var LeaseCoordinator = class LeaseCoordinator {
 			return {
 				sessionId,
 				worktreePath,
+				...pendingReservationId === void 0 ? {} : { pendingReservationId },
 				async release() {
 					if (released) return;
 					released = true;
 					await lockedHandle.close();
 				}
 			};
+		} finally {
+			await gate.release();
+		}
+	}
+	/**
+	* Consume the exact reservation observed when a deferred entry acquired its
+	* holder. Called after the working-directory commit succeeds. A missing,
+	* expired, or replaced record is left for normal expiry/gate cleanup.
+	*/
+	async consumeEntryReservation(worktreePath, sessionId, reservationId) {
+		this.assertSupported();
+		const gate = await this.acquireGateOrThrow(worktreePath, 1500);
+		try {
+			const state = await this.readReservation(worktreePath);
+			if ((state.kind === "active" || state.kind === "expired") && state.reservation.id === reservationId && state.reservation.sessionId === sessionId) {
+				await this.removeReservationFile(worktreePath);
+				return true;
+			}
+			return false;
 		} finally {
 			await gate.release();
 		}
@@ -1836,8 +1880,10 @@ async function linkedWorktreeAdminDirectory(worktreePath) {
 * Find the nearest ancestor directory that is a linked-worktree checkout.
 * A submodule's `.git` file is also a pointer, so only a validated linked
 * worktree counts; for a submodule nested inside a linked worktree, walking
-* upward still finds the enclosing checkout. Returns null for a main checkout
-* or a directory outside Git.
+* upward still finds the enclosing checkout. A nested ordinary repository is
+* not itself a linked worktree, but the walk continues through its `.git`
+* directory so a directory physically inside an enclosing linked worktree
+* remains protected. Returns null only when no ancestor is a linked worktree.
 */
 async function findLinkedWorktreeRoot(startPath) {
 	let current = resolve(startPath);
@@ -1846,11 +1892,9 @@ async function findLinkedWorktreeRoot(startPath) {
 	} catch {}
 	while (true) {
 		try {
-			const gitInfo = await stat(join(current, ".git"));
-			if (gitInfo.isFile()) {
+			if ((await stat(join(current, ".git"))).isFile()) {
 				if (await linkedWorktreeAdminDirectory(current) !== null) return current;
 			}
-			if (gitInfo.isDirectory()) return null;
 		} catch {}
 		const parent = dirname(current);
 		if (parent === current) return null;
@@ -1979,19 +2023,23 @@ var WorktreeLeaseAccess = class {
 			}
 			return result;
 		}
-		const lease = await this.leases.acquireHolder(root, sessionId, request.signal);
+		const lease = await this.leases.acquireHolder(root, sessionId, request.signal, { deferReservationConsumption: true });
 		let committed = false;
 		try {
 			const result = await next();
 			committed = true;
-			if (this.workingDirectory.host(request.agent.session) !== void 0 || !await this.stillInside(root, request.agent.session)) await lease.release();
-			else {
+			if (this.workingDirectory.host(request.agent.session) === void 0 && await this.stillInside(root, request.agent.session)) {
+				if (lease.pendingReservationId !== void 0) try {
+					await this.leases.consumeEntryReservation(root, sessionId, lease.pendingReservationId);
+				} catch (error) {
+					this.logger?.warn(`could not consume worktree reservation after entering: ${String(error)}`);
+				}
 				this.held.set(sessionId, {
 					root,
 					lease
 				});
 				this.onLeaseChange?.();
-			}
+			} else await lease.release();
 			if (previous !== void 0) await this.releaseRecord(previous);
 			return result;
 		} catch (error) {
@@ -2107,6 +2155,7 @@ const EMPTY_META = {
 };
 const NOTE_LIMIT = 500;
 const PARENT_LIMIT = 4096;
+const TRANSACTION_LOCK_WAIT_MS = 5e3;
 /** Validate and normalize a metadata update before it touches storage. */
 function normalizeMetaRequest(request) {
 	if (typeof request.path !== "string" || request.path.length === 0) throw new TypeError("worktree path must be a non-empty string");
@@ -2152,6 +2201,7 @@ function parseStoredMeta(raw) {
 var MetaStore = class {
 	directory;
 	queues = /* @__PURE__ */ new Map();
+	transactionTail = Promise.resolve();
 	/** @param directory - directory that owns hashed metadata documents. */
 	constructor(directory) {
 		this.directory = directory;
@@ -2208,9 +2258,62 @@ var MetaStore = class {
 			}
 		});
 	}
+	/**
+	* Run a read-validate-write transaction over metadata. Transactions are
+	* serialized across this store and, where native POSIX flock is available,
+	* across managers sharing the same metadata directory. Keep the operation
+	* short and do not call `transaction` recursively.
+	*/
+	async transaction(operation) {
+		const previous = this.transactionTail;
+		let releaseTurn;
+		this.transactionTail = previous.then(() => new Promise((resolve) => {
+			releaseTurn = resolve;
+		}));
+		await previous;
+		let releaseLock;
+		try {
+			releaseLock = await this.acquireTransactionLock();
+			return await operation();
+		} finally {
+			try {
+				await releaseLock?.();
+			} finally {
+				releaseTurn();
+			}
+		}
+	}
 	fileFor(path) {
 		const digest = createHash("sha256").update(path, "utf8").digest("hex").slice(0, 40);
 		return join(this.directory, `${digest}.json`);
+	}
+	async acquireTransactionLock() {
+		if (process.platform !== "linux" && process.platform !== "darwin") return void 0;
+		await mkdir(this.directory, {
+			recursive: true,
+			mode: 448
+		});
+		const lockFile = join(this.directory, ".transaction.lock");
+		const deadline = Date.now() + TRANSACTION_LOCK_WAIT_MS;
+		while (true) {
+			const handle = await open(lockFile, "a+", 384);
+			try {
+				await tryLockExclusive(handle.fd);
+				let released = false;
+				return async () => {
+					if (released) return;
+					released = true;
+					await handle.close();
+				};
+			} catch (error) {
+				await handle.close().catch(() => {});
+				const code = error?.code;
+				if (code === "ERR_FLOCK_UNSUPPORTED_PLATFORM") return void 0;
+				if (code !== "EAGAIN" && code !== "EWOULDBLOCK") throw error;
+				if (Date.now() >= deadline) throw new WorktreeManagerError("worktree-manager/busy", "timed out waiting for the metadata transaction lock");
+				await setTimeout$1(10);
+			}
+		}
 	}
 	serialized(path, operation) {
 		const next = (this.queues.get(path) ?? Promise.resolve()).catch(() => {}).then(operation);
@@ -2850,7 +2953,7 @@ var WorktreeManagerService = class extends Service {
 					};
 					return asJson({
 						ok: true,
-						meta: await self.core.updateMeta(request)
+						meta: await self.updateMeta(request, exec.signal)
 					});
 				} catch (error) {
 					return failureResult(error);
@@ -2909,7 +3012,7 @@ var WorktreeManagerService = class extends Service {
 					});
 					return asJson({
 						ok: true,
-						result: await self.core.remove({
+						result: await self.remove({
 							path: row.path,
 							repositoryRoot: row.repositoryRoot,
 							...args.confirmDirty === true ? { confirmDirty: true } : {}

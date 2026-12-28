@@ -210,6 +210,35 @@ describe('worktree reservations and logical parent ownership', () => {
     await access.dispose()
   })
 
+  it('keeps the reservation when the reserved Session entry commit fails', async () => {
+    const worktree = await addWorktree('failed-entry')
+    const reservation = await core.reserve({ path: worktree, owner: 'dispatch-1', sessionId: 'worker-1' })
+    let current = repoRoot
+    const access = new WorktreeLeaseAccess(
+      leases,
+      { get: () => current, host: () => undefined },
+      { resolve: async (path: string) => canonical(path), processPath: (target: unknown) => String(target) },
+    )
+    const worker = { id: 'worker-1', session: { id: 'worker-1' } }
+    await expect(access.access(
+      { agent: worker, path: worktree, signal: new AbortController().signal },
+      async () => { throw new Error('commit failed') },
+    )).rejects.toThrow('commit failed')
+    expect(current).toBe(repoRoot)
+    expect(access.holds('worker-1')).toBe(false)
+    expect(await leases.holders(worktree)).toEqual([])
+    expect(await leases.reservation(worktree)).toEqual(reservation)
+
+    await access.access(
+      { agent: worker, path: worktree, signal: new AbortController().signal },
+      async () => { current = worktree; return worktree },
+    )
+    expect(access.holds('worker-1')).toBe(true)
+    expect(await leases.holders(worktree)).toEqual([{ sessionId: 'worker-1' }])
+    expect(await leases.reservation(worktree)).toBeNull()
+    await access.dispose()
+  })
+
   it('shares reservations between manager instances through the state directory', async () => {
     const worktree = await addWorktree('shared-state')
     const reservation = await core.reserve({ path: worktree, owner: 'dispatch-1', sessionId: 'worker-1' })
@@ -280,6 +309,46 @@ describe('worktree reservations and logical parent ownership', () => {
     await expect(core.updateMeta({ path: second, parentPath: first }))
       .rejects.toMatchObject({ code: 'worktree-manager/invalid-parent' })
     expect((await rowFor(second))?.meta.parentPath).toBeUndefined()
+  })
+
+  it('serializes concurrent opposite parent assignments before they can form a cycle', async () => {
+    const first = await addWorktree('race-first')
+    const second = await addWorktree('race-second')
+    const metaDirectory = join(stateRoot, 'meta-race')
+    const firstMeta = new MetaStore(metaDirectory)
+    const secondMeta = new MetaStore(metaDirectory)
+    const originalUpdate = firstMeta.update.bind(firstMeta)
+    let firstWriteStarted!: () => void
+    const writeStarted = new Promise<void>(resolve => { firstWriteStarted = resolve })
+    let releaseFirstWrite!: () => void
+    const firstWriteGate = new Promise<void>(resolve => { releaseFirstWrite = resolve })
+    let firstWrite = true
+    firstMeta.update = async request => {
+      if (firstWrite) {
+        firstWrite = false
+        firstWriteStarted()
+        await firstWriteGate
+      }
+      return originalUpdate(request)
+    }
+    const firstCore = new WorktreeManagerCore({ registry, sessionQuery: emptySessionQuery, leases, meta: firstMeta })
+    const secondCore = new WorktreeManagerCore({ registry, sessionQuery: emptySessionQuery, leases, meta: secondMeta })
+    const firstUpdate = firstCore.updateMeta({ path: first, parentPath: second })
+    await writeStarted
+    // This manager has its own MetaStore, like a second Host process sharing
+    // the state directory. It must wait instead of validating against the
+    // pre-write graph.
+    const secondUpdate = secondCore.updateMeta({ path: second, parentPath: first })
+    await sleep(120)
+    releaseFirstWrite()
+    const [firstResult, secondResult] = await Promise.allSettled([firstUpdate, secondUpdate])
+    expect(firstResult.status).toBe('fulfilled')
+    expect(secondResult.status).toBe('rejected')
+    if (secondResult.status === 'rejected') {
+      expect(secondResult.reason).toMatchObject({ code: 'worktree-manager/invalid-parent' })
+    }
+    expect((await firstMeta.get(first)).parentPath).toBe(second)
+    expect((await secondMeta.get(second)).parentPath).toBeUndefined()
   })
 
   it('places an idle worktree for a Session and records or clears its logical parent in one call', async () => {

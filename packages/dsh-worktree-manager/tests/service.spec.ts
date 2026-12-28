@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { Readable, Writable } from 'node:stream'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { LeaseCoordinator } from '../src/leases.ts'
@@ -164,6 +165,45 @@ describe('worktree manager service lifecycle', () => {
       .resolves.toEqual({ released: true })
     const released = await service.list({ fresh: true })
     expect(released.worktrees.find(row => row.path === worktree)?.reservation).toBeNull()
+  })
+
+  it('publishes Agent-tool metadata changes and removal through the service inventory refresh', async () => {
+    const service = ctx.get('worktreeManager') as WorktreeManagerService
+    const internals = service as unknown as {
+      inventoryListeners: Set<(payload: { generatedAt: number }) => void>
+      watcher: { invalidateAndRefresh(): void }
+    }
+    const events: number[] = []
+    const listener = (payload: { generatedAt: number }): void => { events.push(payload.generatedAt) }
+    internals.inventoryListeners.add(listener)
+    try {
+      const updated = await tools.get('set_worktree_meta')!.execute({
+        path: worktree,
+        status: 'review',
+        note: 'from agent',
+      }, { signal: new AbortController().signal }) as { ok: boolean; meta: { status?: string; note: string } }
+      expect(updated).toMatchObject({ ok: true, meta: { status: 'review', note: 'from agent' } })
+      for (let attempt = 0; attempt < 60 && events.length === 0; attempt += 1) await sleep(50)
+      expect(events.length).toBeGreaterThan(0)
+      const row = (await service.list({ fresh: true })).worktrees.find(candidate => candidate.path === worktree)
+      expect(row?.meta).toMatchObject({ status: 'review', note: 'from agent' })
+    } finally {
+      internals.inventoryListeners.delete(listener)
+    }
+
+    let invalidations = 0
+    const original = internals.watcher.invalidateAndRefresh.bind(internals.watcher)
+    internals.watcher.invalidateAndRefresh = () => {
+      invalidations += 1
+      original()
+    }
+    ctx.provide('approval', { request: async () => 'allowed-once' })
+    const removed = await tools.get('remove_worktree')!.execute({ path: worktree }, {
+      signal: new AbortController().signal,
+      agent: {},
+    })
+    expect(removed).toMatchObject({ ok: true })
+    expect(invalidations).toBeGreaterThanOrEqual(1)
   })
 
   it('serves the all-workspaces inventory over the authenticated HTTP action', async () => {

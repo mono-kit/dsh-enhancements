@@ -5,14 +5,18 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { tryLockExclusive } from '@deepseek-ai/node-addon-system/flock'
+import { WorktreeManagerError } from './errors.ts'
 import type { WorktreeMeta, WorktreeMetaRequest, WorktreeStatus } from './types.ts'
 
 const STATUSES: readonly WorktreeStatus[] = ['todo', 'in_progress', 'review', 'done']
 const EMPTY_META: WorktreeMeta = { note: '', updatedAt: 0 }
 const NOTE_LIMIT = 500
 const PARENT_LIMIT = 4096
+const TRANSACTION_LOCK_WAIT_MS = 5_000
 
 /** Validate and normalize a metadata update before it touches storage. */
 export function normalizeMetaRequest(request: WorktreeMetaRequest): WorktreeMetaRequest {
@@ -70,6 +74,7 @@ function parseStoredMeta(raw: string): WorktreeMeta {
  */
 export class MetaStore {
   private readonly queues = new Map<string, Promise<void>>()
+  private transactionTail: Promise<void> = Promise.resolve()
 
   /** @param directory - directory that owns hashed metadata documents. */
   constructor(private readonly directory: string) {}
@@ -131,9 +136,65 @@ export class MetaStore {
     })
   }
 
+  /**
+   * Run a read-validate-write transaction over metadata. Transactions are
+   * serialized across this store and, where native POSIX flock is available,
+   * across managers sharing the same metadata directory. Keep the operation
+   * short and do not call `transaction` recursively.
+   */
+  async transaction<T>(operation: () => Promise<T>): Promise<T> {
+    const previous = this.transactionTail
+    let releaseTurn!: () => void
+    this.transactionTail = previous.then(() => new Promise<void>(resolve => {
+      releaseTurn = resolve
+    }))
+    await previous
+    let releaseLock: (() => Promise<void>) | undefined
+    try {
+      releaseLock = await this.acquireTransactionLock()
+      return await operation()
+    } finally {
+      try {
+        await releaseLock?.()
+      } finally {
+        releaseTurn()
+      }
+    }
+  }
+
   private fileFor(path: string): string {
     const digest = createHash('sha256').update(path, 'utf8').digest('hex').slice(0, 40)
     return join(this.directory, `${digest}.json`)
+  }
+
+  private async acquireTransactionLock(): Promise<(() => Promise<void>) | undefined> {
+    // Metadata stays available on platforms without the native binding; the
+    // in-process transaction chain above still serializes this manager.
+    if (process.platform !== 'linux' && process.platform !== 'darwin') return undefined
+    await mkdir(this.directory, { recursive: true, mode: 0o700 })
+    const lockFile = join(this.directory, '.transaction.lock')
+    const deadline = Date.now() + TRANSACTION_LOCK_WAIT_MS
+    while (true) {
+      const handle = await open(lockFile, 'a+', 0o600)
+      try {
+        await tryLockExclusive(handle.fd)
+        let released = false
+        return async () => {
+          if (released) return
+          released = true
+          await handle.close()
+        }
+      } catch (error: unknown) {
+        await handle.close().catch(() => {})
+        const code = (error as NodeJS.ErrnoException | null)?.code
+        if (code === 'ERR_FLOCK_UNSUPPORTED_PLATFORM') return undefined
+        if (code !== 'EAGAIN' && code !== 'EWOULDBLOCK') throw error
+        if (Date.now() >= deadline) {
+          throw new WorktreeManagerError('worktree-manager/busy', 'timed out waiting for the metadata transaction lock')
+        }
+        await sleep(10)
+      }
+    }
   }
 
   private serialized<T>(path: string, operation: () => Promise<T>): Promise<T> {

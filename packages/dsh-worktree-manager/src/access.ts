@@ -97,19 +97,31 @@ export class WorktreeLeaseAccess {
     }
 
     // Acquire the new lease before publishing the new directory. The old lease
-    // stays held until the commit succeeds, so a failed commit leaves both the
-    // Session and its previous protection unchanged.
-    const lease = await this.leases.acquireHolder(root, sessionId, request.signal)
+    // and the reservation stay in force until the commit succeeds, so a failed
+    // commit leaves both the Session and the dispatcher's claim unchanged.
+    const lease = await this.leases.acquireHolder(root, sessionId, request.signal, {
+      deferReservationConsumption: true,
+    })
     let committed = false
     try {
       const result = await next()
       committed = true
-      if (this.workingDirectory.host(request.agent.session) !== undefined
-        || !(await this.stillInside(root, request.agent.session))) {
-        await lease.release()
-      } else {
+      const staying = this.workingDirectory.host(request.agent.session) === undefined
+        && await this.stillInside(root, request.agent.session)
+      if (staying) {
+        if (lease.pendingReservationId !== undefined) {
+          try {
+            await this.leases.consumeEntryReservation(root, sessionId, lease.pendingReservationId)
+          } catch (error: unknown) {
+            // The directory is already committed and the holder still protects
+            // the worktree; leaving the reservation in place is the safe side.
+            this.logger?.warn(`could not consume worktree reservation after entering: ${String(error)}`)
+          }
+        }
         this.held.set(sessionId, { root, lease })
         this.onLeaseChange?.()
+      } else {
+        await lease.release()
       }
       if (previous !== undefined) await this.releaseRecord(previous)
       return result

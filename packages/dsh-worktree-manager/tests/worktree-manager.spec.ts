@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, mkdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -254,6 +254,30 @@ describe('worktree manager core', () => {
     await nestedAccess.dispose()
   })
 
+  it('keeps the enclosing linked worktree protected for a Session in a nested ordinary repository', async () => {
+    const worktree = await addWorktree('with-nested-repo')
+    const nested = join(worktree, 'nested')
+    await mkdir(nested)
+    await git(nested, 'init', '-q', '-b', 'main')
+    expect(await findLinkedWorktreeRoot(nested)).toBe(worktree)
+    let current = worktree
+    const access = new WorktreeLeaseAccess(leases, { get: () => current, host: () => undefined }, {
+      resolve: async (path: string) => canonical(path),
+      processPath: (target: unknown) => String(target),
+    })
+    const agent = { id: 'session-inner-repo', session: { id: 'session-inner-repo' } }
+    await access.access(
+      { agent, path: nested, signal: new AbortController().signal },
+      async () => { current = nested; return nested },
+    )
+    expect(access.holds('session-inner-repo')).toBe(true)
+    expect((await leases.holders(worktree)).map(holder => holder.sessionId)).toEqual(['session-inner-repo'])
+    await expect(core.remove({ path: worktree, repositoryRoot: repoRoot, confirmDirty: true }))
+      .rejects.toMatchObject({ code: 'worktree-manager/occupied' })
+    expect((await stat(nested)).isDirectory()).toBe(true)
+    await access.dispose()
+  })
+
   it('refuses removal of a locked worktree until it is unlocked', async () => {
     const worktree = await addWorktree('locked')
     await git(repoRoot, 'worktree', 'lock', '--reason', 'keep for review', worktree)
@@ -360,6 +384,29 @@ describe('worktree manager core', () => {
     ])
     expect(sessionQuery.observed).toEqual(['session-live'])
     expect(sessionQuery.titled).toEqual(['session-live'])
+  })
+
+  it('associates a Session whose recorded working directory uses a symlink spelling', async () => {
+    const worktree = await addWorktree('symlinked-session')
+    const alias = join(tempRoot, 'alias')
+    await symlink(tempRoot, alias)
+    const aliasedWorktree = join(alias, 'symlinked-session')
+    sessionQuery.set('session-live-link', { cwd: aliasedWorktree, live: true, title: 'Live alias' })
+    sessionQuery.set('session-cold-link', { cwd: aliasedWorktree, live: false, title: 'Cold alias' })
+    const lease = await leases.acquireHolder(worktree, 'session-live-link')
+    try {
+      const snapshot = await core.list({ fresh: true })
+      const row = snapshot.worktrees.find(candidate => candidate.path === worktree)
+      expect(row?.holders.map(holder => holder.sessionId)).toEqual(['session-live-link'])
+      expect(row?.sessions).toEqual([
+        { sessionId: 'session-cold-link', title: 'Cold alias', live: false },
+        { sessionId: 'session-live-link', title: 'Live alias', live: true },
+      ])
+      const located = await core.locateSession({ sessionId: 'session-live-link' })
+      expect(located?.worktree.path).toBe(worktree)
+    } finally {
+      await lease.release()
+    }
   })
 
   it('reuses a short-lived inventory snapshot while fresh and metadata writes invalidate it', async () => {

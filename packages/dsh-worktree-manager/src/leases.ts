@@ -54,8 +54,23 @@ export interface HeldLease {
   readonly sessionId: string
   /** Canonical linked-worktree root. */
   readonly worktreePath: string
+  /**
+   * Reservation observed for this Session when entry defers its consumption.
+   * The caller consumes it only after the working-directory commit succeeds.
+   */
+  readonly pendingReservationId?: string
   /** Close the holder descriptor; the empty holder file remains until swept. */
   release(): Promise<void>
+}
+
+/** Options for acquiring a holder as part of a working-directory transition. */
+export interface AcquireHolderOptions {
+  /**
+   * Keep the matching reservation active until the caller commits to staying in
+   * the worktree, then call `consumeEntryReservation`. A failed commit therefore
+   * leaves the reservation in force instead of silently dropping it.
+   */
+  readonly deferReservationConsumption?: boolean
 }
 
 interface HolderToken {
@@ -85,7 +100,12 @@ export class LeaseCoordinator {
   }
 
   /** Acquire one Session's long-held holder lock for a worktree. */
-  async acquireHolder(worktreePath: string, sessionId: string, signal?: AbortSignal): Promise<HeldLease> {
+  async acquireHolder(
+    worktreePath: string,
+    sessionId: string,
+    signal?: AbortSignal,
+    options: AcquireHolderOptions = {},
+  ): Promise<HeldLease> {
     this.assertSupported()
     signal?.throwIfAborted()
     const gate = await this.acquireGateOrThrow(worktreePath, 1500, signal)
@@ -93,9 +113,11 @@ export class LeaseCoordinator {
     try {
       const pending = await this.readReservation(worktreePath)
       let consumeReservation = false
+      let pendingReservationId: string | undefined
       if (pending.kind === 'active') {
         if (pending.reservation.sessionId !== sessionId) throw reservedError(worktreePath, pending.reservation)
-        consumeReservation = true
+        if (options.deferReservationConsumption === true) pendingReservationId = pending.reservation.id
+        else consumeReservation = true
       } else if (pending.kind === 'expired' || pending.kind === 'invalid') {
         await this.removeReservationFile(worktreePath)
       }
@@ -131,12 +153,35 @@ export class LeaseCoordinator {
       return {
         sessionId,
         worktreePath,
+        ...pendingReservationId === undefined ? {} : { pendingReservationId },
         async release(): Promise<void> {
           if (released) return
           released = true
           await lockedHandle.close()
         },
       }
+    } finally {
+      await gate.release()
+    }
+  }
+
+  /**
+   * Consume the exact reservation observed when a deferred entry acquired its
+   * holder. Called after the working-directory commit succeeds. A missing,
+   * expired, or replaced record is left for normal expiry/gate cleanup.
+   */
+  async consumeEntryReservation(worktreePath: string, sessionId: string, reservationId: string): Promise<boolean> {
+    this.assertSupported()
+    const gate = await this.acquireGateOrThrow(worktreePath, 1500)
+    try {
+      const state = await this.readReservation(worktreePath)
+      if ((state.kind === 'active' || state.kind === 'expired')
+        && state.reservation.id === reservationId
+        && state.reservation.sessionId === sessionId) {
+        await this.removeReservationFile(worktreePath)
+        return true
+      }
+      return false
     } finally {
       await gate.release()
     }
@@ -534,8 +579,10 @@ async function linkedWorktreeAdminDirectory(worktreePath: string): Promise<strin
  * Find the nearest ancestor directory that is a linked-worktree checkout.
  * A submodule's `.git` file is also a pointer, so only a validated linked
  * worktree counts; for a submodule nested inside a linked worktree, walking
- * upward still finds the enclosing checkout. Returns null for a main checkout
- * or a directory outside Git.
+ * upward still finds the enclosing checkout. A nested ordinary repository is
+ * not itself a linked worktree, but the walk continues through its `.git`
+ * directory so a directory physically inside an enclosing linked worktree
+ * remains protected. Returns null only when no ancestor is a linked worktree.
  */
 export async function findLinkedWorktreeRoot(startPath: string): Promise<string | null> {
   let current = resolve(startPath)
@@ -552,7 +599,8 @@ export async function findLinkedWorktreeRoot(startPath: string): Promise<string 
       if (gitInfo.isFile()) {
         if (await linkedWorktreeAdminDirectory(current) !== null) return current
       }
-      if (gitInfo.isDirectory()) return null
+      // A `.git` directory marks a main checkout, not a linked worktree. It may
+      // still be nested inside an enclosing linked worktree, so keep walking.
     } catch {
       // Keep walking up.
     }

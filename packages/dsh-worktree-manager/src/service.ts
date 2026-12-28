@@ -491,7 +491,7 @@ export class WorktreeManagerService extends Service {
             ...args.clearParent === true ? { parentPath: null } : args.parentPath === undefined ? {} : { parentPath: args.parentPath },
             ...args.note === undefined ? {} : { note: args.note },
           }
-          return asJson({ ok: true, meta: await self.core.updateMeta(request) })
+          return asJson({ ok: true, meta: await self.updateMeta(request, exec.signal) })
         } catch (error: unknown) {
           return failureResult(error)
         }
@@ -544,7 +544,7 @@ export class WorktreeManagerService extends Service {
               error: { code: 'approval-denied', message: `user did not allow remove_worktree (${outcome})` },
             })
           }
-          const result = await self.core.remove({
+          const result = await self.remove({
             path: row.path,
             repositoryRoot: row.repositoryRoot,
             ...args.confirmDirty === true ? { confirmDirty: true } : {},

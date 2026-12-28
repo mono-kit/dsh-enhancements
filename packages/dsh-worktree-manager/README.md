@@ -70,14 +70,17 @@ and removal serialize through a short-lived per-worktree gate lock:
 - A reservation is a durable JSON claim in the same per-worktree state
   directory. Acquiring one holds the gate, so it cannot race with removal or
   another reservation. It refuses when a live holder exists, and removal refuses
-  while a reservation is active. The reserved Session's entry consumes it under
-  the gate; other Sessions are refused with `worktree-manager/reserved`. A
+  while a reservation is active. The reserved Session's entry keeps it until
+  its working-directory commit succeeds, then consumes it under the gate; a
+  failed commit leaves the reservation in force. Other Sessions are refused
+  with `worktree-manager/reserved`. A
   reservation is released explicitly or lapses at its TTL (five minutes by
   default, 24 hours at most), after which stale records are collected lazily.
 - Releasing or failing a directory move releases only the affected lease; a
-  failed commit keeps the previous lease.
-- A Git submodule is not treated as a linked worktree; when it is nested inside
-  a linked worktree, the enclosing worktree's lease still protects it.
+  failed commit keeps the previous lease and any pending reservation.
+- A Git submodule or nested ordinary repository is not treated as a linked
+  worktree; when it is nested inside a linked worktree, the enclosing
+  worktree's lease still protects it.
 
 Leases use the native POSIX `flock` binding available on macOS and Linux. On
 other platforms the inventory and metadata still work, but occupancy/removal
