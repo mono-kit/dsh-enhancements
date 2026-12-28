@@ -75,6 +75,39 @@ async function userTexts(page) {
     .map(element => (element.textContent ?? '').replace(/\s+/gu, ' ').trim()))
 }
 
+async function watchComposer(page) {
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-composer-card]')
+    const input = card?.querySelector('[data-composer-input="true"]')
+    const samples = []
+    window.__saComposerSamples = samples
+    window.__saComposerObserver?.disconnect()
+    const read = () => {
+      const value = (input?.innerText ?? input?.textContent ?? '').trim()
+      if (value !== '') samples.push(value)
+    }
+    read()
+    const observer = new MutationObserver(read)
+    if (card !== null) observer.observe(card, { subtree: true, childList: true, characterData: true, attributes: true })
+    window.__saComposerObserver = observer
+  })
+}
+
+async function composerSamples(page) {
+  return page.evaluate(() => {
+    window.__saComposerObserver?.disconnect()
+    return window.__saComposerSamples ?? []
+  })
+}
+
+function assertNoJsonFlash(samples, context) {
+  assert.ok(samples.length > 0, `${context}: composer observer captured the typed draft`)
+  for (const sample of samples) {
+    assert.ok(!sample.includes('# Response annotations:') && !sample.includes('<response-annotations>') && !sample.includes('"text":'),
+      `${context}: composer must never visibly contain the structured JSON block: ${JSON.stringify(samples)}`)
+  }
+}
+
 async function waitForTooltip(page, state) {
   await page.waitForFunction((wanted) => {
     const element = document.querySelector('.dsh-sa-tip[role="tooltip"]')
@@ -220,6 +253,7 @@ export default {
     await screenshot('05-saved-card-in-composer', 'Enter closed the pill and added a compact numbered card inside the composer top; draft untouched')
 
     // Native composer send arrow: annotation + typed prompt go out as one message.
+    await watchComposer(page)
     await page.locator('[data-composer-card] button[aria-busy]:not([aria-haspopup])').click()
     await page.waitForFunction(() => {
       const users = [...document.querySelectorAll('[data-chat-flow-kind="user"]')]
@@ -255,6 +289,7 @@ export default {
     assert.equal(firstSent.rawMarkupVisible, false, 'the structured header/tag/JSON is not shown as raw text')
     assert.ok(firstSent.bubbleBackground === 'rgba(0, 0, 0, 0)' || firstSent.bubbleBackground === 'transparent',
       `the default colored user bubble is removed around the annotation card: ${firstSent.bubbleBackground}`)
+    assertNoJsonFlash(await composerSamples(page), 'send-arrow with typed prompt')
     await screenshot('06-native-send-with-annotations', 'The native composer send arrow posts the annotation together with the typed draft as one message')
     note('The native composer send arrow carries saved annotations in front of the typed prompt in one message and clears the tray.')
 
@@ -283,7 +318,12 @@ export default {
     assert.ok(cards.some(text => text.includes('annotation two')) && cards.some(text => text.includes('annotation three')), JSON.stringify(cards))
     await screenshot('07-two-cards-in-composer', 'Two numbered saved annotation cards sit inside the composer top; the draft is untouched')
 
-    await page.locator('[data-dsh-sa-card]').first().click()
+    // Rapid repeated clicks must not cancel scrolling or open the pill at a stale position.
+    await page.locator('[data-dsh-sa-card] .dsh-sa-pill__main').first().evaluate(element => {
+      element.click()
+      element.click()
+      element.click()
+    })
     const savedEditor = page.locator('.dsh-sa-float .dsh-sa-editor__input')
     await savedEditor.waitFor({ state: 'visible', timeout: 5000 })
     assert.equal(await savedEditor.inputValue(), 'annotation two')
@@ -302,6 +342,7 @@ export default {
 
     const beforeQuickSend = (await userTexts(page)).length
     const modifier = await page.evaluate(() => /Mac|iPod|iPhone|iPad/u.test(navigator.platform) ? 'Meta' : 'Control')
+    await watchComposer(page)
     await savedEditor.focus()
     await page.keyboard.press(`${modifier}+Enter`)
     await page.waitForFunction((count) => {
@@ -313,6 +354,7 @@ export default {
     assert.ok(quickMessage.includes('annotation two') && quickMessage.includes('annotation three'), quickMessage)
     assert.ok(!quickMessage.includes('Second draft stays'), 'Cmd/Ctrl+Enter on the arrow sends only the annotations')
     assert.equal((await composer.textContent())?.trim(), 'Second draft stays', 'quick-sending annotations does not touch the draft')
+    assertNoJsonFlash(await composerSamples(page), 'quick send from the arrow')
     assert.equal(await page.locator('.dsh-sa-number').count(), 0)
     const quickSent = await page.evaluate(() => {
       const nodes = [...document.querySelectorAll('[data-dsh-sa-sent]')]
@@ -335,6 +377,7 @@ export default {
     await page.locator('.dsh-sa-float').waitFor({ state: 'detached', timeout: 5000 })
     await page.locator('[data-dsh-sa-card]').first().waitFor({ state: 'visible', timeout: 5000 })
     const beforeEnterCount = (await userTexts(page)).length
+    await watchComposer(page)
     await composer.click()
     await page.keyboard.press('Enter')
     await page.waitForFunction((count) => {
@@ -346,6 +389,7 @@ export default {
     const enterMessage = (await userTexts(page)).at(-1)
     assert.ok(enterMessage.indexOf('annotation four') < enterMessage.indexOf('Second draft stays'), enterMessage)
     assert.equal((await composer.textContent())?.trim(), '', 'the native Enter send clears the composer as usual')
+    assertNoJsonFlash(await composerSamples(page), 'Enter in the composer with typed prompt')
     note('Pressing Enter in the composer also carries a saved annotation together with the typed draft as one ordinary message.')
 
     // With annotations and no typed prompt, the composer send arrow stays active and sends them alone.
@@ -364,6 +408,7 @@ export default {
     const beforeOnlyCount = (await userTexts(page)).length
     const arrowBox = await arrow.boundingBox()
     assert.ok(arrowBox !== null, 'the composer send arrow has a box')
+    await watchComposer(page)
     await page.mouse.click(arrowBox.x + arrowBox.width / 2, arrowBox.y + arrowBox.height / 2)
     await page.waitForFunction((count) => {
       const users = [...document.querySelectorAll('[data-chat-flow-kind="user"]')]
@@ -371,6 +416,9 @@ export default {
         && (users.at(-1).textContent ?? '').includes('annotation five')
     }, beforeOnlyCount, { timeout: 20000 })
     assert.equal((await composer.textContent())?.trim(), '', 'sending annotations only leaves the composer empty')
+    const onlySamples = await composerSamples(page)
+    assert.ok(onlySamples.every(sample => !sample.includes('# Response annotations:') && !sample.includes('<response-annotations>') && !sample.includes('"text":')),
+      `annotation-only send never flashes JSON into the composer: ${JSON.stringify(onlySamples)}`)
     note('With no typed prompt, the composer send arrow stays active and sends the saved annotations alone through the native input machine.')
 
     // A numbered badge tracks its text while the transcript scrolls, without a visible highlight.
@@ -493,16 +541,21 @@ export default {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const badge = document.querySelector('.dsh-sa-number')
       const rect = badge?.getBoundingClientRect()
+      const topElement = rect === undefined
+        ? null
+        : document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
       return {
         scrollTop: scroller.scrollTop,
         badgeTop: rect?.top ?? null,
         badgeDisplay: badge === null ? null : getComputedStyle(badge).display,
+        hitBadge: topElement === badge || (topElement instanceof Element && topElement.closest('.dsh-sa-number') === badge),
         normalize: normalize('annotation six'),
       }
     })
     assert.ok(hidden !== null, 'transcript scroller is available for the reveal check')
     assert.equal(hidden.scrollTop, 0)
     assert.ok(hidden.badgeDisplay === 'none' || hidden.badgeTop > 500, `the badge is offscreen before clicking its card: ${JSON.stringify(hidden)}`)
+    assert.equal(hidden.hitBadge, false, 'a badge scrolled behind the composer is covered by it and cannot paint over the input box')
     await page.locator('[data-dsh-sa-card]').first().click()
     const revealEditor = page.locator('.dsh-sa-float .dsh-sa-editor__input')
     await revealEditor.waitFor({ state: 'visible', timeout: 8000 })
@@ -534,6 +587,19 @@ export default {
     const revealPopup = await page.locator('.dsh-sa-float').boundingBox()
     assert.ok(revealPopup !== null && revealPopup.y >= 0 && revealPopup.y + revealPopup.height <= revealed.badgeTop + 20,
       `the comment pill opens above the revealed selection: ${JSON.stringify({ revealPopup, revealed })}`)
+    await page.waitForTimeout(250)
+    const settled = await page.evaluate(() => {
+      const pill = document.querySelector('.dsh-sa-float')?.getBoundingClientRect()
+      const badge = document.querySelector('.dsh-sa-number')?.getBoundingClientRect()
+      return pill === undefined || badge === undefined ? null : {
+        pillTop: pill.top, pillBottom: pill.bottom, pillLeft: pill.left, pillRight: pill.right,
+        badgeTop: badge.top, badgeLeft: badge.left, badgeRight: badge.right,
+      }
+    })
+    assert.ok(settled !== null && settled.pillTop >= 0 && settled.pillBottom <= settled.badgeTop + 20,
+      `after rapid clicks and settling, the pill is still anchored above its revealed badge: ${JSON.stringify(settled)}`)
+    assert.ok(Math.abs((settled.pillLeft + settled.pillRight) / 2 - (settled.badgeLeft + settled.badgeRight) / 2) <= 180,
+      `the settled pill is horizontally near the revealed selection: ${JSON.stringify(settled)}`)
     await screenshot('11-reveal-before-edit', 'Clicking a saved card scrolls to its badge first, then opens the floating pill above that selection')
     note('Clicking a saved card first scrolls the transcript to its numbered badge, then opens the floating comment pill above the revealed selection.')
   },

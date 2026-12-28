@@ -20,14 +20,14 @@ export interface AnnotationActions {
   openEditor(sessionId: string, id: string): void
   /** Send every saved annotation for this Session as one message (the checkmark shortcut). */
   sendAll(sessionId: string): Promise<void>
+  /** Send the composed prompt (structured annotations + typed draft) through the Session conversation scope. */
+  sendComposer(sessionId: string, text: string): Promise<void>
 }
 
 /** The composer's public input actions used by the tray. */
 export interface ComposerInputActions {
   /** Replace the plain-text draft synchronously through the native editor. */
   setDraft(text: string): void
-  /** Submit the current plain draft through the native input machine. */
-  submit(): void
 }
 
 /** Injected into `shell.overlay` and `conversation.input.overlay`. */

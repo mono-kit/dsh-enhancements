@@ -75,7 +75,10 @@ export const STYLES = `
   top: 0;
   width: 0;
   height: 0;
-  z-index: 20;
+  /* Above normal transcript content, below DSH's sticky transcript chrome (6-7),
+     back-to-bottom control (8) and sticky composer seat (9), so badges that scroll
+     behind the composer are covered by it instead of floating over the input box. */
+  z-index: 5;
   overflow: visible;
   pointer-events: none;
 }
@@ -285,6 +288,13 @@ export const STYLES = `
 }
 .dsh-sa-pill:hover .dsh-sa-pill__remove, .dsh-sa-pill__remove:focus-visible { opacity: 1; }
 .dsh-sa-pill__remove:hover { background: var(--dsw-alias-interactive-bg-hover-danger, rgba(242, 90, 90, 0.14)); color: var(--dsw-alias-state-error-primary, #f26a6a); }
+.dsh-sa-tray__error {
+  margin: 0;
+  padding: 2px 4px;
+  color: var(--dsw-alias-state-error-primary, #f26a6a);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
 
 /* Sent annotation cards: replace the ordinary user bubble / quote look with Codex-style feedback cards. */
 .dsh-sa-sent {
@@ -341,6 +351,14 @@ export const STYLES = `
 [data-composer-card][data-dsh-sa-empty-send] button[aria-busy]:disabled:not([aria-haspopup]) {
   opacity: 1;
   pointer-events: none;
+}
+/* Attachment fallback: while the native input machine holds the structured draft for one submit,
+   mask the editor text so the JSON block can never become visible in the input box. */
+[data-composer-card][data-dsh-sa-injecting] [data-composer-input="true"],
+[data-composer-card][data-dsh-sa-injecting] [data-composer-input="true"] * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
 }
 .dsh-sa-plus:focus-visible, .dsh-sa-pill__main:focus-visible, .dsh-sa-pill__remove:focus-visible {
   outline: 2px solid var(--dsw-alias-border-selected, #7aaaff);

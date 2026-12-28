@@ -1,6 +1,6 @@
 /** Saved annotation cards at the top of the DSH composer card, plus the native-send bridge. */
 
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { composeComposerMessage, excerpt } from './model.ts'
 import type { Translate } from './locales.ts'
@@ -10,6 +10,7 @@ interface InputSnapshot {
   readonly draft: string
   readonly phase: 'plain' | 'adjudicating' | 'claimed' | 'submitting' | 'sending'
   readonly occurrences: readonly unknown[]
+  readonly attachmentIds?: readonly unknown[]
 }
 
 type UseInput = <T>(selector: (state: InputSnapshot) => T) => T
@@ -21,7 +22,7 @@ type ComposerTrayProps = AnnotationInjected & {
   readonly useInput?: UseInput
 }
 
-const EMPTY_INPUT: InputSnapshot = { draft: '', phase: 'plain', occurrences: [] }
+const EMPTY_INPUT: InputSnapshot = { draft: '', phase: 'plain', occurrences: [], attachmentIds: [] }
 const fallbackUseInput: UseInput = selector => selector(EMPTY_INPUT)
 
 function BubbleGlyph(): ReactNode {
@@ -65,14 +66,21 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
   const draft = useInputSafe(state => state.draft)
   const phase = useInputSafe(state => state.phase)
   const occurrences = useInputSafe(state => state.occurrences)
+  const attachments = useInputSafe(state => state.attachmentIds?.length ?? 0)
 
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion)
   const saved = store.getSaved(sessionId)
   const hasAny = saved.length > 0
+  const [error, setError] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const pendingRef = useRef<PendingComposerSend | null>(null)
-  const liveRef = useRef({ draft, phase, occurrences })
-  liveRef.current = { draft, phase, occurrences }
+  const sendingRef = useRef(false)
+  const liveRef = useRef({ draft, phase, occurrences, attachments })
+  liveRef.current = { draft, phase, occurrences, attachments }
+
+  useEffect(() => {
+    setError(null)
+  }, [sessionId])
 
   // The overlay anchor has zero height. Reserve real space inside the composer card for the saved cards.
   useLayoutEffect(() => {
@@ -104,12 +112,12 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
     const card = rootRef.current?.closest('[data-composer-card]')
     if (!(card instanceof HTMLElement)) return
     const emptyDraft = draft.replace(/\u200b/gu, '').trim() === ''
-    const canSendAnnotationsOnly = hasAny && phase === 'plain' && occurrences.length === 0
+    const canSendAnnotationsOnly = hasAny && phase === 'plain' && occurrences.length === 0 && attachments === 0
       && emptyDraft && !draft.trimStart().startsWith('/')
     if (canSendAnnotationsOnly) card.setAttribute('data-dsh-sa-empty-send', '')
     else card.removeAttribute('data-dsh-sa-empty-send')
     return () => { card.removeAttribute('data-dsh-sa-empty-send') }
-  }, [hasAny, phase, draft, occurrences.length, sessionId])
+  }, [hasAny, phase, draft, occurrences.length, attachments, sessionId])
 
   const clearPending = (): PendingComposerSend | null => {
     const pending = pendingRef.current
@@ -122,6 +130,7 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
   const finishPending = (success: boolean): void => {
     const pending = clearPending()
     if (pending === null) return
+    rootRef.current?.closest('[data-composer-card]')?.removeAttribute('data-dsh-sa-injecting')
     if (success) {
       store.removeAfterSend(sessionId, pending.ids)
     } else if (inputActions !== undefined && liveRef.current.draft === pending.augmentedDraft) {
@@ -146,6 +155,7 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
       timer: 0,
     }
     pendingRef.current = pending
+    rootRef.current?.closest('[data-composer-card]')?.setAttribute('data-dsh-sa-injecting', '')
     inputActions.setDraft(augmentedDraft)
     pending.timer = window.setTimeout(() => {
       if (pendingRef.current !== pending) return
@@ -160,6 +170,39 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
   const prepareRef = useRef(prepareNativeSend)
   prepareRef.current = prepareNativeSend
 
+  // Plain-text prompts never put the structured block into the visible composer. The composed
+  // message goes straight through the Session conversation scope; the editor is cleared first,
+  // so there is no transient JSON flash. Attachments keep the native path below (masked while the
+  // engine holds the composed draft).
+  const submitWithAnnotations = (): boolean => {
+    if (inputActions === undefined) return false
+    const before = liveRef.current
+    const ready = store.getSaved(sessionId)
+    if (ready.length === 0) return false
+    if (before.phase !== 'plain' || before.occurrences.length > 0) return false
+    if (before.draft.trimStart().startsWith('/')) return false
+    if (sendingRef.current) return true
+    sendingRef.current = true
+    setError(null)
+    const originalDraft = before.draft
+    const ids = ready.map(item => item.id)
+    const message = composeComposerMessage(originalDraft, ready)
+    inputActions.setDraft('')
+    void actions.sendComposer(sessionId, message).then(() => {
+      store.removeAfterSend(sessionId, ids)
+    }, (caught: unknown) => {
+      if (inputActions !== undefined && (liveRef.current.draft === '' || liveRef.current.draft === originalDraft)) {
+        inputActions.setDraft(originalDraft)
+      }
+      setError(`${t('sendFailed')} ${caught instanceof Error ? caught.message : String(caught)}`)
+    }).finally(() => {
+      sendingRef.current = false
+    })
+    return true
+  }
+  const submitRef = useRef(submitWithAnnotations)
+  submitRef.current = submitWithAnnotations
+
   // Native composer submit carries annotations by adding them to the plain-text draft at the last moment.
   useEffect(() => {
     if (inputActions === undefined) return
@@ -173,6 +216,13 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
       if (!(card instanceof HTMLElement) || !card.contains(target) || target.closest('.dsh-sa-tray') !== null) return
       if (target.closest('[data-composer-input="true"]') === null) return
       if (card.querySelector('[data-composer-quote]') !== null || hasOpenPopupMenu()) return
+      if (liveRef.current.attachments === 0) {
+        if (submitRef.current()) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+        }
+        return
+      }
       prepareRef.current()
     }
     const onClick = (event: MouseEvent): void => {
@@ -188,10 +238,9 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
         const rect = primary.getBoundingClientRect()
         const insideArrow = event.clientX >= rect.left && event.clientX <= rect.right
           && event.clientY >= rect.top && event.clientY <= rect.bottom
-        if (insideArrow && prepareRef.current()) {
+        if (insideArrow && submitRef.current()) {
           event.preventDefault()
           event.stopImmediatePropagation()
-          inputActions.submit()
         }
         return
       }
@@ -203,7 +252,12 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
       if (editor !== null && editor.querySelector('[data-composer-quote]') !== null) return
       const state = liveRef.current
       if (state.phase !== 'plain' || state.occurrences.length > 0 || state.draft.trim() === '' || hasOpenPopupMenu()) return
-      prepareRef.current()
+      if (state.attachments === 0 && submitRef.current()) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
+      if (state.attachments > 0) prepareRef.current()
     }
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('click', onClick, true)
@@ -216,6 +270,7 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
         pendingRef.current = null
         const latest = liveRef.current
         if (latest.phase === 'plain' && latest.draft === pending.augmentedDraft) inputActions.setDraft(pending.originalDraft)
+        rootRef.current?.closest('[data-composer-card]')?.removeAttribute('data-dsh-sa-injecting')
       }
     }
   }, [sessionId, inputActions, store, actions])
@@ -266,6 +321,9 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
           </div>
         ))}
       </div>
+      {error !== null && (
+        <p className="dsh-sa-tray__error" role="alert">{error}</p>
+      )}
     </div>
   )
 }

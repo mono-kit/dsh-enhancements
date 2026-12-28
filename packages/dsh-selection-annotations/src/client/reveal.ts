@@ -16,65 +16,65 @@ export function findScrollableAncestor(element: HTMLElement, requireOverflow = t
   return null
 }
 
-/** Resolve once the smooth scroll has stopped moving (or after a bounded fallback). */
-function waitForScrollEnd(getTop: () => number, timeoutMs = 900): Promise<void> {
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max))
+}
+
+function nextFrame(): Promise<void> {
   return new Promise(resolve => {
-    let done = false
-    let last = getTop()
-    let stable = 0
-    let started = false
-    let frame = 0
-    let timer = 0
-    const finish = (): void => {
-      if (done) return
-      done = true
-      window.removeEventListener('scrollend', onEnd, true)
-      window.clearTimeout(timer)
-      window.cancelAnimationFrame(frame)
-      resolve()
-    }
-    const onEnd = (): void => { finish() }
-    window.addEventListener('scrollend', onEnd, true)
-    timer = window.setTimeout(finish, timeoutMs)
-    const tick = (): void => {
-      if (done) return
-      const top = getTop()
-      if (Math.abs(top - last) >= 0.5) {
-        last = top
-        stable = 0
-        started = true
-      } else if (started) {
-        stable += 1
-      }
-      if (started && stable >= 2) {
-        finish()
-        return
-      }
-      frame = window.requestAnimationFrame(tick)
-    }
-    frame = window.requestAnimationFrame(tick)
+    window.requestAnimationFrame(() => { window.requestAnimationFrame(() => resolve()) })
   })
 }
 
-/** Scroll so the annotation's end badge sits near the middle of the transcript viewport. */
+/**
+ * Scroll so the annotation's end badge sits near the middle of the visible transcript viewport.
+ * This is deliberately instant and deterministic: smooth scrolling could be interrupted by DSH's
+ * own scroll/follow handling, and awaiting `scrollend` could then open the pill at a stale position.
+ * Coordinates are recalculated and corrected after layout in the next frame before opening.
+ */
 export function revealAnnotation(annotation: Annotation): Promise<void> {
-  const geometry = measureSourceMarker(annotation.range, annotation.source)
-  if (geometry === null) return Promise.resolve()
+  const badgeTop = (): number | null => measureSourceMarker(annotation.range, annotation.source)?.badgeTop ?? null
   const scroller = findScrollableAncestor(annotation.source)
-  if (scroller !== null) {
-    const rect = scroller.getBoundingClientRect()
-    const top = Math.max(rect.top, 0)
-    const bottom = Math.min(rect.bottom, window.innerHeight)
-    const usable = Math.max(bottom - top, 120)
-    const desiredY = top + Math.min(Math.max(usable * 0.4, 72), Math.max(72, usable - 96))
-    const delta = geometry.badgeTop - desiredY
-    if (Math.abs(delta) < 6) return Promise.resolve()
-    scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
-    return waitForScrollEnd(() => scroller.scrollTop)
+  let initialTop = badgeTop()
+  if (initialTop === null) return Promise.resolve()
+
+  const scrollTarget = (currentBadgeTop: number): number => {
+    if (scroller !== null) {
+      const rect = scroller.getBoundingClientRect()
+      const top = Math.max(rect.top, 0)
+      const bottom = Math.min(rect.bottom, window.innerHeight)
+      const usable = Math.max(bottom - top, 120)
+      const desiredY = top + Math.min(Math.max(usable * 0.4, 72), Math.max(72, usable - 96))
+      return clamp(scroller.scrollTop + currentBadgeTop - desiredY, 0, scroller.scrollHeight - scroller.clientHeight)
+    }
+    const desiredY = Math.min(Math.max(window.innerHeight * 0.4, 72), Math.max(72, window.innerHeight - 160))
+    return Math.max(0, window.scrollY + currentBadgeTop - desiredY)
   }
-  const desiredY = Math.min(Math.max(window.innerHeight * 0.4, 72), Math.max(72, window.innerHeight - 160))
-  const delta = geometry.badgeTop - desiredY
-  if (Math.abs(delta) < 6) return Promise.resolve()
-  window.scrollTo({ top: window.scrollY + delta, behavior: 'smooth' })
-  return waitForScrollEnd(() => window.scrollY)
+
+  const applyScroll = (): void => {
+    initialTop = badgeTop()
+    if (initialTop === null) return
+    const target = scrollTarget(initialTop)
+    if (scroller !== null) scroller.scrollTo({ top: target, behavior: 'instant' })
+    else window.scrollTo({ top: target, behavior: 'instant' })
+  }
+
+  const firstTarget = scrollTarget(initialTop)
+  if (scroller !== null) {
+    if (Math.abs(scroller.scrollTop - firstTarget) < 1) return Promise.resolve()
+    scroller.scrollTo({ top: firstTarget, behavior: 'instant' })
+  } else {
+    if (Math.abs(window.scrollY - firstTarget) < 1) return Promise.resolve()
+    window.scrollTo({ top: firstTarget, behavior: 'instant' })
+  }
+
+  // Wait for layout, then correct once (composer growth or scroll anchoring can shift content).
+  return nextFrame().then(() => {
+    const afterLayout = badgeTop()
+    if (afterLayout !== null && Math.abs(scrollTarget(afterLayout) - (scroller !== null ? scroller.scrollTop : window.scrollY)) >= 1) {
+      applyScroll()
+      return nextFrame()
+    }
+    return undefined
+  })
 }

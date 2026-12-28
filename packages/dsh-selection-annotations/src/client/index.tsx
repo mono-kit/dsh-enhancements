@@ -94,6 +94,13 @@ export function apply(ctx: ClientContext): void {
       }
       store.removeAfterSend(sessionId, saved.map(item => item.id))
     },
+    sendComposer: async (sessionId, text) => {
+      try {
+        await sendText(sessionId, text)
+      } catch (error) {
+        throw new Error(errorMessage(error))
+      }
+    },
   }
 
   ctx.effect(() => {

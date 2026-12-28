@@ -106,11 +106,26 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
         position()
       })
     }
+    // Re-measure over the next two frames too: reveal scrolling and composer layout can finish
+    // just after mount, and the first measurement would otherwise leave the pill at a stale spot.
+    let settle = 0
+    let settleFrame = 0
+    const settlePosition = (): void => {
+      position()
+      settle += 1
+      if (settle < 2) settleFrame = window.requestAnimationFrame(settlePosition)
+    }
+    settleFrame = window.requestAnimationFrame(settlePosition)
+    const root = rootRef.current
+    const observer = root !== null && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { position() }) : null
+    if (root !== null) observer?.observe(root)
     window.addEventListener('scroll', schedule, true)
     window.addEventListener('resize', schedule)
     return () => {
       window.removeEventListener('scroll', schedule, true)
       window.removeEventListener('resize', schedule)
+      observer?.disconnect()
+      window.cancelAnimationFrame(settleFrame)
       if (frame !== null) window.cancelAnimationFrame(frame)
     }
   }, [])

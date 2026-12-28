@@ -78,7 +78,8 @@ window.__ModuleLoader__.load({
 		const EMPTY_INPUT = {
 			draft: "",
 			phase: "plain",
-			occurrences: []
+			occurrences: [],
+			attachmentIds: []
 		};
 		const fallbackUseInput = (selector) => selector(EMPTY_INPUT);
 		function BubbleGlyph$2() {
@@ -123,21 +124,29 @@ window.__ModuleLoader__.load({
 			const draft = useInputSafe((state) => state.draft);
 			const phase = useInputSafe((state) => state.phase);
 			const occurrences = useInputSafe((state) => state.occurrences);
+			const attachments = useInputSafe((state) => state.attachmentIds?.length ?? 0);
 			(0, react.useSyncExternalStore)(store.subscribe, store.getVersion, store.getVersion);
 			const saved = store.getSaved(sessionId);
 			const hasAny = saved.length > 0;
+			const [error, setError] = (0, react.useState)(null);
 			const rootRef = (0, react.useRef)(null);
 			const pendingRef = (0, react.useRef)(null);
+			const sendingRef = (0, react.useRef)(false);
 			const liveRef = (0, react.useRef)({
 				draft,
 				phase,
-				occurrences
+				occurrences,
+				attachments
 			});
 			liveRef.current = {
 				draft,
 				phase,
-				occurrences
+				occurrences,
+				attachments
 			};
+			(0, react.useEffect)(() => {
+				setError(null);
+			}, [sessionId]);
 			(0, react.useLayoutEffect)(() => {
 				if (!hasAny) return;
 				const root = rootRef.current;
@@ -164,7 +173,7 @@ window.__ModuleLoader__.load({
 				const card = rootRef.current?.closest("[data-composer-card]");
 				if (!(card instanceof HTMLElement)) return;
 				const emptyDraft = draft.replace(/\u200b/gu, "").trim() === "";
-				if (hasAny && phase === "plain" && occurrences.length === 0 && emptyDraft && !draft.trimStart().startsWith("/")) card.setAttribute("data-dsh-sa-empty-send", "");
+				if (hasAny && phase === "plain" && occurrences.length === 0 && attachments === 0 && emptyDraft && !draft.trimStart().startsWith("/")) card.setAttribute("data-dsh-sa-empty-send", "");
 				else card.removeAttribute("data-dsh-sa-empty-send");
 				return () => {
 					card.removeAttribute("data-dsh-sa-empty-send");
@@ -174,6 +183,7 @@ window.__ModuleLoader__.load({
 				phase,
 				draft,
 				occurrences.length,
+				attachments,
 				sessionId
 			]);
 			const clearPending = () => {
@@ -186,6 +196,7 @@ window.__ModuleLoader__.load({
 			const finishPending = (success) => {
 				const pending = clearPending();
 				if (pending === null) return;
+				rootRef.current?.closest("[data-composer-card]")?.removeAttribute("data-dsh-sa-injecting");
 				if (success) store.removeAfterSend(sessionId, pending.ids);
 				else if (inputActions !== void 0 && liveRef.current.draft === pending.augmentedDraft) inputActions.setDraft(pending.originalDraft);
 			};
@@ -206,6 +217,7 @@ window.__ModuleLoader__.load({
 					timer: 0
 				};
 				pendingRef.current = pending;
+				rootRef.current?.closest("[data-composer-card]")?.setAttribute("data-dsh-sa-injecting", "");
 				inputActions.setDraft(augmentedDraft);
 				pending.timer = window.setTimeout(() => {
 					if (pendingRef.current !== pending) return;
@@ -218,6 +230,32 @@ window.__ModuleLoader__.load({
 			};
 			const prepareRef = (0, react.useRef)(prepareNativeSend);
 			prepareRef.current = prepareNativeSend;
+			const submitWithAnnotations = () => {
+				if (inputActions === void 0) return false;
+				const before = liveRef.current;
+				const ready = store.getSaved(sessionId);
+				if (ready.length === 0) return false;
+				if (before.phase !== "plain" || before.occurrences.length > 0) return false;
+				if (before.draft.trimStart().startsWith("/")) return false;
+				if (sendingRef.current) return true;
+				sendingRef.current = true;
+				setError(null);
+				const originalDraft = before.draft;
+				const ids = ready.map((item) => item.id);
+				const message = composeComposerMessage(originalDraft, ready);
+				inputActions.setDraft("");
+				actions.sendComposer(sessionId, message).then(() => {
+					store.removeAfterSend(sessionId, ids);
+				}, (caught) => {
+					if (inputActions !== void 0 && (liveRef.current.draft === "" || liveRef.current.draft === originalDraft)) inputActions.setDraft(originalDraft);
+					setError(`${t("sendFailed")} ${caught instanceof Error ? caught.message : String(caught)}`);
+				}).finally(() => {
+					sendingRef.current = false;
+				});
+				return true;
+			};
+			const submitRef = (0, react.useRef)(submitWithAnnotations);
+			submitRef.current = submitWithAnnotations;
 			(0, react.useEffect)(() => {
 				if (inputActions === void 0) return;
 				const onKeyDown = (event) => {
@@ -230,6 +268,13 @@ window.__ModuleLoader__.load({
 					if (!(card instanceof HTMLElement) || !card.contains(target) || target.closest(".dsh-sa-tray") !== null) return;
 					if (target.closest("[data-composer-input=\"true\"]") === null) return;
 					if (card.querySelector("[data-composer-quote]") !== null || hasOpenPopupMenu()) return;
+					if (liveRef.current.attachments === 0) {
+						if (submitRef.current()) {
+							event.preventDefault();
+							event.stopImmediatePropagation();
+						}
+						return;
+					}
 					prepareRef.current();
 				};
 				const onClick = (event) => {
@@ -241,10 +286,9 @@ window.__ModuleLoader__.load({
 					const primary = card.querySelector("button[aria-busy]:not([aria-haspopup])");
 					if (primary instanceof HTMLButtonElement && primary.disabled && card.hasAttribute("data-dsh-sa-empty-send")) {
 						const rect = primary.getBoundingClientRect();
-						if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom && prepareRef.current()) {
+						if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom && submitRef.current()) {
 							event.preventDefault();
 							event.stopImmediatePropagation();
-							inputActions.submit();
 						}
 						return;
 					}
@@ -255,7 +299,12 @@ window.__ModuleLoader__.load({
 					if (editor !== null && editor.querySelector("[data-composer-quote]") !== null) return;
 					const state = liveRef.current;
 					if (state.phase !== "plain" || state.occurrences.length > 0 || state.draft.trim() === "" || hasOpenPopupMenu()) return;
-					prepareRef.current();
+					if (state.attachments === 0 && submitRef.current()) {
+						event.preventDefault();
+						event.stopImmediatePropagation();
+						return;
+					}
+					if (state.attachments > 0) prepareRef.current();
 				};
 				window.addEventListener("keydown", onKeyDown, true);
 				window.addEventListener("click", onClick, true);
@@ -268,6 +317,7 @@ window.__ModuleLoader__.load({
 						pendingRef.current = null;
 						const latest = liveRef.current;
 						if (latest.phase === "plain" && latest.draft === pending.augmentedDraft) inputActions.setDraft(pending.originalDraft);
+						rootRef.current?.closest("[data-composer-card]")?.removeAttribute("data-dsh-sa-injecting");
 					}
 				};
 			}, [
@@ -287,12 +337,12 @@ window.__ModuleLoader__.load({
 				finishPending(draft === "");
 			}, [phase, draft]);
 			if (!hasAny) return null;
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				ref: rootRef,
 				className: "dsh-sa-tray",
 				"data-dsh-sa-tray": "",
 				"aria-label": t("annotations"),
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-sa-tray__list",
 					children: saved.map((annotation) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: "dsh-sa-pill",
@@ -329,7 +379,11 @@ window.__ModuleLoader__.load({
 							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RemoveGlyph, {})
 						})]
 					}, annotation.id))
-				})
+				}), error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+					className: "dsh-sa-tray__error",
+					role: "alert",
+					children: error
+				})]
 			});
 		}
 		//#endregion
@@ -578,11 +632,26 @@ window.__ModuleLoader__.load({
 						position();
 					});
 				};
+				let settle = 0;
+				let settleFrame = 0;
+				const settlePosition = () => {
+					position();
+					settle += 1;
+					if (settle < 2) settleFrame = window.requestAnimationFrame(settlePosition);
+				};
+				settleFrame = window.requestAnimationFrame(settlePosition);
+				const root = rootRef.current;
+				const observer = root !== null && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+					position();
+				}) : null;
+				if (root !== null) observer?.observe(root);
 				window.addEventListener("scroll", schedule, true);
 				window.addEventListener("resize", schedule);
 				return () => {
 					window.removeEventListener("scroll", schedule, true);
 					window.removeEventListener("resize", schedule);
+					observer?.disconnect();
+					window.cancelAnimationFrame(settleFrame);
 					if (frame !== null) window.cancelAnimationFrame(frame);
 				};
 			}, []);
@@ -750,72 +819,73 @@ window.__ModuleLoader__.load({
 			}
 			return null;
 		}
-		/** Resolve once the smooth scroll has stopped moving (or after a bounded fallback). */
-		function waitForScrollEnd(getTop, timeoutMs = 900) {
+		function clamp(value, min, max) {
+			return Math.min(Math.max(value, min), Math.max(min, max));
+		}
+		function nextFrame() {
 			return new Promise((resolve) => {
-				let done = false;
-				let last = getTop();
-				let stable = 0;
-				let started = false;
-				let frame = 0;
-				let timer = 0;
-				const finish = () => {
-					if (done) return;
-					done = true;
-					window.removeEventListener("scrollend", onEnd, true);
-					window.clearTimeout(timer);
-					window.cancelAnimationFrame(frame);
-					resolve();
-				};
-				const onEnd = () => {
-					finish();
-				};
-				window.addEventListener("scrollend", onEnd, true);
-				timer = window.setTimeout(finish, timeoutMs);
-				const tick = () => {
-					if (done) return;
-					const top = getTop();
-					if (Math.abs(top - last) >= .5) {
-						last = top;
-						stable = 0;
-						started = true;
-					} else if (started) stable += 1;
-					if (started && stable >= 2) {
-						finish();
-						return;
-					}
-					frame = window.requestAnimationFrame(tick);
-				};
-				frame = window.requestAnimationFrame(tick);
+				window.requestAnimationFrame(() => {
+					window.requestAnimationFrame(() => resolve());
+				});
 			});
 		}
-		/** Scroll so the annotation's end badge sits near the middle of the transcript viewport. */
+		/**
+		* Scroll so the annotation's end badge sits near the middle of the visible transcript viewport.
+		* This is deliberately instant and deterministic: smooth scrolling could be interrupted by DSH's
+		* own scroll/follow handling, and awaiting `scrollend` could then open the pill at a stale position.
+		* Coordinates are recalculated and corrected after layout in the next frame before opening.
+		*/
 		function revealAnnotation(annotation) {
-			const geometry = measureSourceMarker(annotation.range, annotation.source);
-			if (geometry === null) return Promise.resolve();
+			const badgeTop = () => measureSourceMarker(annotation.range, annotation.source)?.badgeTop ?? null;
 			const scroller = findScrollableAncestor(annotation.source);
-			if (scroller !== null) {
-				const rect = scroller.getBoundingClientRect();
-				const top = Math.max(rect.top, 0);
-				const bottom = Math.min(rect.bottom, window.innerHeight);
-				const usable = Math.max(bottom - top, 120);
-				const desiredY = top + Math.min(Math.max(usable * .4, 72), Math.max(72, usable - 96));
-				const delta = geometry.badgeTop - desiredY;
-				if (Math.abs(delta) < 6) return Promise.resolve();
-				scroller.scrollTo({
-					top: scroller.scrollTop + delta,
-					behavior: "smooth"
+			let initialTop = badgeTop();
+			if (initialTop === null) return Promise.resolve();
+			const scrollTarget = (currentBadgeTop) => {
+				if (scroller !== null) {
+					const rect = scroller.getBoundingClientRect();
+					const top = Math.max(rect.top, 0);
+					const bottom = Math.min(rect.bottom, window.innerHeight);
+					const usable = Math.max(bottom - top, 120);
+					const desiredY = top + Math.min(Math.max(usable * .4, 72), Math.max(72, usable - 96));
+					return clamp(scroller.scrollTop + currentBadgeTop - desiredY, 0, scroller.scrollHeight - scroller.clientHeight);
+				}
+				const desiredY = Math.min(Math.max(window.innerHeight * .4, 72), Math.max(72, window.innerHeight - 160));
+				return Math.max(0, window.scrollY + currentBadgeTop - desiredY);
+			};
+			const applyScroll = () => {
+				initialTop = badgeTop();
+				if (initialTop === null) return;
+				const target = scrollTarget(initialTop);
+				if (scroller !== null) scroller.scrollTo({
+					top: target,
+					behavior: "instant"
 				});
-				return waitForScrollEnd(() => scroller.scrollTop);
+				else window.scrollTo({
+					top: target,
+					behavior: "instant"
+				});
+			};
+			const firstTarget = scrollTarget(initialTop);
+			if (scroller !== null) {
+				if (Math.abs(scroller.scrollTop - firstTarget) < 1) return Promise.resolve();
+				scroller.scrollTo({
+					top: firstTarget,
+					behavior: "instant"
+				});
+			} else {
+				if (Math.abs(window.scrollY - firstTarget) < 1) return Promise.resolve();
+				window.scrollTo({
+					top: firstTarget,
+					behavior: "instant"
+				});
 			}
-			const desiredY = Math.min(Math.max(window.innerHeight * .4, 72), Math.max(72, window.innerHeight - 160));
-			const delta = geometry.badgeTop - desiredY;
-			if (Math.abs(delta) < 6) return Promise.resolve();
-			window.scrollTo({
-				top: window.scrollY + delta,
-				behavior: "smooth"
+			return nextFrame().then(() => {
+				const afterLayout = badgeTop();
+				if (afterLayout !== null && Math.abs(scrollTarget(afterLayout) - (scroller !== null ? scroller.scrollTop : window.scrollY)) >= 1) {
+					applyScroll();
+					return nextFrame();
+				}
 			});
-			return waitForScrollEnd(() => window.scrollY);
 		}
 		//#endregion
 		//#region src/client/Overlay.tsx
@@ -1287,7 +1357,10 @@ window.__ModuleLoader__.load({
   top: 0;
   width: 0;
   height: 0;
-  z-index: 20;
+  /* Above normal transcript content, below DSH's sticky transcript chrome (6-7),
+     back-to-bottom control (8) and sticky composer seat (9), so badges that scroll
+     behind the composer are covered by it instead of floating over the input box. */
+  z-index: 5;
   overflow: visible;
   pointer-events: none;
 }
@@ -1497,6 +1570,13 @@ window.__ModuleLoader__.load({
 }
 .dsh-sa-pill:hover .dsh-sa-pill__remove, .dsh-sa-pill__remove:focus-visible { opacity: 1; }
 .dsh-sa-pill__remove:hover { background: var(--dsw-alias-interactive-bg-hover-danger, rgba(242, 90, 90, 0.14)); color: var(--dsw-alias-state-error-primary, #f26a6a); }
+.dsh-sa-tray__error {
+  margin: 0;
+  padding: 2px 4px;
+  color: var(--dsw-alias-state-error-primary, #f26a6a);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
 
 /* Sent annotation cards: replace the ordinary user bubble / quote look with Codex-style feedback cards. */
 .dsh-sa-sent {
@@ -1553,6 +1633,14 @@ window.__ModuleLoader__.load({
 [data-composer-card][data-dsh-sa-empty-send] button[aria-busy]:disabled:not([aria-haspopup]) {
   opacity: 1;
   pointer-events: none;
+}
+/* Attachment fallback: while the native input machine holds the structured draft for one submit,
+   mask the editor text so the JSON block can never become visible in the input box. */
+[data-composer-card][data-dsh-sa-injecting] [data-composer-input="true"],
+[data-composer-card][data-dsh-sa-injecting] [data-composer-input="true"] * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
 }
 .dsh-sa-plus:focus-visible, .dsh-sa-pill__main:focus-visible, .dsh-sa-pill__remove:focus-visible {
   outline: 2px solid var(--dsw-alias-border-selected, #7aaaff);
@@ -1828,6 +1916,13 @@ window.__ModuleLoader__.load({
 						throw new Error(errorMessage(error));
 					}
 					store.removeAfterSend(sessionId, saved.map((item) => item.id));
+				},
+				sendComposer: async (sessionId, text) => {
+					try {
+						await sendText(sessionId, text);
+					} catch (error) {
+						throw new Error(errorMessage(error));
+					}
 				}
 			};
 			ctx.effect(() => {
