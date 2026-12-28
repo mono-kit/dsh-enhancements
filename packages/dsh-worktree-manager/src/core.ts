@@ -2,6 +2,9 @@
  * Core worktree manager operations independent of Cordis and Typert. The Host
  * service wires real DSH services into this core; tests exercise it with real
  * Git repositories and real filesystem locks.
+ *
+ * @upstream-gap worktree-cross-session-inventory
+ * @upstream-gap worktree-placement-reservation
  */
 
 import { stat } from 'node:fs/promises'

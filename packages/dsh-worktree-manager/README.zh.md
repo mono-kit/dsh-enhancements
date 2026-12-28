@@ -12,6 +12,7 @@
 - **面向编排的放置**：把一个空闲且未被预占的工作树预留给一个将要进入的会话；可在同一次调用里记录逻辑父工作树。预占是排他的、带 TTL，阻止其他会话进入和删除工作树；预留会话真正进入时自动转成正常的占用租约。
 - **会话右侧环境摘要行**：当前会话位于受管理工作树内时，显示其状态和备注；点击打开面板并展开对应行。
 - **Agent 工具**：`list_worktrees`、`get_worktree`、`set_worktree_meta`、`remove_worktree`。`list_worktrees` 默认汇总所有已配置工作区，传 `workspaceId` 时只筛选该工作区。Agent 发起的删除还会走 DSH 正常审批流程。
+- **兼容门**：Host 服务与 Client 界面都通过 `@monozx/dsh-compat` 按 `src/compat.manifest.ts` 挂载；必需服务只声明一次，`uiWorkspace` 是可选能力，缺失时面板仍可显示，只是不能打开或新建会话。包的官方缺口记录在 [`upstream-ledger/`](upstream-ledger/)。
 
 ## 安装
 

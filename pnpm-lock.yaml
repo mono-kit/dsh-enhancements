@@ -194,6 +194,9 @@ importers:
       '@deepseek-ai/node-addon-system':
         specifier: ^0.1.2
         version: 0.1.2
+      '@monozx/dsh-compat':
+        specifier: workspace:^
+        version: link:../../libs/dsh-compat
       zod:
         specifier: 4.6.6
         version: 4.6.6

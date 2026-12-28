@@ -1,0 +1,58 @@
+schema: 2
+id: worktree-placement-reservation
+title: 为尚未进入的会话预占已有工作树，并记录逻辑父工作树
+kind: feature-gap
+status: active
+
+targets:
+  - "@deepseek-ai/dsh-experimental-worktree"
+  - "@deepseek-ai/dsh-working-directory"
+verified:
+  "@deepseek-ai/dsh-experimental-worktree": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-working-directory": "0.4.0-rc.1"
+
+gap:
+  - "官方 0.4.0-rc.1 的工作树进入以已有 Agent 为前提：enter(agent, {name}) 移动的是当前调用会话；request(session, from, name) 只用于新会话首轮前创建并进入自己的新工作树。没有 API 把一个已有空闲工作树预留给尚未进入的会话，也没有 TTL、显式释放或阻止其他会话抢先进入的预占语义。"
+  - "官方没有独立于 Git base 的逻辑父工作树归属；官方只记录分支与 base，无法表达“这个工作树是为哪个父工作树/派发任务开的”这一归属关系。"
+  - "官方没有在会话进入时把预占原子转换为占用租约的协议；派发器与删除/其他会话之间缺少可核实的预留状态，无法安全实现 Orca 式的放置与后续清理。"
+
+evidence:
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-experimental-worktree README：ctx.worktrees.create(agent, ...) 与 enter(agent, {name}) 都以 Agent 为调用者；request(session, from, name) 只允许在第一个 turn 前为新会话请求自己的工作树，创建由运行时在首步完成，没有对已有工作树绑定待进入会话的接口。"
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-experimental-worktree README 的错误码与方法清单中没有 reservation、reserve、release 或 logical parent 概念；Git 比较只有 head/baseBranch/ahead/behind/merged 等分支关系。"
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-working-directory README 只描述工作目录选择、访问校验与当前目录发布，不包含工作树预留或放置状态。"
+
+code:
+  - "src/core.ts"
+  - "src/leases.ts"
+  - "src/meta.ts"
+  - "src/types.ts"
+  - "src/service.ts"
+  - "src/client/Panel.tsx"
+
+tests:
+  - "tests/orchestration.spec.ts"
+  - "tests/service.spec.ts"
+  - "tests/client-surfaces.client.spec.tsx"
+
+assumptions:
+  - "0.4.0-rc.1 的 working-directory/access 监听器能让本包在进入匹配预占的会话时消费预留，并在其他会话进入时拒绝目录切换。"
+
+probe:
+  mode: manual
+  detail: "通过 ctx.worktreeManager.place({ path, owner, label, sessionId, ttlMs, parentPath }) 为一个尚未进入的会话预占空闲工作树：确认库存行显示预留、其他会话进入得到 worktree-manager/reserved、删除被阻塞、预留会话进入后自动转为占用租约并出现在 holders 中、到期后自动失效、显式释放幂等。再验证 parentPath 独立于 Git base 设置/清除并显示。若官方工作树运行时或工作目录服务提供同等的预留/放置与父归属能力，按 ux.retireBar 复核后决定是否删除本实现。"
+
+ux:
+  value:
+    - "派发插件能在 Worker 会话真正进入前独占预占一个空闲工作树，预占期间阻止其他会话进入和删除，Worker 进入时自动转为占用"
+    - "预占可带 TTL 自动失效、显式释放幂等并按 id/owner 校验；面板与工具可看到预留者、到期时间和逻辑父工作树，而无需操作 Git 状态"
+  retireBar:
+    - "官方工作树运行时提供同等原子性的已有工作树放置：可绑定尚未进入的会话、带 TTL 与幂等释放、阻止其他会话进入与删除、进入时自动转换为占用租约，并可记录独立于 Git base 的逻辑父归属与展示"
+
+officialCoverage: missing
+decision: keep
+keepReason: "0.4.0-rc.1 官方的工作树 request 只能为新会话创建自己的工作树，enter 只能移动已有 Agent，不提供对已有空闲工作树的预留、TTL、跨会话互斥和逻辑父归属；Orca 式 Worker 派发缺少这些能力就无法安全复用工作树。"
+recheckWhen: "DSH 的工作树运行时或 working-directory 在 0.4 线之后的版本加入对已有工作树的会话级预留/放置、TTL 或等价的原子占用转换与逻辑父归属后，按 probe 在受支持的 0.4 基线上复核 retireBar。"
+
+retireWhen:
+  - "官方能把已有空闲工作树预留给一个尚未进入的会话，并提供 TTL/释放、阻止其他会话进入与删除、进入时自动转为占用"
+  - "官方提供独立于 Git base 的逻辑父工作树归属，并在面板或公开 API 中可读"

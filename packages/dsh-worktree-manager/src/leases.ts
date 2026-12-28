@@ -15,6 +15,9 @@
  * not entered yet: under the gate it excludes other reservations and live
  * holders, blocks removal, rejects entries by other Sessions, and is consumed
  * when its own Session acquires the holder.
+ *
+ * @upstream-gap worktree-occupancy-lease
+ * @upstream-gap worktree-placement-reservation
  */
 
 import { createHash, randomUUID } from 'node:crypto'

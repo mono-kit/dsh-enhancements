@@ -48,7 +48,9 @@
     "README.md",
     "README.zh.md",
     "docs",
-    "support.json"
+    "support.json",
+    "upstream-ledger",
+    "upstream-pins.json"
   ],
   "scripts": {
     "build": "tsdown --config tsdown.config.ts && tsdown --config tsdown.client.config.ts",
@@ -75,6 +77,7 @@
   },
   "dependencies": {
     "@deepseek-ai/node-addon-system": "^0.1.2",
+    "@monozx/dsh-compat": "workspace:^",
     "zod": "4.6.6"
   },
   "peerDependencies": {

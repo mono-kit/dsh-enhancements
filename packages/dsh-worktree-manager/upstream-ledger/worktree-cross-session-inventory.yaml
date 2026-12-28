@@ -1,0 +1,59 @@
+schema: 2
+id: worktree-cross-session-inventory
+title: 跨会话工作树库存、风险与保留分支的安全删除
+kind: feature-gap
+status: active
+
+targets:
+  - "@deepseek-ai/dsh-experimental-worktree"
+  - "@deepseek-ai/dsh-client-ui-worktree"
+verified:
+  "@deepseek-ai/dsh-experimental-worktree": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-client-ui-worktree": "0.4.0-rc.1"
+
+gap:
+  - "官方 0.4.0-rc.1 的工作树运行时只围绕当前会话做 create、enter、exit、restore 和归档清理，没有跨会话、跨工作区的库存、未提交改动与领先/落后风险，也没有通用的手动删除入口。"
+  - "官方工作树界面只提供新建会话时的工作树选项、创建卡片和归档保留开关；用户无法在一个面板里查看所有工作树、标注状态/备注、定位关联会话并保留分支地安全删除。"
+  - "官方归档清理只处理满足条件的自建 checkout，其他情况保留，且不提供删除前的脏改动勾选确认、占用阻塞反馈或缺失登记清理界面。"
+
+evidence:
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-experimental-worktree README 的 Use this package 列出的公开方法只有 create、enter、exit、restore、request、cancel、sessionState、checkMissing、restoreMissing、continueInProject 等会话级操作；删除只发生在 Workspace 归档 Session 时的后台清理，不暴露 list/remove API。"
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-client-ui-worktree README 描述的界面只有新建会话的工作树选项、创建卡片和 Plugins 页 worktree 行上的 retainOnArchive 开关，没有全局库存面板或会话环境摘要行。"
+  - "官方 0.4.0-rc.1 的归档清理只删除无未提交改动、无锁、未分离 HEAD 且分支匹配的自建 checkout，不报告 ahead/behind、关联会话或用户状态。"
+
+code:
+  - "src/core.ts"
+  - "src/git.ts"
+  - "src/meta.ts"
+  - "src/service.ts"
+  - "src/client/Panel.tsx"
+  - "src/client/EnvironmentRow.tsx"
+
+tests:
+  - "tests/worktree-manager.spec.ts"
+  - "tests/service.spec.ts"
+  - "tests/client-surfaces.client.spec.tsx"
+
+assumptions:
+  - "官方工作树的会话级创建/进入/退出/恢复继续由 DSH 运行时负责，本包只读取 Git 登记与 Session 记录，不复制或改写它们的日志。"
+
+probe:
+  mode: manual
+  detail: "在受支持的 DSH 基线中打开 Worktrees 面板，确认能同时列出多个会话创建的工作树、显示改动/领先落后/关联会话与状态备注，并能保留分支地删除干净或经确认的脏工作树、清理缺失登记。若官方提供同等或更近入口的全景库存、风险与安全删除管理，按 ux.retireBar 逐项复核后决定是否退役。"
+
+ux:
+  value:
+    - "不打开各个会话，就能在左侧 Worktrees 面板看到所有已配置工作区的工作树、未提交改动、相对主分支的领先/落后、关联会话和人工状态/备注"
+    - "有会话正在使用工作树时明确阻塞删除并指出来源；有未提交改动时必须显式确认；缺失目录只清理登记；分支与提交始终保留"
+  retireBar:
+    - "官方在同一处提供跨会话、跨工作区的工作树库存与同等风险信息（未提交改动、领先/落后、关联会话、状态/备注），并以不弱于本增强的安全闸门支持保留分支的手动删除与缺失登记清理"
+    - "官方入口不要求逐个打开会话，且删除前对活会话占用、脏改动确认和缺失登记给出同等清晰的反馈"
+
+officialCoverage: missing
+decision: keep
+keepReason: "0.4.0-rc.1 官方只有会话级工作树生命周期和归档清理，没有跨会话库存、人工标注与通用的安全删除；移除本包会丢失这些日常管理与清理能力。"
+recheckWhen: "DSH 工作树运行时或官方工作树界面在 0.4 线之后的版本加入跨会话工作树清单、风险汇总、状态备注或通用的保留分支删除/缺失登记清理后，按 probe 在受支持的 0.4 基线上复核 retireBar。"
+
+retireWhen:
+  - "官方在同一个或更近的入口提供跨会话、跨工作区的工作树库存、未提交改动与领先/落后、关联会话和状态备注"
+  - "官方提供保留分支的手动删除与缺失登记清理，并保留占用阻塞、脏改动显式确认和迁移反馈"

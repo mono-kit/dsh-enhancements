@@ -4,6 +4,12 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 
 ## [Unreleased]
 
+- Mount the Host service and Client UI through `@monozx/dsh-compat` from a
+  generated compat manifest; `uiWorkspace` is optional so the panel degrades
+  without session navigation instead of failing to load.
+- Add three package-owned upstream ledger entries with explicit 0.4.0-rc.1
+  pins: cross-session inventory and guarded removal, occupancy leases, and
+  placement reservations with logical parent ownership.
 - Let repository group titles disappear normally when a filter has no matches,
   but reserve the title slot (an 18px line plus its 6px gap) above the empty
   state card. The card then starts at the same vertical position as the list

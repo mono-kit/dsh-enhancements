@@ -32,6 +32,11 @@ logical parent ownership.
   `remove_worktree`. `list_worktrees` covers every configured workspace by
   default; passing `workspaceId` filters it to one workspace. Agent-initiated
   removal additionally asks through DSH's normal approval channel.
+- **Compatibility gate**: the Host service and Client UI mount through
+  `@monozx/dsh-compat` from `src/compat.manifest.ts`. Required services are
+  declared once; `uiWorkspace` is optional, so the panel still loads without
+  open-session/start-session shortcuts. The package's upstream gaps are tracked
+  in [`upstream-ledger/`](upstream-ledger/).
 
 ## Install
 

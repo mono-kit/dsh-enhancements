@@ -8,6 +8,484 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as setTimeout$1 } from "node:timers/promises";
 import { tryLockExclusive } from "@deepseek-ai/node-addon-system/flock";
 import { watch } from "node:fs";
+//#region ../../libs/dsh-compat/lib/runtime-checks.js
+/**
+* Convert an unknown thrown value to a concise message.
+* @param error - the thrown value.
+* @returns its message, or a stringified fallback.
+*/
+function errorMessage$2(error) {
+	if (error instanceof Error) return error.message || error.name;
+	const text = String(error);
+	return text.length > 0 ? text : "unknown error";
+}
+/**
+* Return the method names missing from an API object.
+* @param target - value expected to carry functions.
+* @param methods - required method names.
+* @returns the names that are absent or are not functions.
+*/
+function missingMethods(target, methods) {
+	if (target === null || typeof target !== "object" && typeof target !== "function") return [...methods];
+	return methods.filter((name) => typeof target[name] !== "function");
+}
+/**
+* Build a check that verifies a set of required methods on one object.
+* @param label - object name used in the failure reason.
+* @param target - value expected to carry the methods.
+* @param methods - required method names.
+* @returns a check returning true or a reason naming the missing methods.
+*/
+function methodsCheck(label, target, methods) {
+	return () => {
+		const missing = missingMethods(target, methods);
+		return missing.length === 0 ? true : `${label} is missing methods: ${missing.join(", ")}`;
+	};
+}
+//#endregion
+//#region ../../libs/dsh-compat/lib/index.js
+/**
+* Transparent DSH API compatibility wrappers.
+*
+* A wrapped Context keeps the DSH API shape: feature code still reads
+* `ctx.sessionTitle`, calls `ctx.shortcuts.edit(...)`, and uses `ctx.get()`
+* exactly as it would with the real Context. The wrapper only validates the
+* runtime surfaces it knows about before a `ctx.inject(...)` callback runs and
+* filters optional Remote namespaces that no longer satisfy their contract.
+*/
+/**
+* Runtime surfaces this wrapper knows how to validate. The check mirrors the
+* methods the current plugins actually call; it never compares DSH versions.
+*/
+function sessionTitleCheck(value) {
+	const methods = methodsCheck("sessionTitle", value, [
+		"get",
+		"refresh",
+		"rename"
+	])();
+	if (methods !== true) return methods;
+	if (value === null || typeof value !== "object") return "service is missing";
+	if (!("registration" in value)) return "SessionTitleService provider registration is not recognized: the registration field is absent";
+	const registration = value.registration;
+	if (registration === void 0) return true;
+	if (registration === null || typeof registration !== "object") return "SessionTitleService provider registration is not recognized: registration is neither undefined nor an object";
+	const record = registration;
+	if (record.closing === true) return true;
+	if (record.closing !== void 0 && record.closing !== false) return "SessionTitleService provider registration is not recognized: registration.closing has an unexpected type";
+	const provider = record.provider;
+	if (provider === null || typeof provider !== "object") return "SessionTitleService provider registration is not recognized: registration.provider has an unexpected shape";
+	const candidate = provider;
+	if (typeof candidate.id !== "string" || candidate.id.length === 0 || candidate.automatic !== "first-prompt" && candidate.automatic !== "all-prompts" || typeof candidate.generate !== "function") return "SessionTitleService provider registration is not recognized: registration.provider has an unexpected shape";
+	return true;
+}
+function snapshotListCheck(label, value) {
+	if (value === null || typeof value !== "object" && typeof value !== "function") return "service is missing";
+	return methodsCheck(`${label}.list`, value.list, ["getSnapshot", "subscribe"])();
+}
+function sidebarRightCheck(value) {
+	if (value === null || typeof value !== "object" && typeof value !== "function") return "service is missing";
+	return methodsCheck("sidebarRight.openTabs", value.openTabs, ["getSnapshot", "subscribe"])();
+}
+function resolveCapability(ctx, path) {
+	const parts = path.split(".");
+	if (parts.some((part) => part.length === 0)) return {
+		found: false,
+		value: void 0
+	};
+	for (let count = parts.length; count >= 1; count -= 1) {
+		let current = readServiceSafely(ctx, parts.slice(0, count).join("."));
+		if (current === null || current === void 0) continue;
+		let complete = true;
+		for (const part of parts.slice(count)) {
+			if (typeof current !== "object" && typeof current !== "function") {
+				complete = false;
+				break;
+			}
+			try {
+				current = current[part];
+			} catch {
+				complete = false;
+				break;
+			}
+			if (current === null || current === void 0) {
+				complete = false;
+				break;
+			}
+		}
+		if (complete) return {
+			found: true,
+			value: current
+		};
+	}
+	return {
+		found: false,
+		value: void 0
+	};
+}
+function checkCapabilityGroup(ctx, shapes, optional) {
+	if (shapes === void 0) return true;
+	for (const [path, methods] of Object.entries(shapes)) {
+		const resolved = resolveCapability(ctx, path);
+		if (!resolved.found) {
+			if (optional) continue;
+			return `${path}: required capability is missing`;
+		}
+		const value = resolved.value;
+		if (value === null || typeof value !== "object" && typeof value !== "function") return `${path}: ${optional ? "optional" : "required"} capability has an unexpected shape`;
+		for (const method of methods) {
+			const member = value[method];
+			if (member === void 0) {
+				if (optional) continue;
+				return `${path}.${method}: required method is missing`;
+			}
+			if (typeof member !== "function") return `${path}.${method}: ${optional ? "optional" : "required"} method is not a function`;
+		}
+	}
+	return true;
+}
+function checkCapabilities(ctx, capabilities) {
+	if (capabilities === void 0) return true;
+	const required = checkCapabilityGroup(ctx, capabilities.required, false);
+	if (required !== true) return required;
+	return checkCapabilityGroup(ctx, capabilities.optional, true);
+}
+function modulesCheck(value) {
+	if (value === null || typeof value !== "object") return "service is missing";
+	const manifest = value.manifest;
+	return manifest !== null && typeof manifest === "object" ? true : "manifest is missing";
+}
+const checks = /* @__PURE__ */ new Map([
+	["sessionTitle", sessionTitleCheck],
+	["slots", (value) => methodsCheck("slots", value, ["inject", "register"])()],
+	["locale", (value) => methodsCheck("locale", value, ["register", "bind"])()],
+	["layout", (value) => methodsCheck("layout", value, ["selectPanel", "beginNavigation"])()],
+	["uiWorkspace", (value) => methodsCheck("uiWorkspace", value, ["openSession"])()],
+	["shortcuts", (value) => methodsCheck("shortcuts", value, ["edit", "describeBinding"])()],
+	["sidebarRightTabs", (value) => methodsCheck("sidebarRightTabs", value, ["register"])()],
+	["remote", (value) => methodsCheck("remote", value, ["$on"])()],
+	["remote:session", (value) => methodsCheck("session", value, ["rename"])()],
+	["sessions", (value) => snapshotListCheck("sessions", value)],
+	["workspaces", (value) => snapshotListCheck("workspaces", value)],
+	["sidebarRight", sidebarRightCheck],
+	["contextMenus", (value) => methodsCheck("contextMenus", value, ["resolve"])()],
+	["remote:pluginManager", (value) => methodsCheck("pluginManager", value, [
+		"listBundles",
+		"installBundle",
+		"updateBundle",
+		"setBundleEnabled",
+		"removeBundle"
+	])()],
+	["remote:sidechat", (value) => methodsCheck("sidechat", value, ["archiveUnused", "fork"])()],
+	["pluginNavigation", (value) => methodsCheck("pluginNavigation", value, ["openBundle"])()],
+	["modules", modulesCheck]
+]);
+for (const [name, check] of [...checks]) if (name.startsWith("remote:")) checks.set(name.replace(":", "."), check);
+const wrappers = /* @__PURE__ */ new WeakMap();
+const wrapped = /* @__PURE__ */ new WeakSet();
+const raws = /* @__PURE__ */ new WeakMap();
+/** Validate one adapted service value. */
+function checkSurface(name, value) {
+	const check = checks.get(name);
+	if (check === void 0) return true;
+	try {
+		const result = check(value);
+		if (result === true) return true;
+		return typeof result === "string" && result.trim().length > 0 ? result : "required API is unavailable";
+	} catch (error) {
+		return errorMessage$2(error);
+	}
+}
+/** Log a skip once per Cordis injection attempt without letting logging break the plugin. */
+function logSkipped(ctx, name, reason) {
+	try {
+		(ctx?.logger)?.warn?.(`dsh-compat: feature skipped because ${name} is unavailable: ${reason}`);
+	} catch {}
+}
+/**
+* Wrap a DSH Context without changing its API shape.
+*
+* The wrapper intercepts only the pieces needed for compatibility:
+* - `ctx.inject(deps, callback)` validates adapted services before invoking the
+*   callback, so a feature does not mount when its required shape changed. The
+*   callback receives a wrapped Context, including contexts created below it.
+* - `ctx.get(name)` returns `undefined` for an adapted Remote namespace that is
+*   missing required methods, letting optional features degrade as if absent.
+* - Every other property/method is delegated to the original Context, with
+*   functions bound to the original so Cordis internals keep working.
+*
+* @param ctx - original DSH Context (or a test stand-in with the same shape).
+* @returns a wrapped Context with the same type.
+*/
+function wrapDshContext(ctx) {
+	if (ctx === null || typeof ctx !== "object" && typeof ctx !== "function") return ctx;
+	if (wrapped.has(ctx)) return ctx;
+	const existing = wrappers.get(ctx);
+	if (existing !== void 0) return existing;
+	const raw = ctx;
+	const rawGet = typeof raw.get === "function" ? raw.get.bind(ctx) : void 0;
+	const rawInject = typeof raw.inject === "function" ? raw.inject.bind(ctx) : void 0;
+	const get = (name) => {
+		if (rawGet === void 0) return void 0;
+		const value = rawGet(name);
+		if (typeof name === "string" && checks.has(name) && checkSurface(name, value) !== true) return void 0;
+		return value;
+	};
+	const inject = (deps, callback) => {
+		if (rawInject === void 0) throw new TypeError("dsh-compat: the wrapped context has no inject()");
+		return rawInject(deps, (child, ...args) => {
+			const names = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+			for (const name of names) {
+				if (typeof name !== "string" || !checks.has(name)) continue;
+				const result = checkSurface(name, (child !== null && typeof child === "object" && typeof child.get === "function" ? child.get.bind(child) : (service) => Reflect.get(child, service, child))(name));
+				if (result !== true) {
+					logSkipped(child, name, result);
+					return;
+				}
+			}
+			return callback(wrapDshContext(child), ...args);
+		});
+	};
+	const proxy = new Proxy(ctx, {
+		get(target, property) {
+			if (property === "get" && rawGet !== void 0) return get;
+			if (property === "inject" && rawInject !== void 0) return inject;
+			const value = Reflect.get(target, property, target);
+			return typeof value === "function" ? value.bind(target) : value;
+		},
+		set(target, property, value) {
+			return Reflect.set(target, property, value, target);
+		}
+	});
+	wrapped.add(proxy);
+	wrappers.set(ctx, proxy);
+	raws.set(proxy, ctx);
+	return proxy;
+}
+/**
+* Declare one feature per independently degradable behavior.
+*
+* The object is read by {@link runCompat}; business modules stay unaware of it.
+*/
+function defineCompat(definition) {
+	return definition;
+}
+function rawOf(value) {
+	if (value !== null && (typeof value === "object" || typeof value === "function")) return raws.get(value) ?? value;
+	return value;
+}
+function readService(ctx, name) {
+	const get = ctx.get;
+	if (typeof get === "function") return get.call(ctx, name);
+	return ctx[name];
+}
+/** Read a service or a service-key prefix without letting a virtual-property access throw. */
+function readServiceSafely(ctx, name) {
+	try {
+		return readService(ctx, name);
+	} catch {
+		return;
+	}
+}
+function featureRequirements(feature) {
+	return feature.requires ?? [];
+}
+function checkRequirements(ctx, requires, capabilities) {
+	for (const name of requires) {
+		const value = readService(ctx, name);
+		if (value === void 0 || value === null) return `${name}: service is missing`;
+		const result = checkSurface(name, value);
+		if (result !== true) return `${name}: ${result}`;
+	}
+	const capability = checkCapabilities(ctx, capabilities);
+	if (capability !== true) return capability;
+}
+function logCompat(ctx, message) {
+	try {
+		ctx.logger?.warn?.(message);
+	} catch {}
+}
+function invokeHook(hook, event) {
+	if (hook === void 0) return;
+	try {
+		hook(event);
+	} catch (error) {}
+}
+/**
+* Mount each declared feature in its own Cordis child Fiber, preflight its
+* required DSH API shape, and run per-feature fallback/hooks on failure.
+*
+* The gate keeps a reference to each feature Fiber; this is what allows a
+* later compatibility failure (or plugin disposal) to remove that feature's
+* slots, listeners and timers without any feature-specific cleanup code.
+*
+* @param ctx - DSH plugin Context (wrapped or raw).
+* @param compat - declaration returned by {@link defineCompat}.
+* @returns a disposer for all feature scopes; Cordis also owns them as children.
+*/
+function runCompat(ctx, compat, options = {}) {
+	const rawCtx = rawOf(ctx);
+	const injectRaw = rawCtx.inject;
+	if (typeof injectRaw !== "function") throw new TypeError("dsh-compat: the context does not expose inject()");
+	const inject = injectRaw.bind(rawCtx);
+	const fibers = [];
+	const entries = Object.entries(compat.features);
+	const status = options.status;
+	const missingOf = (requires) => requires.filter((name) => {
+		try {
+			const value = readService(rawCtx, name);
+			return value === void 0 || value === null;
+		} catch {
+			return true;
+		}
+	});
+	if (status !== void 0) for (const [id, feature] of entries) {
+		const requires = featureRequirements(feature);
+		status.update(id, {
+			phase: "pending",
+			policy: feature.policy ?? "optional",
+			requires: [...requires],
+			missing: [...missingOf(requires)],
+			reason: void 0
+		});
+	}
+	const sameNames = (left, right) => left.length === right.length && left.every((name, index) => name === right[index]);
+	const refreshMissing = () => {
+		if (status === void 0) return;
+		for (const entry of [...status.getSnapshot()]) {
+			if (entry.phase !== "pending" && entry.phase !== "active") continue;
+			const missing = missingOf(entry.requires);
+			const phase = entry.phase === "active" && missing.length > 0 ? "pending" : entry.phase;
+			if (phase === entry.phase && sameNames(entry.missing, missing)) continue;
+			status.update(entry.feature, {
+				phase,
+				missing: [...missing]
+			});
+		}
+	};
+	let offService;
+	if (status !== void 0 && typeof rawCtx.on === "function") try {
+		const off = rawCtx.on("internal/service", () => {
+			refreshMissing();
+		});
+		if (typeof off === "function") offService = off;
+	} catch {}
+	const reportDisabled = (id, feature, reason, rawChild) => {
+		status?.update(id, {
+			phase: "disabled",
+			missing: [],
+			reason
+		});
+		const event = {
+			feature: id,
+			reason
+		};
+		if (feature.onDisabled !== void 0) invokeHook(feature.onDisabled, event);
+		else logCompat(rawChild, `dsh-compat: ${id} disabled: ${reason}`);
+	};
+	const tryFallback = (id, feature, reason, child, rawChild) => {
+		if (feature.fallback === void 0) return false;
+		try {
+			feature.fallback(child);
+		} catch (error) {
+			reportDisabled(id, feature, `${reason}; fallback failed: ${errorMessage$2(error)}`, rawChild);
+			return false;
+		}
+		const event = {
+			feature: id,
+			reason: `primary unavailable: ${reason}; fallback active`
+		};
+		status?.update(id, {
+			phase: "fallback",
+			missing: [],
+			reason: event.reason
+		});
+		if (feature.onWarning !== void 0) invokeHook(feature.onWarning, event);
+		else logCompat(rawChild, `dsh-compat: ${id} using fallback: ${reason}`);
+		return true;
+	};
+	const mountFeatures = () => {
+		for (const [id, feature] of entries) {
+			const requires = featureRequirements(feature);
+			let fiber;
+			const disposeFiber = () => {
+				queueMicrotask(() => {
+					try {
+						fiber?.dispose?.();
+					} catch {}
+				});
+			};
+			fiber = inject(requires, (rawChild) => {
+				const childRaw = rawOf(rawChild);
+				const reason = checkRequirements(childRaw, requires, feature.capabilities);
+				const child = wrapDshContext(rawChild);
+				if (reason !== void 0) {
+					if (tryFallback(id, feature, reason, child, childRaw)) return void 0;
+					reportDisabled(id, feature, reason, childRaw);
+					return;
+				}
+				try {
+					const result = feature.mount(child);
+					if (result !== null && (typeof result === "object" || typeof result === "function") && "then" in result) Promise.resolve(result).then(() => {
+						status?.update(id, {
+							phase: "active",
+							missing: [],
+							reason: void 0
+						});
+					}, (error) => {
+						reportDisabled(id, feature, `mount failed: ${errorMessage$2(error)}`, childRaw);
+						disposeFiber();
+					});
+					else status?.update(id, {
+						phase: "active",
+						missing: [],
+						reason: void 0
+					});
+					return result;
+				} catch (error) {
+					reportDisabled(id, feature, `mount failed: ${errorMessage$2(error)}`, childRaw);
+					disposeFiber();
+					return;
+				}
+			});
+			if (fiber !== void 0) fibers.push(fiber);
+		}
+	};
+	const cores = entries.filter(([, feature]) => feature.policy === "core");
+	if (cores.length === 0) mountFeatures();
+	else {
+		const coreFiber = inject([...new Set(cores.flatMap(([, feature]) => featureRequirements(feature)))], (rawCoreCtx) => {
+			const coreRaw = rawOf(rawCoreCtx);
+			for (const [id, feature] of cores) {
+				const reason = checkRequirements(coreRaw, featureRequirements(feature), feature.capabilities);
+				if (reason !== void 0) {
+					status?.update(id, {
+						phase: "disabled",
+						missing: [],
+						reason
+					});
+					const event = {
+						feature: id,
+						reason
+					};
+					if (compat.onBlocked !== void 0) invokeHook(compat.onBlocked, event);
+					else logCompat(coreRaw, `dsh-compat: plugin blocked by core feature ${id}: ${reason}`);
+					return;
+				}
+			}
+			mountFeatures();
+		});
+		if (coreFiber !== void 0) fibers.push(coreFiber);
+	}
+	return () => {
+		try {
+			offService?.();
+		} catch {}
+		for (const fiber of fibers.splice(0)) try {
+			fiber.dispose?.();
+		} catch {}
+	};
+}
+//#endregion
 //#region src/errors.ts
 /** Stable domain error shared by the Host service, HTTP routes and tools. */
 var WorktreeManagerError = class extends Error {
@@ -351,6 +829,9 @@ function errorMessage$1(error) {
 * Core worktree manager operations independent of Cordis and Typert. The Host
 * service wires real DSH services into this core; tests exercise it with real
 * Git repositories and real filesystem locks.
+*
+* @upstream-gap worktree-cross-session-inventory
+* @upstream-gap worktree-placement-reservation
 */
 /**
 * Inventory, metadata, session lookup and guarded removal.
@@ -923,6 +1404,9 @@ function errorMessage(error) {
 * not entered yet: under the gate it excludes other reservations and live
 * holders, blocks removal, rejects entries by other Sessions, and is consumed
 * when its own Session acquires the holder.
+*
+* @upstream-gap worktree-occupancy-lease
+* @upstream-gap worktree-placement-reservation
 */
 /** Default lifetime of a reservation before an abandoned dispatch lets it lapse. */
 const DEFAULT_RESERVATION_TTL_MS = 3e5;
@@ -2527,4 +3011,49 @@ function respondJson(res, status, payload) {
 	res.end(text);
 }
 //#endregion
-export { DEFAULT_RESERVATION_TTL_MS, LeaseCoordinator, MAX_RESERVATION_TTL_MS, WorktreeManagerCore, WorktreeManagerError, WorktreeManagerService, WorktreeManagerService as default, defaultStateDirectory, findLinkedWorktreeRoot, isWithin };
+//#region src/mount.ts
+/**
+* Register the worktree manager service on the plugin context.
+* @compat-feature worktree-manager-host
+*/
+function mountWorktreeManagerHost(ctx) {
+	ctx.plugin(WorktreeManagerService);
+}
+//#endregion
+//#region src/compat.host.ts
+const compat = defineCompat({ features: { "worktree-manager-host": {
+	policy: "optional",
+	mount: mountWorktreeManagerHost,
+	requires: [
+		"tools",
+		"workspaceRegistry",
+		"sessionQuery",
+		"workingDirectory",
+		"fs"
+	],
+	capabilities: { "required": {
+		"tools": ["register"],
+		"workspaceRegistry": ["list"],
+		"sessionQuery": [
+			"listSessions",
+			"observeSession",
+			"readTitleSnapshots"
+		],
+		"workingDirectory": ["get", "host"],
+		"fs": ["resolve", "processPath"]
+	} }
+} } });
+//#endregion
+//#region src/index.ts
+/** Mount the Host half through the compatibility gate. */
+function apply$1(ctx) {
+	return runCompat(ctx, compat);
+}
+//#endregion
+//#region .cache/dsh-compat-entry/host/index.ts
+function apply(ctx, config) {
+	if (typeof apply$1 !== "function") throw new TypeError("dsh-compat: plugin entry has no named apply export");
+	return apply$1(wrapDshContext(ctx), config);
+}
+//#endregion
+export { DEFAULT_RESERVATION_TTL_MS, LeaseCoordinator, MAX_RESERVATION_TTL_MS, WorktreeManagerCore, WorktreeManagerError, WorktreeManagerService, apply, defaultStateDirectory, findLinkedWorktreeRoot, isWithin };

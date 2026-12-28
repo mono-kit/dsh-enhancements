@@ -5,6 +5,7 @@ import { dismissNoticeIfPresent, prepareRepositories } from './helpers.mjs'
 export default {
   id: 'worktree-manager',
   feature: 'worktree manager',
+  covers: ['worktree-manager-host', 'worktree-manager-ui'],
   timeoutMs: 180000,
   async run({ page, dshHome, screenshot, note }) {
     await dismissNoticeIfPresent(page)

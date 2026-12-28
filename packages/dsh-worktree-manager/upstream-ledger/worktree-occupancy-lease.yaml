@@ -1,0 +1,55 @@
+schema: 2
+id: worktree-occupancy-lease
+title: 工作树占用租约与 gate 锁，阻止删除正在使用的工作树
+kind: workaround
+status: active
+
+targets:
+  - "@deepseek-ai/dsh-working-directory"
+  - "@deepseek-ai/dsh-experimental-worktree"
+verified:
+  "@deepseek-ai/dsh-working-directory": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-experimental-worktree": "0.4.0-rc.1"
+
+gap:
+  - "官方 0.4.0-rc.1 的 working-directory/access 只串行化单次目录切换并允许插件等待或拒绝，不维护跨会话、跨进程的工作树占用租约；官方工作树运行时也不向其他会话或删除方发布“某个工作树正在被谁使用”。"
+  - "官方归档清理只在归档时检查自建 checkout 并删除，不能保护通过本包或用户手动删除的任意工作树；需要一套与删除方共享的互斥协议，在目录提交前取得占用、删除期间阻塞新进入并在存在活跃占用时拒绝删除。"
+  - "DSH 依赖的原生 flock 绑定（@deepseek-ai/node-addon-system/flock 0.1.2）只提供非阻塞独占锁，因此本包用每会话 holder + 每工作树 gate 的独占锁协议实现等价保护，而不是依赖官方不存在的共享锁。"
+
+evidence:
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-working-directory README 说明 working-directory/access 监听器可以在目录选择提交前等待或拒绝，但工作目录服务自身只记录与发布当前目录，没有工作树占用租约或持有者查询。"
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-experimental-worktree README 的归档清理在路径锁内复查未归档 Session 与脏改动后调用非 force 的 git worktree remove；其路径锁只在清理流程内部使用，不是向任意删除方/进入方开放的跨会话协议，也不公开持有者。"
+
+code:
+  - "src/leases.ts"
+  - "src/access.ts"
+
+tests:
+  - "tests/worktree-manager.spec.ts"
+  - "tests/orchestration.spec.ts"
+
+assumptions:
+  - "0.4.0-rc.1 的 working-directory/access 是 waterfall 事件，带 agent、path、signal，并允许监听器在 next() 之前阻塞或拒绝目录提交。"
+  - "原生锁由 @deepseek-ai/node-addon-system/flock 的 tryLockExclusive 提供；仅 macOS/Linux 支持，Windows 明确返回 lease-unsupported。"
+
+probe:
+  mode: manual
+  detail: "在一个会话的工作目录位于链接工作树时打开 Worktrees 面板，确认该工作树显示使用中且无法删除；离开该会话目录后可以删除。并发验证第二个会话进入被预占的工作树被拒绝、删除与进入通过 gate 串行化。若官方工作树生命周期内建跨会话/跨进程占用保护并阻止删除与进入冲突，按 ux.retireBar 复核后决定是否删除本包的锁协议。"
+
+ux:
+  value:
+    - "有会话正工作在工作树里时，面板明确显示占用者并拒绝删除，避免删掉正在被使用的目录"
+    - "目录切换与删除串行化：进入前取得占用，删除期间不被新会话闯入；失败或崩溃后不会留下永久锁，陈旧占用会被回收"
+    - "占用探测不可用（非 POSIX 平台）时明确报错，而不是降级为看似安全"
+  retireBar:
+    - "官方工作树运行时为每个已登记工作树提供跨会话、跨进程的占用状态与持有者查询，并在存在活跃会话时阻止任何通用删除或进入冲突"
+    - "官方占用状态在崩溃后自动释放、可区分陈旧占用，且面板或公开 API 能给出与本包同等清晰的占用者与阻塞反馈"
+
+officialCoverage: missing
+decision: keep
+keepReason: "0.4.0-rc.1 官方没有面向工作树删除方与其他会话的占用租约或持有者查询；只靠官方归档清理的路径锁无法保护本包提供的跨会话手动删除，也无法阻止删除正在使用的目录。"
+recheckWhen: "DSH 的 working-directory 或工作树运行时在 0.4 线之后的版本加入工作树占用查询、跨会话/跨进程互斥或通用删除入口后，按 probe 在受支持的 0.4 基线上复核 retireBar。"
+
+retireWhen:
+  - "官方为工作树提供跨会话、跨进程的占用租约或等价互斥，并能在存在活跃会话时阻止通用删除与新进入"
+  - "官方公开占用者查询与陈旧占用回收，且本包不再需要自维护 holder/gate 锁文件"

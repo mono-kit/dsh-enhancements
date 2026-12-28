@@ -4,6 +4,7 @@
  */
 import { defineConfig } from 'tsdown'
 import type { TsdownPlugin } from 'tsdown'
+import { wrappedEntry } from '@monozx/dsh-compat/build'
 
 const ID = '@monozx/dsh-worktree-manager'
 
@@ -21,7 +22,7 @@ function moduleLoader(id: string): TsdownPlugin {
 }
 
 export default defineConfig({
-  entry: { client: 'src/client/index.tsx' },
+  entry: { client: wrappedEntry('src/client/index.tsx', { target: 'client', root: import.meta.dirname }) },
   outDir: 'lib',
   format: ['cjs'],
   platform: 'browser',
@@ -30,6 +31,7 @@ export default defineConfig({
   sourcemap: false,
   outExtensions: () => ({ js: '.js' }),
   deps: {
+    alwaysBundle: ['@monozx/dsh-compat'],
     neverBundle: [/^react(\/|$)/, /^react-dom(\/|$)/],
   },
   plugins: [moduleLoader(ID)],
