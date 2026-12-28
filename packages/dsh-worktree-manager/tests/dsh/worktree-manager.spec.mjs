@@ -36,35 +36,39 @@ export default {
       }
     }
     const contentGeometry = () => page.evaluate(() => {
-      const title = document.querySelector('.wtm-panel .wtm-group-title')
-      const card = title?.nextElementSibling
-      if (!title || !card) return null
+      const panel = document.querySelector('.wtm-panel')
+      const title = panel?.querySelector('.wtm-group-title')
+      const card = panel?.querySelector('.wtm-groups .wtm-list, .wtm-empty')
+      if (!panel || !card) return null
       return {
-        titleTop: title.getBoundingClientRect().top,
-        titleHeight: title.getBoundingClientRect().height,
+        titleCount: panel.querySelectorAll('.wtm-group-title').length,
+        titleTop: title?.getBoundingClientRect().top ?? null,
         cardTop: card.getBoundingClientRect().top,
         cardTag: card.className,
       }
     })
-    const assertStableGeometry = (before, after) => {
-      assert.ok(before !== null && after !== null, 'the repo title and the card below it must be rendered')
-      for (const key of ['titleTop', 'titleHeight', 'cardTop']) {
-        assert.ok(Math.abs(before[key] - after[key]) < 0.5, `${key} moved from ${before[key]} to ${after[key]}`)
-      }
+    const assertStableCard = (before, after) => {
+      assert.ok(before !== null && after !== null, 'the card area must be rendered')
+      assert.ok(Math.abs(before.cardTop - after.cardTop) < 0.5, `card moved from ${before.cardTop} to ${after.cardTop}`)
     }
     const initialTabs = await tabRects()
     const initialGeometry = await contentGeometry()
     assert.ok((initialGeometry?.cardTag ?? '').includes('wtm-list'))
+    assert.ok((initialGeometry?.titleCount ?? 0) > 0)
     await page.getByRole('tab', { name: /^In use/ }).click()
     await page.getByText('No worktrees match this filter.').waitFor({ state: 'visible', timeout: 5000 })
     assertStableTabs(initialTabs, await tabRects())
     const emptyGeometry = await contentGeometry()
     assert.ok((emptyGeometry?.cardTag ?? '').includes('wtm-empty'))
-    assertStableGeometry(initialGeometry, emptyGeometry)
+    assert.equal(emptyGeometry?.titleCount, 0)
+    assertStableCard(initialGeometry, emptyGeometry)
     await page.getByRole('tab', { name: /^All\b/ }).click()
     await page.locator('[data-worktree-path$="feat-clean"]').waitFor({ state: 'visible', timeout: 5000 })
     assertStableTabs(initialTabs, await tabRects())
-    assertStableGeometry(initialGeometry, await contentGeometry())
+    const restoredGeometry = await contentGeometry()
+    assert.ok((restoredGeometry?.titleCount ?? 0) > 0)
+    assert.ok(Math.abs(restoredGeometry.titleTop - initialGeometry.titleTop) < 0.5)
+    assertStableCard(initialGeometry, restoredGeometry)
 
     await screenshot('01-panel', 'Worktrees panel lists clean, dirty and missing worktrees')
     note('The panel reads a real Git repository and shows all three worktree risk states')

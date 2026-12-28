@@ -45,6 +45,8 @@ describe('worktree panel model', () => {
     expect(panelCss).toContain('scrollbar-gutter: stable')
     expect(panelCss).not.toMatch(/\.wtm-filter\.is-active\s*\{[^}]*font-weight/isu)
     expect(panelCss).toContain('font-weight: 500; font-variant-numeric: tabular-nums;')
+    expect(panelCss).toContain('height: 18px; line-height: 18px;')
+    expect(panelCss).toContain('.wtm-empty-slot { padding-top: 24px; }')
   })
 
   it('orders in-use rows, then dirty rows, then the rest by recent commit', () => {

@@ -228,7 +228,9 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-primary);
 }
 .wtm-groups { display: flex; flex-direction: column; gap: 18px; }
-.wtm-group-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); letter-spacing: 0.02em; }
+.wtm-group-title { height: 18px; line-height: 18px; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); letter-spacing: 0.02em; }
+/* Reserve the 18px title line plus its 6px bottom gap when a filter has no matches and the title is hidden. */
+.wtm-empty-slot { padding-top: 24px; }
 .wtm-list {
   border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; overflow: hidden;
   background: var(--dsw-alias-bg-layer-1);
@@ -802,13 +804,6 @@ window.__ModuleLoader__.load({
 				}
 				return [...map.values()];
 			}, [visible]);
-			const firstRepository = (0, react.useMemo)(() => {
-				const first = currentSnapshot === null ? void 0 : orderedWorktrees(currentSnapshot.worktrees, "all")[0];
-				return first === void 0 || first === null ? null : {
-					root: first.repositoryRoot,
-					name: first.repositoryName
-				};
-			}, [currentSnapshot]);
 			const toggle = (path) => {
 				setExpanded((previous) => {
 					const next = new Set(previous);
@@ -1108,17 +1103,13 @@ window.__ModuleLoader__.load({
 											children: t("panel.empty.newSession")
 										})
 									]
-								}) : visible.length === 0 ? firstRepository === null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: "wtm-empty",
-									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("panel.noMatches") })
-								}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h2", {
-									className: "wtm-group-title",
-									title: firstRepository.root,
-									children: firstRepository.name
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: "wtm-empty",
-									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("panel.noMatches") })
-								})] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+								}) : visible.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: "wtm-empty-slot",
+									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: "wtm-empty",
+										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("panel.noMatches") })
+									})
+								}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 									className: "wtm-groups",
 									children: groups.map((group) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h2", {
 										className: "wtm-group-title",

@@ -158,7 +158,7 @@ describe('worktree manager client surfaces', () => {
     await act(async () => { renderer.unmount() })
   })
 
-  it('keeps the repository title rendered while an empty filter replaces the list', async () => {
+  it('hides the repository title for an empty filter while reserving its layout slot', async () => {
     const clean = row('/repo/.agents/worktrees/feat-clean', { branch: 'feat-clean' })
     const api = {
       list: vi.fn().mockResolvedValue({ ok: true, value: snapshot([clean]) }),
@@ -180,9 +180,8 @@ describe('worktree manager client surfaces', () => {
     expect(labelOf(renderer.root.findByProps({ className: 'wtm-group-title' }))).toContain('repo')
     await act(async () => { findTab('Missing')!.props.onClick() })
     expect(JSON.stringify(renderer.toJSON())).toContain('No worktrees match this filter.')
-    const emptyTitle = renderer.root.findAllByProps({ className: 'wtm-group-title' })
-    expect(emptyTitle).toHaveLength(1)
-    expect(labelOf(emptyTitle[0]!)).toContain('repo')
+    expect(renderer.root.findAllByProps({ className: 'wtm-group-title' })).toHaveLength(0)
+    expect(renderer.root.findAllByProps({ className: 'wtm-empty-slot' })).toHaveLength(1)
     expect(renderer.root.findAllByProps({ className: 'wtm-empty' })).toHaveLength(1)
     expect(renderer.root.findAllByProps({ className: 'wtm-list' })).toHaveLength(0)
     await act(async () => { findTab('All')!.props.onClick() })

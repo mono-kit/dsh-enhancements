@@ -4,11 +4,10 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 
 ## [Unreleased]
 
-- Keep repository group titles rendered across filters: when a filter has no
-  matches, keep the first repository's title and replace only the list card
-  below it with the empty state. The title and card keep their positions and
-  heights, and the repository name also stays at the start of each row's
-  secondary line.
+- Let repository group titles disappear normally when a filter has no matches,
+  but reserve the title slot (an 18px line plus its 6px gap) above the empty
+  state card. The card then starts at the same vertical position as the list
+  card does when rows are present, so the height does not jump.
 - Stabilize the filter tabs when switching between populated and empty
   filters: active and inactive tabs keep the same weight and tabular numerals,
   and the panel reserves its scrollbar gutter so the row and content width no
