@@ -171,6 +171,13 @@ export function WorktreePanel({ t, api, navigation, openSession, startSession }:
     return [...map.values()]
   }, [visible])
 
+  const firstRepository = useMemo(() => {
+    const first = currentSnapshot === null ? undefined : orderedWorktrees(currentSnapshot.worktrees, 'all')[0]
+    return first === undefined || first === null
+      ? null
+      : { root: first.repositoryRoot, name: first.repositoryName }
+  }, [currentSnapshot])
+
   const toggle = (path: string): void => {
     setExpanded(previous => {
       const next = new Set(previous)
@@ -411,11 +418,19 @@ export function WorktreePanel({ t, api, navigation, openSession, startSession }:
                 )}
               </div>
             ) : visible.length === 0 ? (
-              <div className="wtm-empty"><p>{t('panel.noMatches')}</p></div>
+              firstRepository === null ? (
+                <div className="wtm-empty"><p>{t('panel.noMatches')}</p></div>
+              ) : (
+                <section>
+                  <h2 className="wtm-group-title" title={firstRepository.root}>{firstRepository.name}</h2>
+                  <div className="wtm-empty"><p>{t('panel.noMatches')}</p></div>
+                </section>
+              )
             ) : (
               <div className="wtm-groups">
                 {groups.map(group => (
                   <section key={group.root}>
+                    <h2 className="wtm-group-title" title={group.root}>{group.name}</h2>
                     <div className="wtm-list">
                       {group.rows.map(row => (
                         <WorktreeRowView

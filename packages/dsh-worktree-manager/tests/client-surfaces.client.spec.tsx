@@ -158,6 +158,40 @@ describe('worktree manager client surfaces', () => {
     await act(async () => { renderer.unmount() })
   })
 
+  it('keeps the repository title rendered while an empty filter replaces the list', async () => {
+    const clean = row('/repo/.agents/worktrees/feat-clean', { branch: 'feat-clean' })
+    const api = {
+      list: vi.fn().mockResolvedValue({ ok: true, value: snapshot([clean]) }),
+      updateMeta: vi.fn(),
+      remove: vi.fn(),
+      sessionWorktree: vi.fn(),
+    }
+    let renderer!: ReactTestRenderer
+    await act(async () => {
+      renderer = create(
+        <WorktreePanel t={t} api={api as any} navigation={{ focusPath: null }} openSession={() => {}} />,
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await flush()
+    const findTab = (prefix: string) => renderer.root.findAll(node =>
+      node.type === 'button' && node.props.role === 'tab' && labelOf(node).startsWith(prefix))[0]
+    expect(labelOf(renderer.root.findByProps({ className: 'wtm-group-title' }))).toContain('repo')
+    await act(async () => { findTab('Missing')!.props.onClick() })
+    expect(JSON.stringify(renderer.toJSON())).toContain('No worktrees match this filter.')
+    const emptyTitle = renderer.root.findAllByProps({ className: 'wtm-group-title' })
+    expect(emptyTitle).toHaveLength(1)
+    expect(labelOf(emptyTitle[0]!)).toContain('repo')
+    expect(renderer.root.findAllByProps({ className: 'wtm-empty' })).toHaveLength(1)
+    expect(renderer.root.findAllByProps({ className: 'wtm-list' })).toHaveLength(0)
+    await act(async () => { findTab('All')!.props.onClick() })
+    expect(JSON.stringify(renderer.toJSON())).toContain('feat-clean')
+    expect(renderer.root.findAllByProps({ className: 'wtm-group-title' })).toHaveLength(1)
+    expect(renderer.root.findAllByProps({ className: 'wtm-empty' })).toHaveLength(0)
+    await act(async () => { renderer.unmount() })
+  })
+
   it('shows the environment summary row and expands that worktree in the panel', async () => {
     const match: SessionWorktreeMatch = {
       sessionId: 'session-env',
