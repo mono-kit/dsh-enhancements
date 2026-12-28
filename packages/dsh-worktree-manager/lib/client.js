@@ -233,9 +233,27 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px;
   font-size: 11px; line-height: 18px; color: var(--dsw-alias-label-secondary); white-space: nowrap;
 }
-.wtm-chip-status { color: var(--dsw-alias-label-primary); }
-.wtm-usage { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
-.wtm-usage.is-active { color: var(--dsw-alias-state-success-primary); }
+.wtm-chip-status {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary) 9%, transparent);
+  color: var(--dsw-alias-label-secondary);
+}
+.wtm-usage {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; min-height: 20px;
+  border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 500;
+  color: var(--dsw-alias-label-secondary); white-space: nowrap;
+}
+.wtm-usage-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.wtm-usage.is-active {
+  color: var(--dsw-alias-state-success-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 13%, transparent);
+}
+.wtm-usage.is-reserved {
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
+}
+.wtm-usage.is-idle { padding-left: 0; padding-right: 0; font-weight: 400; }
+.wtm-usage.is-idle .wtm-usage-dot { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
 .wtm-dirty { font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
 .wtm-dirty.is-warn { color: var(--dsw-alias-state-warn-primary); }
 .wtm-dirty.is-error { color: var(--dsw-alias-state-error-primary); }
@@ -249,6 +267,12 @@ window.__ModuleLoader__.load({
   background: var(--dsw-alias-bg-base);
 }
 .wtm-detail-grid { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px 12px; align-items: start; font-size: 13px; }
+.wtm-detail-divider {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+  margin-top: 2px; padding-top: 10px; border-top: 1px dashed var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; letter-spacing: 0.02em;
+}
+.wtm-detail-divider::after { content: ''; flex: 1; height: 1px; background: var(--dsw-alias-border-l1); opacity: 0.6; }
 .wtm-label { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 22px; }
 .wtm-value { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .wtm-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 20px; word-break: break-all; }
@@ -451,6 +475,7 @@ window.__ModuleLoader__.load({
 			"status.in_progress": "进行中",
 			"status.review": "待评审",
 			"status.done": "已完成",
+			"status.manual": "手动标记",
 			"detail.branch": "分支",
 			"detail.path": "路径",
 			"detail.copy": "复制",
@@ -458,6 +483,7 @@ window.__ModuleLoader__.load({
 			"detail.sessions": "会话",
 			"detail.parent": "父工作树",
 			"detail.status": "状态",
+			"detail.userSection": "我的标记",
 			"detail.reservation": "预留",
 			"detail.reservedUntil": "到期 {time}",
 			"detail.reservedHint": "这个工作树已预留给一个尚未进入的会话。预留释放或到期前，其他会话不能进入，也不能删除。",
@@ -549,6 +575,7 @@ window.__ModuleLoader__.load({
 			"status.in_progress": "In progress",
 			"status.review": "In review",
 			"status.done": "Done",
+			"status.manual": "Manual label",
 			"detail.branch": "Branch",
 			"detail.path": "Path",
 			"detail.copy": "Copy",
@@ -556,6 +583,7 @@ window.__ModuleLoader__.load({
 			"detail.sessions": "Sessions",
 			"detail.parent": "Parent worktree",
 			"detail.status": "Status",
+			"detail.userSection": "My labels",
 			"detail.reservation": "Reservation",
 			"detail.reservedUntil": "expires {time}",
 			"detail.reservedHint": "This worktree is reserved for a session that has not entered it yet. Other sessions cannot enter, and the worktree cannot be removed, until the reservation is released or expires.",
@@ -1162,28 +1190,25 @@ window.__ModuleLoader__.load({
 									title: displayName,
 									children: displayName
 								}),
-								row.meta.status !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-									className: "wtm-chip wtm-chip-status",
-									children: statusLabel(row.meta.status, t)
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+									className: `wtm-usage ${active ? "is-active" : reserved ? "is-reserved" : "is-idle"}`,
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "wtm-usage-dot",
+										"aria-hidden": "true"
+									}), active ? t("row.active") : reserved ? t("row.reserved") : t("row.idle")]
 								}),
 								row.locked && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									className: "wtm-chip",
 									children: t("row.locked")
 								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-									className: `wtm-usage${active || reserved ? " is-active" : ""}`,
-									children: [
-										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-											"aria-hidden": "true",
-											children: active || reserved ? "●" : "○"
-										}),
-										" ",
-										active ? t("row.active") : reserved ? t("row.reserved") : t("row.idle")
-									]
-								}),
 								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									className: `wtm-dirty${row.missing || row.error !== null ? " is-error" : dirty !== null && dirty.files > 0 ? " is-warn" : ""}`,
 									children: !row.missing && dirty !== null && dirty.files > 0 ? `+${dirty.insertions} −${dirty.deletions}${dirty.untracked > 0 ? ` · ${t("row.untracked", { n: dirty.untracked })}` : ""}` : dirtyLabel(row, t)
+								}),
+								row.meta.status !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "wtm-chip wtm-chip-status",
+									title: t("status.manual"),
+									children: statusLabel(row.meta.status, t)
 								}),
 								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									className: "wtm-time",
@@ -1292,6 +1317,10 @@ window.__ModuleLoader__.load({
 										children: t("detail.reservedUntil", { time: formatRelativeTime(reservation.expiresAt, t) })
 									})]
 								})] }),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: "wtm-detail-divider",
+									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("detail.userSection") })
+								}),
 								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 									className: "wtm-label",
 									children: t("detail.status")

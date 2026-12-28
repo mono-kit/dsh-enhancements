@@ -4,6 +4,10 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 
 ## [Unreleased]
 
+- Separate computed occupancy from manual labels in the Worktrees panel: the
+  row now shows a colored `In use` / `Reserved` pill (or a quiet `Idle` state)
+  before system risk and the muted manual status tag, and the expanded detail
+  groups editable status/note under a `My labels` divider below system facts.
 - Fix the Worktrees panel crashing when it expands a row returned by a Host
   process still running an earlier local build without the `reservation` field.
   The Client now fills the missing field at the API boundary and treats it as

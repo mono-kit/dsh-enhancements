@@ -512,18 +512,19 @@ function WorktreeRowView({
         <div className="wtm-row-main">
           <div className="wtm-row-top">
             <span className="wtm-branch" title={displayName}>{displayName}</span>
-            {row.meta.status !== undefined && (
-              <span className="wtm-chip wtm-chip-status">{statusLabel(row.meta.status, t)}</span>
-            )}
-            {row.locked && <span className="wtm-chip">{t('row.locked')}</span>}
-            <span className={`wtm-usage${active || reserved ? ' is-active' : ''}`}>
-              <span aria-hidden="true">{active || reserved ? '●' : '○'}</span> {active ? t('row.active') : reserved ? t('row.reserved') : t('row.idle')}
+            <span className={`wtm-usage ${active ? 'is-active' : reserved ? 'is-reserved' : 'is-idle'}`}>
+              <span className="wtm-usage-dot" aria-hidden="true" />
+              {active ? t('row.active') : reserved ? t('row.reserved') : t('row.idle')}
             </span>
+            {row.locked && <span className="wtm-chip">{t('row.locked')}</span>}
             <span className={`wtm-dirty${row.missing || row.error !== null ? ' is-error' : dirty !== null && dirty.files > 0 ? ' is-warn' : ''}`}>
               {!row.missing && dirty !== null && dirty.files > 0
                 ? `+${dirty.insertions} −${dirty.deletions}${dirty.untracked > 0 ? ` · ${t('row.untracked', { n: dirty.untracked })}` : ''}`
                 : dirtyLabel(row, t)}
             </span>
+            {row.meta.status !== undefined && (
+              <span className="wtm-chip wtm-chip-status" title={t('status.manual')}>{statusLabel(row.meta.status, t)}</span>
+            )}
             <span className="wtm-time">{formatRelativeTime(row.lastCommitAt, t)}</span>
           </div>
           <div className="wtm-row-sub">
@@ -583,6 +584,7 @@ function WorktreeRowView({
                 </div>
               </>
             )}
+            <div className="wtm-detail-divider"><span>{t('detail.userSection')}</span></div>
             <div className="wtm-label">{t('detail.status')}</div>
             <div className="wtm-value"><StatusSelect row={row} t={t} onMeta={onMeta} /></div>
             <div className="wtm-label">{t('detail.note')}</div>

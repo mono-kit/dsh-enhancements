@@ -148,6 +148,8 @@ describe('worktree manager client surfaces', () => {
     expect(text).toContain('2 worktrees · 1 in use · 1 changed')
     expect(text).toContain('+5 −1 · 1 untracked')
     expect(text).toContain('In use')
+    expect(renderer.root.findByProps({ 'data-worktree-path': worktrees[1]!.path })
+      .findByProps({ className: 'wtm-usage is-active' }).children.length).toBeGreaterThan(0)
     expect(api.list).toHaveBeenCalledWith({}, expect.any(AbortSignal))
     const select = renderer.root.findByProps({ 'aria-label': 'Workspace' })
     expect(select.props.value).toBe('all')
@@ -376,6 +378,8 @@ describe('worktree manager client surfaces', () => {
     })
     await flush()
     expect(JSON.stringify(renderer.toJSON())).toContain('Reserved')
+    expect(renderer.root.findByProps({ 'data-worktree-path': reserved.path })
+      .findByProps({ className: 'wtm-usage is-reserved' })).toBeDefined()
     await act(async () => {
       renderer.root.findByProps({ 'data-worktree-path': reserved.path })
         .findByProps({ className: 'wtm-row-head' }).props.onClick()
@@ -386,6 +390,7 @@ describe('worktree manager client surfaces', () => {
     expect(text).toContain('Worker: feature')
     expect(text).toContain('expires')
     expect(text).toContain('reserved for a session that has not entered it yet')
+    expect(text).toContain('My labels')
 
     const deleteButton = renderer.root.findByProps({ 'data-worktree-path': reserved.path })
       .findAllByType('button').find(candidate => labelOf(candidate).includes('Delete worktree'))
