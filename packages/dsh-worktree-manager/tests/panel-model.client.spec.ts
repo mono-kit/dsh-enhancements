@@ -42,6 +42,9 @@ describe('worktree panel model', () => {
     expect(panelCss).toContain('background: var(--dsw-alias-bg-layer-2)')
     expect(panelCss).toContain('appearance: none; -webkit-appearance: none;')
     expect(panelCss).toContain('padding-right: 30px')
+    expect(panelCss).toContain('scrollbar-gutter: stable')
+    expect(panelCss).not.toMatch(/\.wtm-filter\.is-active\s*\{[^}]*font-weight/isu)
+    expect(panelCss).toContain('font-weight: 500; font-variant-numeric: tabular-nums;')
   })
 
   it('orders in-use rows, then dirty rows, then the rest by recent commit', () => {

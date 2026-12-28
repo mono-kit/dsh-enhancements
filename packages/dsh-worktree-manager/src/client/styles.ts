@@ -4,7 +4,7 @@ export const panelCss = `
 .wtm-panel {
   box-sizing: border-box;
   height: 100%;
-  overflow: auto;
+  overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable;
   padding: 24px 28px 40px;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
@@ -15,7 +15,7 @@ export const panelCss = `
 .wtm-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .wtm-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
 .wtm-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.wtm-stats { margin: 6px 0 14px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.wtm-stats { margin: 6px 0 14px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .wtm-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 30px; padding: 4px 10px;
@@ -59,11 +59,12 @@ export const panelCss = `
 .wtm-filter {
   border: 1px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary);
   border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; line-height: 18px; cursor: pointer;
+  font-weight: 500; font-variant-numeric: tabular-nums;
 }
 .wtm-filter:hover { background: var(--dsw-alias-bg-layer-2); }
 .wtm-filter.is-active {
   background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l2);
-  color: var(--dsw-alias-label-primary); font-weight: 600;
+  color: var(--dsw-alias-label-primary);
 }
 .wtm-groups { display: flex; flex-direction: column; gap: 18px; }
 .wtm-group-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); letter-spacing: 0.02em; }

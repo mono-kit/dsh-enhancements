@@ -4,6 +4,11 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 
 ## [Unreleased]
 
+- Stabilize the filter tabs when switching between populated and empty
+  filters: active and inactive tabs keep the same weight and tabular numerals,
+  and the panel reserves its scrollbar gutter so the row and content width no
+  longer shift. The real-DSH scenario now asserts every tab's geometry before
+  and after an empty-filter round trip.
 - Fix Worktrees panel polish issues: use a custom chevron with dedicated
   padding in the workspace and status selects; use DSH's modal mask and raised
   layer tokens so delete dialogs and toasts stay readable in the dark theme;

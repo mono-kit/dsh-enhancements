@@ -21,6 +21,28 @@ export default {
     await page.locator('[data-worktree-path$="feat-dirty"]').waitFor({ state: 'visible', timeout: 30000 })
     await page.locator('[data-worktree-path$="feat-missing"]').waitFor({ state: 'visible', timeout: 30000 })
     assert.equal(await page.locator('[data-worktree-path]').count(), 3)
+
+    const tabRects = () => page.locator('.wtm-filter').evaluateAll(nodes => nodes.map(node => {
+      const rect = node.getBoundingClientRect()
+      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+    }))
+    const assertStableTabs = (before, after) => {
+      assert.equal(after.length, before.length)
+      for (let index = 0; index < before.length; index += 1) {
+        for (const key of ['x', 'y', 'width', 'height']) {
+          assert.ok(Math.abs(after[index][key] - before[index][key]) < 0.5,
+            `tab ${index} ${key} moved from ${before[index][key]} to ${after[index][key]}`)
+        }
+      }
+    }
+    const initialTabs = await tabRects()
+    await page.getByRole('tab', { name: /^In use/ }).click()
+    await page.getByText('No worktrees match this filter.').waitFor({ state: 'visible', timeout: 5000 })
+    assertStableTabs(initialTabs, await tabRects())
+    await page.getByRole('tab', { name: /^All\b/ }).click()
+    await page.locator('[data-worktree-path$="feat-clean"]').waitFor({ state: 'visible', timeout: 5000 })
+    assertStableTabs(initialTabs, await tabRects())
+
     await screenshot('01-panel', 'Worktrees panel lists clean, dirty and missing worktrees')
     note('The panel reads a real Git repository and shows all three worktree risk states')
 
