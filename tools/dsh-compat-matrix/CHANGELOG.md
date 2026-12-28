@@ -7,6 +7,14 @@ Older releases are documented in [GitHub Releases](https://github.com/mono-kit/d
 
 ## [Unreleased]
 
+## [0.1.2](https://github.com/mono-kit/dsh-enhancements/compare/dsh-compat-matrix@0.1.1...dsh-compat-matrix@0.1.2) - 2026-12-28
+
+### Fixed
+
+- **compat-matrix:** Authenticate evidence branch pushes ([a61f5fb](https://github.com/mono-kit/dsh-enhancements/commit/a61f5fbb976ee158c866c780888949501100ae68))
+- **compat-matrix:** Isolate default workspace in CI ([f66c96e](https://github.com/mono-kit/dsh-enhancements/commit/f66c96eb959bd5bc8950ac07669a922b9de4cff0))
+- **compat-matrix:** Install negative targets with exemptions ([a3d75a5](https://github.com/mono-kit/dsh-enhancements/commit/a3d75a52d3e295f8ffb33481b6414c333643128f))
+
 ## [0.1.1](https://github.com/mono-kit/dsh-enhancements/releases/tag/dsh-compat-matrix@0.1.1) - 2026-12-27
 
 ### Breaking Changes
