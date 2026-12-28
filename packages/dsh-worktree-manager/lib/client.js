@@ -228,7 +228,6 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-primary);
 }
 .wtm-groups { display: flex; flex-direction: column; gap: 18px; }
-.wtm-group-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); letter-spacing: 0.02em; }
 .wtm-list {
   border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; overflow: hidden;
   background: var(--dsw-alias-bg-layer-1);
@@ -1106,11 +1105,7 @@ window.__ModuleLoader__.load({
 									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("panel.noMatches") })
 								}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 									className: "wtm-groups",
-									children: groups.map((group) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h2", {
-										className: "wtm-group-title",
-										title: group.root,
-										children: group.name
-									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									children: groups.map((group) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("section", { children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 										className: "wtm-list",
 										children: group.rows.map((row) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(WorktreeRowView, {
 											row,
@@ -1124,7 +1119,7 @@ window.__ModuleLoader__.load({
 											},
 											onOpenSession: openSession
 										}, row.path))
-									})] }, group.root))
+									}) }, group.root))
 								}),
 								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 									className: "wtm-muted",
@@ -1251,7 +1246,10 @@ window.__ModuleLoader__.load({
 						}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 							className: "wtm-row-sub",
 							children: [
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: row.repositoryName }),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									title: row.repositoryRoot,
+									children: row.repositoryName
+								}),
 								row.baseBranch !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["· ", t("row.basedOn", { branch: row.baseBranch })] }),
 								relation.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["· ", relation.join(" · ")] }),
 								firstSession !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [

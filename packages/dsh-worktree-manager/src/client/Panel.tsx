@@ -416,7 +416,6 @@ export function WorktreePanel({ t, api, navigation, openSession, startSession }:
               <div className="wtm-groups">
                 {groups.map(group => (
                   <section key={group.root}>
-                    <h2 className="wtm-group-title" title={group.root}>{group.name}</h2>
                     <div className="wtm-list">
                       {group.rows.map(row => (
                         <WorktreeRowView
@@ -531,7 +530,7 @@ function WorktreeRowView({
             <span className="wtm-time">{formatRelativeTime(row.lastCommitAt, t)}</span>
           </div>
           <div className="wtm-row-sub">
-            <span>{row.repositoryName}</span>
+            <span title={row.repositoryRoot}>{row.repositoryName}</span>
             {row.baseBranch !== null && <span>· {t('row.basedOn', { branch: row.baseBranch })}</span>}
             {relation.length > 0 && <span>· {relation.join(' · ')}</span>}
             {firstSession !== undefined && (

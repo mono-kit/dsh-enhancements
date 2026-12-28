@@ -4,6 +4,10 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 
 ## [Unreleased]
 
+- Remove the repository group heading above each worktree list card. The
+  repository name remains at the start of every row's secondary line, and the
+  list content now starts at the same vertical position whether a filter has
+  matches or is empty, so the heading's height no longer causes a jump.
 - Stabilize the filter tabs when switching between populated and empty
   filters: active and inactive tabs keep the same weight and tabular numerals,
   and the panel reserves its scrollbar gutter so the row and content width no

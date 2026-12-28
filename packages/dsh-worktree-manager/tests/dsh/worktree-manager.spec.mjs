@@ -35,13 +35,19 @@ export default {
         }
       }
     }
+    const contentTop = () => page.locator('.wtm-groups, .wtm-empty').first().evaluate(node => node.getBoundingClientRect().top)
     const initialTabs = await tabRects()
+    const initialContentTop = await contentTop()
     await page.getByRole('tab', { name: /^In use/ }).click()
     await page.getByText('No worktrees match this filter.').waitFor({ state: 'visible', timeout: 5000 })
     assertStableTabs(initialTabs, await tabRects())
+    assert.ok(Math.abs(await contentTop() - initialContentTop) < 0.5,
+      'an empty filter must not shift the content start through a disappearing repo title')
     await page.getByRole('tab', { name: /^All\b/ }).click()
     await page.locator('[data-worktree-path$="feat-clean"]').waitFor({ state: 'visible', timeout: 5000 })
     assertStableTabs(initialTabs, await tabRects())
+    assert.ok(Math.abs(await contentTop() - initialContentTop) < 0.5,
+      'returning to a populated filter must keep the same content start')
 
     await screenshot('01-panel', 'Worktrees panel lists clean, dirty and missing worktrees')
     note('The panel reads a real Git repository and shows all three worktree risk states')

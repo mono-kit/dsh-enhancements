@@ -67,7 +67,6 @@ export const panelCss = `
   color: var(--dsw-alias-label-primary);
 }
 .wtm-groups { display: flex; flex-direction: column; gap: 18px; }
-.wtm-group-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); letter-spacing: 0.02em; }
 .wtm-list {
   border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; overflow: hidden;
   background: var(--dsw-alias-bg-layer-1);
