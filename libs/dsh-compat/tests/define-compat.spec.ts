@@ -219,6 +219,64 @@ describe('defineCompat and runCompat', () => {
     }))
   })
 
+  it('resolves colon-spelled associated capability paths and their nested properties', () => {
+    const status = {
+      getSnapshot: vi.fn(),
+      subscribe: vi.fn(),
+      mark: vi.fn(),
+      readingReady: { getSnapshot: vi.fn(), subscribe: vi.fn() },
+    }
+    // Only the DSH 0.4 colon-spelled service key is present: resolution must
+    // read it as a prefix and descend into its properties without dot fallback.
+    const { ctx } = fixture({
+      uiSession: {},
+      'uiSession:sessionStatus': status,
+    })
+    const mount = vi.fn()
+    const onDisabled = vi.fn()
+    runCompat(ctx, defineCompat({
+      features: {
+        activity: {
+          requires: ['uiSession'],
+          capabilities: {
+            required: {
+              'uiSession:sessionStatus': ['getSnapshot', 'subscribe'],
+              'uiSession:sessionStatus.readingReady': ['getSnapshot', 'subscribe'],
+            },
+            optional: {
+              'uiSession:sessionStatus': ['mark'],
+            },
+          },
+          mount,
+          onDisabled,
+        },
+      },
+    }))
+    expect(mount).toHaveBeenCalledOnce()
+    expect(onDisabled).not.toHaveBeenCalled()
+  })
+
+  it('reports a missing colon-spelled capability with its associated service key', () => {
+    const { ctx } = fixture({ uiSession: {} })
+    const mount = vi.fn()
+    const onDisabled = vi.fn()
+    runCompat(ctx, defineCompat({
+      features: {
+        activity: {
+          requires: ['uiSession'],
+          capabilities: { required: { 'uiSession:sessionStatus': ['getSnapshot', 'subscribe'] } },
+          mount,
+          onDisabled,
+        },
+      },
+    }))
+    expect(mount).not.toHaveBeenCalled()
+    expect(onDisabled).toHaveBeenCalledWith(expect.objectContaining({
+      feature: 'activity',
+      reason: 'uiSession:sessionStatus: required capability is missing',
+    }))
+  })
+
   it('skips a feature when a required capability method is missing', () => {
     const { ctx } = fixture({
       sidebarRight: { openTabs: { getSnapshot: vi.fn(), subscribe: vi.fn() }, mounted: { getSnapshot: vi.fn() } },
