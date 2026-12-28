@@ -59,3 +59,25 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 - Add the worktree manager bundle: cross-Session Git worktree inventory, dirty/merge
   risk, native `flock` occupancy leases, local status/notes, guarded removal,
   four agent tools, a Worktrees panel and a Session environment summary row.
+
+## [0.1.0](https://github.com/mono-kit/dsh-enhancements/releases/tag/dsh-worktree-manager@0.1.0) - 2026-12-28
+
+### Added
+
+- **worktree-manager:** Show holder on in-use rows ([cf8fa88](https://github.com/mono-kit/dsh-enhancements/commit/cf8fa88a3e070418322e35d9f880bc9dd7706a47))
+- **worktree-manager:** Clarify occupancy and manual label hierarchy ([c29ed08](https://github.com/mono-kit/dsh-enhancements/commit/c29ed0859d37a47f506ef16fc0c83dd82a82be43))
+- **worktree-manager:** Add cross-session manager ([1e2944a](https://github.com/mono-kit/dsh-enhancements/commit/1e2944a07b9deb35711d1b7644c0de33d03ca2e3))
+
+### Fixed
+
+- **worktree-manager:** Harden lease safety ([d47f5f3](https://github.com/mono-kit/dsh-enhancements/commit/d47f5f3db088ac289799f5a06cc65a4c2c6f7207))
+- **worktree-manager:** Reserve title slot when list is empty ([4efc59c](https://github.com/mono-kit/dsh-enhancements/commit/4efc59c94b6127a679466f9c3b90d000cbdb2d54))
+- **worktree-manager:** Keep repo titles stable across filters ([473c254](https://github.com/mono-kit/dsh-enhancements/commit/473c254b7894de31aa2e89080756ec4ee4e17631))
+- **worktree-manager:** Remove repo headings from the list ([cdde4ab](https://github.com/mono-kit/dsh-enhancements/commit/cdde4ab240da291d846a91a730c22538015bfa5c))
+- **worktree-manager:** Stabilize tab layout across filters ([85ec5bf](https://github.com/mono-kit/dsh-enhancements/commit/85ec5bfc62d9e022b881e00e33b3850143a4bcbd))
+- **worktree-manager:** Polish dialog and select styling ([15281ca](https://github.com/mono-kit/dsh-enhancements/commit/15281cae0f0cd1119a5b7573756674554b4d5aba))
+- **worktree-manager:** Tolerate rows from a legacy Host ([621ca69](https://github.com/mono-kit/dsh-enhancements/commit/621ca69714500bd1301cf00ff88c048656cfb32e))
+
+### Documentation
+
+- **worktree-manager:** Update changelog ([e497fb1](https://github.com/mono-kit/dsh-enhancements/commit/e497fb1a5f0e34a363ff4575300279488a5287e7))
