@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Worktree manager",
+    "description": "Inventory Git worktrees, mark status and notes, see live Session occupancy, and safely remove checkouts while keeping branches.",
+    "detail": "docs/DETAIL.md"
+  }
+}

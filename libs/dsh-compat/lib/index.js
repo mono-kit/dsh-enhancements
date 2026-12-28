@@ -138,6 +138,8 @@ const checks = new Map([
     ['sessionTitle', sessionTitleCheck],
     ['slots', value => methodsCheck('slots', value, ['inject', 'register'])()],
     ['locale', value => methodsCheck('locale', value, ['register', 'bind'])()],
+    ['layout', value => methodsCheck('layout', value, ['selectPanel', 'beginNavigation'])()],
+    ['uiWorkspace', value => methodsCheck('uiWorkspace', value, ['openSession'])()],
     ['shortcuts', value => methodsCheck('shortcuts', value, ['edit', 'describeBinding'])()],
     ['sidebarRightTabs', value => methodsCheck('sidebarRightTabs', value, ['register'])()],
     ['remote', value => methodsCheck('remote', value, ['$on'])()],

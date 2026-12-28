@@ -262,6 +262,17 @@ bundle fixtures:
   sidechat package. The scenario waits until the hub has actually requested the
   registry metadata, then asserts that no overlay appears.
 
+`@monozx/dsh-worktree-manager` has one real-DSH scenario,
+`worktree-manager`. Its fixture creates a Git repository inside the temporary
+profile's default workspace and real linked worktrees in clean, dirty and
+missing states. The scenario opens the Worktrees panel, asserts all three rows,
+saves a note, confirms deletion of the dirty worktree only after checking the
+explicit confirmation box, cleans the missing registration through the cleanup
+dialog, and captures the panel, dialog and success evidence. Lease occupancy
+and the Session environment summary row are exercised by real Git/native-lock
+Host tests and Client component tests; they do not yet have a real-Web
+end-to-end scenario.
+
 Unit tests in `tests/hub.spec.ts` and `tests/hub-ui.spec.tsx` cover update success
 and failure, a new version appearing while dismissed, registry tag lookup failures,
 and the line-tag check that prevents a newer-but-incompatible release from being

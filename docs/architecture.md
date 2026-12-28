@@ -17,6 +17,7 @@ DSH-facing units are **product plugin bundles**, not internal features.
 ```
 packages/dsh-sidechat-enhancements   one DSH plugin bundle: side-chat features
 packages/dsh-enhancements-updater    runtime-probed install/update hub for installed plugins
+packages/dsh-worktree-manager        cross-Session Git worktree inventory, leases, metadata and safe removal
 libs/dsh-compat                      DSH-shaped context wrapper, API/capability checks + build helper
 libs/dsh-release                     DSH/npm version lookup, self-update and update receipts
 libs/dsh-notices                     notice instances/order center, update-warning policy + generic UI
@@ -34,11 +35,21 @@ tools/*                              standalone CLI/tool packages
 - Enhancement feature modules stay inside their bundle: `src/auto-title`,
   `src/client/install-guide`, `src/client/sidechat`, `src/client/notices` and
   `src/client/sidechat-shortcut-setting.ts` are implementation details, not packages.
+- `dsh-worktree-manager` is a separate product bundle, not a feature of the
+  side-chat bundle or the updater. Its Host service owns inventory, metadata,
+  native `flock` occupancy leases and guarded removal; four agent tools and
+  authenticated same-origin Web routes call that one service. Its Client half
+  registers the Worktrees panel, sidebar icon and Session environment summary
+  row. It does not depend on Side chat or the updater.
 
 ## Runtime compatibility
 
-Version-gated DSH bundles here declare `engines.dsh` and omit `@deepseek-ai/dsh*` peer
-dependency ranges. The field is generated from the same bundle's `support.json`
+Version-gated DSH bundles here declare `engines.dsh`. The side-chat bundle and the
+updater do not import DSH packages at runtime and therefore omit `@deepseek-ai/dsh*`
+peer dependency ranges; the worktree manager imports `@deepseek-ai/cordis` and
+`@deepseek-ai/dsh-tools` at runtime and declares those peers (and dev dependencies)
+so the profile resolves the running DSH installation's copies. `engines.dsh` is
+generated from the same bundle's `support.json`
 `dsh.supportedRange` by `pnpm run gen:engines`; `pnpm run check:engines`, CI, release
 checks and the publish script refuse a stale value. DSH evaluates this manifest field
 before installing or offering an update, and the profile loader skips a bundle whose

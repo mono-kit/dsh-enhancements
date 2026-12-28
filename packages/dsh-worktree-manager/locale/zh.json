@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "工作树管理",
+    "description": "查看 Git 工作树库存，设置状态与备注，识别正在使用的会话，并在保留分支的前提下安全删除工作树。",
+    "detail": "docs/DETAIL.md"
+  }
+}

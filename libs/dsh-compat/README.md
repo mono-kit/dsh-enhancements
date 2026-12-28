@@ -18,8 +18,9 @@ ctx.slots.register(...)
 `ctx.inject(deps, callback)` callback runs and skips only that feature when a
 required method/structure is unavailable. It never compares DSH version
 numbers; it checks the live runtime shape. Known surfaces currently include
-`sessionTitle`, `slots`, `locale`, `shortcuts`, `sidebarRightTabs`, the
-`remote` event bus and the `remote:pluginManager` namespace. An associated
+`sessionTitle`, `slots`, `locale`, `layout`, `uiWorkspace`, `shortcuts`,
+`sidebarRightTabs`, the `remote` event bus and the `remote:pluginManager`
+namespace. An associated
 Remote service is accepted with its DSH 0.3.x dot spelling
 (`remote.session`, `remote.pluginManager`, `remote.sidechat`) and its DSH
 0.4.0 colon spelling (`remote:session`, `remote:pluginManager`, `remote:sidechat`).

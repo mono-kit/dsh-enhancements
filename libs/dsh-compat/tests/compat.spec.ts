@@ -99,6 +99,20 @@ describe('wrapDshContext', () => {
     expect(malformed.get('modules')).toBeUndefined()
   })
 
+  it('validates the Client layout and Workspace navigation services used by panel navigation', () => {
+    const layout = { selectPanel: vi.fn(), beginNavigation: vi.fn() }
+    const uiWorkspace = { openSession: vi.fn() }
+    const services: Record<string, unknown> = { layout, uiWorkspace }
+    const wrapped = wrapDshContext({ get: (name: string) => services[name] })
+    expect(wrapped.get('layout')).toBe(layout)
+    expect(wrapped.get('uiWorkspace')).toBe(uiWorkspace)
+
+    delete (layout as { selectPanel?: unknown }).selectPanel
+    delete (uiWorkspace as { openSession?: unknown }).openSession
+    expect(wrapped.get('layout')).toBeUndefined()
+    expect(wrapped.get('uiWorkspace')).toBeUndefined()
+  })
+
   it('checks the sidechat Remote namespace existence and method shape with both spellings', () => {
     const sidechat = { archiveUnused: vi.fn(), fork: vi.fn() }
     for (const name of ['remote.sidechat', 'remote:sidechat']) {

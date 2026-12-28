@@ -1,0 +1,3 @@
+- insert:
+    - id: monozx-worktree-manager
+      name: '@monozx/dsh-worktree-manager'

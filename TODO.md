@@ -11,37 +11,42 @@
 
 ## 插件
 
-- [ ] **Worktree 管理**（当前）— 独立 Host 服务 + 工具。只补 DSH worktree 运行时没有的管理层：
-  - 库存与检查（跨会话）
-  - 带安全闸门的删除 / prune
-  - worktree 状态、评论（未读标记可后置）
-  - 面向其它插件的稳定服务 API
-  - 看板 / 会话列表展示（后续）
-  - 界面设计草案：[docs/worktree-manager-ui.md](docs/worktree-manager-ui.md)
+- [ ] **Worktree 管理**（首版已实现，路径 `packages/dsh-worktree-manager`；真实 DSH 面板/删除验证已通过，真实 Web 占用场景与跨平台仍待补）
+  - [x] 库存与检查（跨会话）：汇总所有已配置工作区的仓库与 linked worktree（可按工作区筛选），读取未提交改动、提交时间、相对主分支领先/落后、关联会话
+  - [x] 带安全闸门的删除 / prune：活会话占用硬阻塞、脏改动勾选确认、缺失目录只清理登记、分支与提交保留
+  - [x] worktree 状态、备注：四个固定状态 + 本机单行备注（评论/未读标记后置）
+  - [x] 面向其它插件的稳定服务 API：`ctx.worktreeManager`（`list/updateMeta/remove/sessionWorktree`）
+  - [x] Agent 工具：`list_worktrees` / `get_worktree` / `set_worktree_meta` / `remove_worktree`（删除走 DSH 审批）
+  - [x] 全局面板、默认汇总全部工作区、可选工作区筛选、筛选、删除/清理对话框、会话右侧环境摘要行
+  - [x] 编排底座（第一项）：面向派发插件的预占/放置 API（`place` / `reserve` / `releaseReservation`），TTL 过期、其他会话进入与删除阻断、预留会话进入自动转为占用租约
+  - [x] 逻辑父工作树归属：`parentPath` 元数据（独立于 Git base），防缺失/自身/成环校验，面板展示；`set_worktree_meta` 支持 `parentPath` / `clearParent`
+  - [ ] 看板 / 会话列表展示（后续）
+  - [ ] 真实 Web 会话中端到端验证“会话进入工作树 → 占用阻塞 → 环境摘要行”
+  - [ ] 下一步（Orca 编排视角）：合入可行性与相对派发 base 的增量事实；新工作树 setup/就绪；规则化清理；对应 TODO 中的 Worker 派发 / 跨会话消息 / 看板
+  - 界面设计：[docs/worktree-manager-ui.md](docs/worktree-manager-ui.md)
   - 可点击原型（示意数据）：[prototypes/worktree-manager/index.html](prototypes/worktree-manager/index.html)
+  - 实现包：[packages/dsh-worktree-manager](packages/dsh-worktree-manager/README.zh.md)
 - [ ] **Worker 会话派发** — 新建独立 root 会话、发送 prompt、等待与续聊；worktree 只是可选的放置位置。
 - [ ] **跨会话消息** — 持久 ask/reply、消息与唤醒。
 - [ ] **工作区看板 UI** — 独立 Client 包。
 - [ ] **orca-lite bundle** — 以上插件的 profile 组合。
 - [ ] **Orca → DSH 桥接** — 独立方向：ACP 兼容性、权限、富事件、可能的常驻会话。
 
-### 设计记录：worktree 占用租约（flock，方向已定，待实现）
+### 设计记录：worktree 占用租约（已实现，macOS/Linux）
 
-- 每个 worktree 一个稳定的 gate 锁文件，放在不会被删除的目录里（不能放 worktree 内），且不 unlink
-  （unlink 后新建的是新 inode，锁不住同一把锁；沿用 session.lock 的“锁后核对 inode”思路）。
-- 进入：每个会话用自己的 fd 对 gate 取共享锁（`LOCK_SH | LOCK_NB`），失败就不进入；成功后长期持有。
-  拿到共享锁后要校验 worktree 仍然存在且注册有效（删除方可能刚删完或崩溃留下半删状态）。
-- 删除：对 gate 取排他锁（`LOCK_EX | LOCK_NB`）；拿不到就拒绝并报告持有者。拿到后保持到删除完成，
-  再释放。新进入者拿不到共享锁，自动被挡住——不需要扫描锁文件。
-- 用 `flock` 不用 `fcntl` 记录锁：同一 DSH 进程里多个会话时，fcntl 锁是进程级的，关闭任一 fd
-  会丢掉该进程在该文件上的所有锁；flock 属于 open file description，每个会话独立 fd 才对。
-- 内核不告诉谁持有共享锁：要报告“哪些会话”需要每会话的元数据文件或额外租约文件，只影响可观测性，
-  不影响互斥正确性。
-- 租约生命周期跟随实际 working directory：进入 worktree 前取得、离开后释放；做进 working-directory /
-  worktree 层，而不是只看会话历史里的 enter 记录。
-- dirty / 未合并检查与锁无关，在拿到排他锁后检查；force 不能越过仍被持有的租约。
-- 依赖非阻塞共享锁：DSH 现有 `@deepseek-ai/node-addon-system/flock` 只有非阻塞独占
-  `tryLockExclusive`，需要扩展（Win32 没有 flock，另需文件锁机制）。
+原方向是单个 gate 文件上的共享/排他 flock，但 DSH 现有 `@deepseek-ai/node-addon-system/flock`
+（0.1.2）只有非阻塞独占 `tryLockExclusive`。首版不修改 DSH 内核，改用只依赖独占锁的等价协议：
+
+- 每个 worktree 有一个稳定、永不 unlink 的 gate 锁文件，放在 DSH 状态目录
+  `~/.dsh/worktree-manager/worktrees/<pathHash>/gate.lock`，不在 worktree 内。
+- 每个会话持有自己的 holder 文件 `holders/<sessionId>.lock` 的独占 flock，生命周期跟随实际
+  working directory：进入前取得、离开并提交成功后释放；提交失败保留旧租约。多个会话可同时持有不同 holder。
+- 进入顺序：短暂取得 gate → 取得自己的 holder → 校验工作树目录与 Git 登记仍有效 → 提交目录 → 释放 gate。
+- 删除顺序：取得 gate 并保持到删除完成 → 逐个探测 holder（尝试独占锁）：仍被锁住即活会话并拒绝；
+  拿不到锁的陈旧文件在 gate 内清掉 → 检查 dirty → `git worktree remove --force`（只删工作树，保留分支）→ 释放 gate。
+- 进入者拿不到 gate 就拒绝进入；删除崩溃时内核自动释放 gate/holder，下一次进入会重新校验 worktree 是否仍有效。
+- 用 `flock` 不用 `fcntl` 记录锁：同一 DSH 进程内多个会话需要各自独立的 open file description。
+- 仅 macOS/Linux 支持；Windows 需要另实现文件锁机制，当前明确返回 `lease-unsupported`，不降级为不安全检查。
 
 ## 已核实
 

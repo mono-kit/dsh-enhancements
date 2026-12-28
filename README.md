@@ -16,9 +16,9 @@ must be installed and enabled in the same DSH profile; without it, the bundle
 still loads and shows installation guidance.
 
 The root is a private workspace and is not itself a plugin. Alongside the main
-bundle it holds an independent updater hub, three shared libraries and two
-standalone developer tools. Every package under `packages/`, `libs/` and
-`tools/` has its own version, README and release lifecycle.
+bundle it holds an independent updater hub, a worktree manager, three shared
+libraries and two standalone developer tools. Every package under `packages/`,
+`libs/` and `tools/` has its own version, README and release lifecycle.
 
 ## Quick start
 
@@ -45,6 +45,16 @@ Every updater action requires a click, and enable/disable/uninstall stay in
 DSH's Plugins page. The hub embeds no enhancement bundle, and no enhancement
 depends on it.
 
+The worktree manager is an independent bundle for inspecting Git worktrees and
+removing them safely while keeping branches:
+
+```sh
+dsh plugin --profile web add @monozx/dsh-worktree-manager
+```
+
+It requires DSH `^0.4.0-rc.1`; its lease and removal gates use native POSIX
+`flock` (macOS/Linux).
+
 ## Compatibility
 
 DSH version support is declared per bundle in its own `support.json`. The
@@ -52,7 +62,8 @@ workspace generator mirrors `dsh.supportedRange` into `engines.dsh`, which DSH
 reads before installing, offering an update or loading the profile. Releases
 outside that range are refused, and an installed bundle that rejects the
 running DSH is skipped at startup. The supported ranges live in the
-[side-chat bundle's support.json](packages/dsh-sidechat-enhancements/support.json)
+[side-chat bundle's support.json](packages/dsh-sidechat-enhancements/support.json),
+the [worktree manager's support.json](packages/dsh-worktree-manager/support.json)
 and the [updater's support.json](packages/dsh-enhancements-updater/support.json).
 
 Within its supported range, the side-chat bundle checks each feature's required
@@ -86,6 +97,10 @@ policy.
   offers, while other installed plugins get DSH's generic compatible-release
   candidate. Every action requires a click; enable, disable and uninstall stay
   in DSH's Plugins page.
+- [dsh-worktree-manager](packages/dsh-worktree-manager/README.md) — cross-Session
+  Git worktree inventory, uncommitted-change and merge risk, native occupancy
+  leases, local status/notes, guarded removal that keeps branches, a Worktrees
+  panel, a Session environment summary row and four agent tools.
 
 ### Enhancement bundle
 
