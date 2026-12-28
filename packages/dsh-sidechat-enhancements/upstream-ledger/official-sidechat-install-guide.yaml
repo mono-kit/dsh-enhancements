@@ -8,15 +8,15 @@ targets:
   - "@deepseek-ai/dsh-client-ui-sidechat"
   - "@deepseek-ai/dsh-plugin-manager"
 verified:
-  "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.2"
-  "@deepseek-ai/dsh-plugin-manager": "0.3.0-rc.2"
+  "@deepseek-ai/dsh-client-ui-sidechat": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-plugin-manager": "0.4.0-rc.1"
 
 gap:
-  - "官方 Side chat 不包含在 dsh-base / web-app 的默认组合中；插件缺失、停用、版本不匹配或未激活时，官方界面没有按状态给出的安装、启用或更新引导。"
+  - "官方 0.4.0-rc.1 的 Side chat 仍不包含在 dsh-base / web-app 的默认组合中；插件缺失、停用、版本不匹配或未激活时，官方界面没有按状态给出的安装、启用或更新引导。"
 
 evidence:
-  - "dsh-base 与 dsh-web-app 0.3.0-rc.2 的默认组合不包含 dsh-client-ui-sidechat。"
-  - "官方 0.3.0-rc.2 的 official-bundles on-demand catalog 没有收录 dsh-client-ui-sidechat，也没有针对该插件的安装引导、状态面板或一键安装入口。"
+  - "dsh-base 与 dsh-web-app 0.4.0-rc.1 的默认组合不包含 dsh-client-ui-sidechat；运行中的 0.4.0-rc.1 profile 把该插件列为独立安装的 profile bundle。"
+  - "官方 0.4.0-rc.1 的 official-bundles on-demand catalog 没有收录 dsh-client-ui-sidechat，也没有针对该插件的安装引导、状态面板或一键安装入口。"
 
 code:
   - "src/client/install-guide"
@@ -31,7 +31,7 @@ tests:
 
 assumptions:
   - "pluginManager 的 listBundles、installBundle、setBundleEnabled 与 BundleInfo/ChangeResult 形状保持可用"
-  - "通过 remote.sidechat 命名空间判断官方插件是否已激活"
+  - "通过 DSH 0.4 的 remote:sidechat 命名空间判断官方插件是否已激活"
   - "plugins.bundle.config、shell.overlay、sidebar.right.tab.guide.entry 等 slot 保持可用"
 
 watch:
@@ -49,7 +49,7 @@ watch:
 
 probe:
   mode: manual
-  detail: "在未安装官方插件的全新 profile 中打开 Web UI；如果原生 Plugins 页面已经按状态说明缺失、停用、版本不匹配或待激活，并提供等价的安装、启用或更新操作，就进入退役复核。"
+  detail: "在 0.4.0-rc.1 未安装官方插件的全新 profile 中打开 Web UI；如果原生 Plugins 页面已经按状态说明缺失、停用、版本不匹配或待激活，并提供等价的安装、启用或更新操作，就进入退役复核。"
 
 ux:
   value:
@@ -59,8 +59,8 @@ ux:
 
 officialCoverage: missing
 decision: keep
-keepReason: "官方当前既没有收录可一键安装的 Side chat，也没有按它的状态给出的安装、启用或更新引导；移除本实现会让用户回到手动识别包名和编辑配置的路径。"
-recheckWhen: "官方 DSH、plugin manager 或 on-demand catalog 为 Side chat 提供按状态区分的安装、启用或更新引导时，按 ux.retireBar 实测复核。"
+keepReason: "官方 0.4.0-rc.1 仍既没有收录可一键安装的 Side chat，也没有按它的状态给出的安装、启用或更新引导；移除本实现会让用户回到手动识别包名和编辑配置的路径。"
+recheckWhen: "官方 DSH、plugin manager 或 on-demand catalog 在 0.4 线之后的版本为 Side chat 提供按状态区分的安装、启用或更新引导时，按 ux.retireBar 实测复核。"
 
 retireWhen:
   - "官方 DSH 或 plugin manager 为 Side chat 提供按状态区分的安装、启用与更新引导"

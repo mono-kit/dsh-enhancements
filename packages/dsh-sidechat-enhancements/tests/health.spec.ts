@@ -37,7 +37,7 @@ describe('official sidechat health', () => {
   it('reports no issue for a running plugin newer than the catalog target', () => {
     expect(officialSideChatIssue(status({
       installed: true, enabled: true, active: true,
-      version: '0.4.0-alpha.1', expected: OFFICIAL_VERSION,
+      version: '0.4.0', expected: OFFICIAL_VERSION,
     }))).toBeNull()
   })
 

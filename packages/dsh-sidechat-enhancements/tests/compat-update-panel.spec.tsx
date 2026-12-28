@@ -69,8 +69,8 @@ describe('CompatibilityUpdatePanel', () => {
     let body = text(root.root)
     expect(body).toContain('compatPanelTitle')
     expect(body).toContain('0.4.0-alpha.1')
-    expect(body).toContain('^0.3.0-rc.2')
-    expect(body).toContain('Baseline: 0.3.0-rc.2')
+    expect(body).toContain('^0.4.0-rc.1')
+    expect(body).toContain('Baseline: 0.4.0-rc.1')
     expect(body).toContain('compatUnsupportedNoIssues')
     expect(body).toContain('Latest compatible release: 0.4.1')
     expect(checkSelfUpdateMock).toHaveBeenCalledExactlyOnceWith(
@@ -107,7 +107,7 @@ describe('CompatibilityUpdatePanel', () => {
 
   it('offers a compatible plugin update while the running DSH is supported', async () => {
     checkSelfUpdateMock.mockResolvedValue({ status: 'available', installed: SELF_VERSION, candidate: CANDIDATE })
-    const root = await renderPanel(contextWithDshVersion('0.3.0-rc.2'))
+    const root = await renderPanel(contextWithDshVersion('0.4.0-rc.1'))
     const body = text(root.root)
     expect(body).toContain('compatSupported')
     expect(body).toContain('Latest compatible release: 0.4.1')

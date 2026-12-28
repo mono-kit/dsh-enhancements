@@ -86,7 +86,7 @@ export function SidechatTabTitleWithActivity({ useTabInfo, useSessions, store, t
 
 /**
  * Register the shared activity store and all three indicator surfaces.
- * @param ctx - Client root with the rc.2 sidebar, Session, status and slot services.
+ * @param ctx - Client root with the DSH 0.4 sidebar, Session, status and slot services.
  * @param t - translator bound to the activity dictionary.
  */
 export function startSidechatActivity(ctx: ClientContext, t: (key: string) => string): void {
@@ -103,8 +103,8 @@ export function startSidechatActivity(ctx: ClientContext, t: (key: string) => st
       order: 20,
       inject: () => ({ store, t }),
     }, SidechatRowLeadingMark)), 'sidechat activity: sidebar row leading mark')
-    // DSH 0.3.0-rc.3 and 0.4 key the official title by its package id; older
-    // 0.3 baselines used the short `sidechat` key. Shadow both at lower priority.
+    // DSH 0.4 keys the official title by its package id; older baselines used
+    // the short `sidechat` key. Shadow both at lower priority.
     for (const key of ['@deepseek-ai/dsh-client-ui-sidechat', 'sidechat']) {
       scope.effect(() => scope.slots.inject('sidebar.right.pane.tab.title', () => scope.slots.register({
         name: 'sidebar.right.pane.tab.title',
@@ -114,14 +114,12 @@ export function startSidechatActivity(ctx: ClientContext, t: (key: string) => st
       }, SidechatTabTitleWithActivity)), `sidechat activity: ${key} tab title`)
     }
   }
-  // DSH 0.3 registers the status service as `uiSession.sessionStatus`; DSH 0.4
-  // uses `uiSession:sessionStatus`. Inject both spellings and let whichever
-  // becomes available start the shared activity scope once.
+  // DSH 0.4 addresses the associated status service with the colon form.
+  // Inject that key so the runtime starts the shared activity scope.
   const inject = (ctx as unknown as {
     readonly inject?: (deps: string[], callback: (scope: ClientContext) => unknown) => unknown
   }).inject
   if (typeof inject === 'function') {
-    inject(['uiSession', 'uiSession.sessionStatus'], start)
     inject(['uiSession', 'uiSession:sessionStatus'], start)
   } else {
     start(ctx)

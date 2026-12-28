@@ -2100,11 +2100,16 @@ window.__ModuleLoader__.load({
 		//#region ../../libs/dsh-release/lib/self-update.js
 		/** Generic self-update discovery and installation for DSH plugin bundles. */
 		function managerOf(ctx) {
+			let read;
 			try {
-				return ctx.get.bind(ctx)("remote.pluginManager");
+				read = ctx.get.bind(ctx);
 			} catch {
 				return;
 			}
+			for (const name of ["remote:pluginManager", "remote.pluginManager"]) try {
+				const candidate = read(name);
+				if (candidate !== null && typeof candidate === "object") return candidate;
+			} catch {}
 		}
 		function problemText(problem) {
 			const text = problem?.diagnostic?.trim() || problem?.message?.trim() || problem?.code?.trim();
@@ -2117,7 +2122,7 @@ window.__ModuleLoader__.load({
 		* Detect a newer compatible release directly from npm metadata and each
 		* release's support.json. DSH's Plugin Manager is consulted only afterwards,
 		* to confirm that this installation can be updated from the registry.
-		* @param ctx - context carrying `remote.pluginManager`.
+		* @param ctx - context carrying the remote Plugin Manager (`remote:pluginManager`, or legacy `remote.pluginManager`).
 		* @param dshVersion - running DSH release version.
 		* @param identity - package name and installed version.
 		* @param options - optional transport overrides for tests or a custom lookup.
@@ -2176,7 +2181,7 @@ window.__ModuleLoader__.load({
 		* Install the chosen release through the Plugin Manager from the registry that
 		* supplied the compatible release. DSH replaces the installed bundle and rolls
 		* back its own removal if the target installation fails.
-		* @param ctx - context carrying `remote.pluginManager`.
+		* @param ctx - context carrying the remote Plugin Manager (`remote:pluginManager`, or legacy `remote.pluginManager`).
 		* @param identity - package name and installed version.
 		* @param candidate - version and registry returned by {@link checkSelfUpdate}.
 		* @returns whether the update was applied and whether it needs a restart.
@@ -2759,10 +2764,10 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region support.json
 		var dsh = {
-			"baseline": "0.3.0-rc.2",
-			"supportedRange": "^0.3.0-rc.2"
+			"baseline": "0.4.0-rc.1",
+			"supportedRange": "^0.4.0-rc.1"
 		};
-		var requiredPlugins = { "@deepseek-ai/dsh-client-ui-sidechat": { "minimumVersion": "0.3.0-rc.2" } };
+		var requiredPlugins = { "@deepseek-ai/dsh-client-ui-sidechat": { "minimumVersion": "0.4.0-rc.1" } };
 		//#endregion
 		//#region src/client/install-guide/state.ts
 		/** Availability and in-flight state of the official side-chat plugin. */
@@ -2903,7 +2908,7 @@ window.__ModuleLoader__.load({
 		* @returns true when the namespace exists and passed the compat shape check.
 		*/
 		function hasOfficialSideChatRemote(ctx) {
-			return ctx.get("remote.sidechat") !== void 0;
+			return ctx.get("remote:sidechat") !== void 0;
 		}
 		//#endregion
 		//#region src/client/install-guide/install.ts
@@ -2970,7 +2975,7 @@ window.__ModuleLoader__.load({
 		async function inspectOfficialSideChat(ctx, t = (key) => en$1[key]) {
 			const read = ctx.get.bind(ctx);
 			const active = hasOfficialSideChatRemote(ctx);
-			const manager = read("remote.pluginManager");
+			const manager = read("remote:pluginManager");
 			if (manager === void 0) return {
 				manager: false,
 				installed: false,
@@ -3038,7 +3043,7 @@ window.__ModuleLoader__.load({
 				officialSideChat.markAvailable();
 				return;
 			}
-			const manager = read("remote.pluginManager");
+			const manager = read("remote:pluginManager");
 			if (manager === void 0) {
 				officialSideChat.markFailed(t("installUnavailable"));
 				showInstallFeedback(t("installUnavailable"), void 0, "error");
@@ -6003,9 +6008,9 @@ window.__ModuleLoader__.load({
 		//#region src/client/sidechat/closed-history-menu.tsx
 		/**
 		* Overlay replacement for the side-chat add-tab actions slot (absent in
-		* DSH 0.3.0-rc.2).
+		* DSH 0.4.0-rc.1).
 		*
-		* The 0.3.0-rc2 right sidebar renders the plus control (`data-dockkit-add-tab`)
+		* The 0.4.0-rc.1 right sidebar renders the plus control (`data-dockkit-add-tab`)
 		* and opens the guide tab directly. This feature intercepts that control in the
 		* capture phase and opens an anchored popup with the closed side conversations
 		* of the surrounding right-sidebar Session. With no closed side conversations
@@ -6642,7 +6647,7 @@ window.__ModuleLoader__.load({
 		}
 		/**
 		* Read which side-chat tabs are selected in a visible right-sidebar pane.
-		* The pinned DSH 0.3.0-rc.2 dock keeps its selected tab on `aria-selected` and
+		* The pinned DSH 0.4.0-rc.1 dock keeps its selected tab on `aria-selected` and
 		* exposes both the Session owner and the tab identity as data attributes.
 		* When the structural service is available, its active tab is used as a
 		* fallback for runtimes whose dock DOM differs.
@@ -6745,7 +6750,7 @@ window.__ModuleLoader__.load({
 		}
 		/**
 		* Register the shared activity store and all three indicator surfaces.
-		* @param ctx - Client root with the rc.2 sidebar, Session, status and slot services.
+		* @param ctx - Client root with the DSH 0.4 sidebar, Session, status and slot services.
 		* @param t - translator bound to the activity dictionary.
 		*/
 		function startSidechatActivity(ctx, t) {
@@ -6776,10 +6781,8 @@ window.__ModuleLoader__.load({
 				}, SidechatTabTitleWithActivity)), `sidechat activity: ${key} tab title`);
 			};
 			const inject = ctx.inject;
-			if (typeof inject === "function") {
-				inject(["uiSession", "uiSession.sessionStatus"], start);
-				inject(["uiSession", "uiSession:sessionStatus"], start);
-			} else start(ctx);
+			if (typeof inject === "function") inject(["uiSession", "uiSession:sessionStatus"], start);
+			else start(ctx);
 		}
 		//#endregion
 		//#region src/client/mounts.ts
@@ -7296,7 +7299,7 @@ window.__ModuleLoader__.load({
 				mount: mountClosedHistory,
 				requires: [
 					"remote",
-					"remote.session",
+					"remote:session",
 					"slots",
 					"locale",
 					"sidebarRight",
@@ -7320,11 +7323,11 @@ window.__ModuleLoader__.load({
 				capabilities: {
 					"required": {
 						"sidebarRight.mounted": ["getSnapshot", "subscribe"],
-						"uiSession.sessionStatus": ["getSnapshot", "subscribe"]
+						"uiSession:sessionStatus": ["getSnapshot", "subscribe"]
 					},
 					"optional": {
-						"uiSession.sessionStatus": ["mark"],
-						"uiSession.sessionStatus.readingReady": ["getSnapshot", "subscribe"],
+						"uiSession:sessionStatus": ["mark"],
+						"uiSession:sessionStatus.readingReady": ["getSnapshot", "subscribe"],
 						"sidebarRight": ["isExpanded", "active"]
 					}
 				}

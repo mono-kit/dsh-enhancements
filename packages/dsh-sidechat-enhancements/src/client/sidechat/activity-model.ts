@@ -163,8 +163,8 @@ function dotStateOf(
   fallbackRunning: boolean,
   hideUnread: boolean,
 ): ActivityDotState {
-  // DSH 0.3 keeps `running` true for an open turn that is blocked on the
-  // user's answer. That is represented by the inline hint, not by loading.
+  // A blocked open turn may keep `running` true in the status service.
+  // That is represented by the inline hint, not by loading.
   if (activityWaitingKindOf(status) !== undefined) return 'idle'
   if ((status?.running ?? fallbackRunning) === true) return 'ongoing'
   if (status?.completionUnread === true && !hideUnread) {

@@ -135,7 +135,7 @@ describe('activity slot registration', () => {
     expect(registered[2]?.component).toBe(SidechatTabTitleWithActivity)
   })
 
-  it('accepts either DSH status service name and starts only one shared scope', () => {
+  it('injects the DSH 0.4 status service name and starts one shared scope', () => {
     const registered: Record<string, unknown>[] = []
     const injectCalls: string[][] = []
     const callbacks: Array<() => void> = []
@@ -154,7 +154,6 @@ describe('activity slot registration', () => {
     }
     startSidechatActivity(ctx as never, t)
     expect(injectCalls).toEqual([
-      ['uiSession', 'uiSession.sessionStatus'],
       ['uiSession', 'uiSession:sessionStatus'],
     ])
     // A callback without the service does not start or consume the one start.
@@ -176,9 +175,8 @@ describe('activity slot registration', () => {
     callbacks.length = 0
     registered.length = 0
     startSidechatActivity(statusCtx as never, t)
-    // Both injected spellings arrive; only the first successful scope registers.
+    // The colon-spelled service arrives and registers the shared scope once.
     callbacks[0]?.()
-    callbacks[1]?.()
     expect(registered.map(entry => entry.name)).toEqual([
       'sidebar.session.row.leading',
       'sidebar.right.pane.tab.title',

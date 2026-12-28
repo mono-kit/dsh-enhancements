@@ -116,7 +116,7 @@ export async function inspectOfficialSideChat(
 ): Promise<OfficialSideChatStatus> {
   const read = ctx.get.bind(ctx) as (name: string) => unknown;
   const active = hasOfficialSideChatRemote(ctx);
-  const manager = read('remote.pluginManager') as PluginManagerRemote | undefined;
+  const manager = read('remote:pluginManager') as PluginManagerRemote | undefined;
   if (manager === undefined) {
     return { manager: false, installed: false, enabled: false, active, expected: OFFICIAL_VERSION, minimum: OFFICIAL_MIN_VERSION };
   }
@@ -178,7 +178,7 @@ async function installOnce(
     officialSideChat.markAvailable()
     return
   }
-  const manager = read('remote.pluginManager') as PluginManagerRemote | undefined
+  const manager = read('remote:pluginManager') as PluginManagerRemote | undefined
   if (manager === undefined) {
     officialSideChat.markFailed(t('installUnavailable'))
     showInstallFeedback(t('installUnavailable'), undefined, 'error')
