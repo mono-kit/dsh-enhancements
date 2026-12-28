@@ -465,6 +465,26 @@ async function runTarget({ root, packageInfo, target, tarball, outDir, scenarioL
         throw new Error(`could not install ${plugin.name}@${plugin.version} for DSH ${target.dshVersion}:\n${(installed.stderr || installed.stdout).slice(-2000)}`)
       }
     }
+    if (target.negative === true) {
+      // Negative scenarios exercise the advisory-warning path for a package
+      // that still loads outside its declared range. The real CLI refuses that
+      // install through engines.dsh, so grant the exact-version exemption in
+      // this temporary profile before installing the package under test.
+      const exempted = await runDshCommand({
+        dshVersion: target.dshVersion,
+        args: [
+          'plugin', '--profile', 'web', 'allow-version',
+          `${packageInfo.name}@${packageInfo.version}`,
+          '--dsh-version', target.dshVersion, '--accept-risk',
+        ],
+        dshHome,
+        npmCache,
+        cwd: root,
+      })
+      if (exempted.code !== 0) {
+        throw new Error(`could not exempt ${packageInfo.name}@${packageInfo.version} on DSH ${target.dshVersion}:\n${(exempted.stderr || exempted.stdout).slice(-2000)}`)
+      }
+    }
     const packed = await runDshCommand({
       dshVersion: target.dshVersion,
       args: ['plugin', '--profile', 'web', 'add', tarball],

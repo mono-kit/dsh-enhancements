@@ -29,7 +29,15 @@ const support = {
 const versions = [
   '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3',
   '0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0-alpha.2',
+  '0.4.0-rc.1',
 ]
+
+const support040 = {
+  dsh: { baseline: '0.4.0-rc.1', supportedRange: '^0.4.0-rc.1' },
+  requiredPlugins: {
+    '@deepseek-ai/dsh-client-ui-sidechat': { minimumVersion: '0.4.0-rc.1' },
+  },
+}
 
 describe('DSH compatibility matrix resolution', () => {
   it('keeps baseline and the newest supported version for PRs', () => {
@@ -133,6 +141,45 @@ describe('DSH compatibility matrix resolution', () => {
     assert.equal(plan.targets.length, 1)
     assert.equal(plan.targets[0].dshVersion, '0.4.0-alpha.1')
     assert.equal(plan.targets[0].negative, true)
+    assert.deepEqual(plan.targets[0].requiredPlugins, [])
+  })
+
+  it('skips companion plugins on negative targets older than their minimum', async () => {
+    const fetchImpl = async () => ({
+      ok: true,
+      json: async () => ({ versions: Object.fromEntries(versions.map(version => [version, {}])) }),
+    })
+    const plan = await resolvePackagePlan({
+      packageInfo: {
+        support: support040,
+        negativeTargets: ['0.4.0-alpha.1'],
+      },
+      versions,
+      profile: 'negative',
+      fetchImpl,
+    })
+    assert.equal(plan.targets.length, 1)
+    assert.equal(plan.targets[0].dshVersion, '0.4.0-alpha.1')
+    assert.equal(plan.targets[0].negative, true)
+    assert.deepEqual(plan.targets[0].requiredPlugins, [])
+  })
+
+  it('skips companion plugins on explicit targets outside the supported range', async () => {
+    const fetchImpl = async () => ({
+      ok: true,
+      json: async () => ({ versions: Object.fromEntries(versions.map(version => [version, {}])) }),
+    })
+    const plan = await resolvePackagePlan({
+      packageInfo: { support: support040 },
+      versions,
+      profile: 'pr',
+      explicit: ['0.4.0-alpha.1'],
+      fetchImpl,
+    })
+    assert.equal(plan.targets.length, 1)
+    assert.equal(plan.targets[0].dshVersion, '0.4.0-alpha.1')
+    assert.equal(plan.targets[0].negative, true)
+    assert.deepEqual(plan.targets[0].requiredPlugins, [])
   })
 })
 
