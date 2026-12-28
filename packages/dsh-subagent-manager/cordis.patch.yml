@@ -1,0 +1,3 @@
+- insert:
+    - id: monozx-subagent-manager
+      name: '@monozx/dsh-subagent-manager'

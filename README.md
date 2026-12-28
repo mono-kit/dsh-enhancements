@@ -55,6 +55,19 @@ dsh plugin --profile web add @monozx/dsh-worktree-manager
 It requires DSH `^0.4.0-rc.1`; its lease and removal gates use native POSIX
 `flock` (macOS/Linux).
 
+Subagent Manager is an independent bundle that extends native DSH subagents:
+it adds optional worktree placement through the worktree manager, durable
+dispatch records, Agent Teams task binding, start entry points and extra
+details on native Subagents rows:
+
+```sh
+dsh plugin --profile web add @monozx/dsh-subagent-manager
+```
+
+It requires DSH `^0.4.0-alpha.1` (rc.1 and later 0.4 releases are included).
+Install the worktree manager as well to place subagents in existing idle
+worktrees.
+
 Selection annotations is an independent bundle for commenting on selected
 assistant text without changing the composer draft:
 
@@ -84,8 +97,9 @@ reads before installing, offering an update or loading the profile. Releases
 outside that range are refused, and an installed bundle that rejects the
 running DSH is skipped at startup. The supported ranges live in the
 [side-chat bundle's support.json](packages/dsh-sidechat-enhancements/support.json),
-the [worktree manager's support.json](packages/dsh-worktree-manager/support.json)
-and the [updater's support.json](packages/dsh-enhancements-updater/support.json).
+the [worktree manager's support.json](packages/dsh-worktree-manager/support.json),
+the [Subagent Manager's support.json](packages/dsh-subagent-manager/support.json) and the
+[updater's support.json](packages/dsh-enhancements-updater/support.json).
 
 Within its supported range, the side-chat bundle checks each feature's required
 services and optional capabilities independently, so a missing API skips only
@@ -122,6 +136,11 @@ policy.
   Git worktree inventory, uncommitted-change and merge risk, native occupancy
   leases, local status/notes, guarded removal that keeps branches, a Worktrees
   panel, a Session environment summary row and four agent tools.
+- [dsh-subagent-manager](packages/dsh-subagent-manager/README.md) — extensions
+  for native DSH subagents: `start_subagent` / `list_subagents` tools, durable
+  SubagentRecord metadata, optional worktree reservation and starting `cwd`,
+  optional Agent Teams task binding, extra details on native Subagents rows,
+  sidebar badge/start action, composer trigger and New Subagent dialog.
 
 ### Enhancement bundle
 
@@ -132,7 +151,6 @@ policy.
   panel, wider right-sidebar tabs and a Web macOS shortcut migration. These
   features ship as one bundle and degrade independently within its supported
   DSH range.
-
 - [dsh-selection-annotations](packages/dsh-selection-annotations/README.md) —
   select settled text in an assistant reply to add a comment. A 20px `+`
   directly left of the first selected character puts a blue numbered badge at

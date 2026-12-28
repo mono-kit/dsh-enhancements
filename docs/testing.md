@@ -88,6 +88,9 @@ Current dedicated capability suites:
 | | occupancy leases (`worktree-occupancy-lease`) | `tests/worktree-manager.spec.ts`, `tests/orchestration.spec.ts` |
 | | placement reservations and logical parent (`worktree-placement-reservation`) | `tests/orchestration.spec.ts`, `tests/service.spec.ts`, `tests/client-surfaces.client.spec.tsx` |
 | | bundle compat wiring and optional `uiWorkspace` degradation | `tests/compat.client.spec.ts`, `tests/dsh/worktree-manager.spec.mjs` |
+| `packages/dsh-subagent-manager` | worktree-aware subagent dispatch, dispatch records and Agent Teams task binding (`subagent-worktree-dispatch`) | `tests/service.spec.ts` |
+| | extension details on native Subagents rows, sidebar/composer entry points and New Subagent dialog (`subagent-panel-enhancements`) | `tests/client.client.spec.tsx` |
+| | bundle compat wiring and missing-service degradation | `tests/client.client.spec.tsx` |
 | `libs/dsh-compat` | runtime checks, capability issues, transparent context wrapper, feature gate, build helper | `tests/runtime-checks.spec.ts`, `tests/issues.spec.ts`, `tests/compat.spec.ts`, `tests/define-compat.spec.ts`, `tests/build.spec.ts` |
 | `libs/dsh-release` | DSH/npm release lookup, self-update identity and update receipts | `tests/release-check.spec.ts`, `tests/semver.spec.ts`, `tests/dsh-version.spec.ts`, `tests/self-update.spec.ts`, `tests/update-receipt.spec.ts` |
 | `libs/dsh-notices` | notice centers/managers, dismissal storage, update-warning policy | `tests/notices.spec.ts`, `tests/manager.spec.ts`, `tests/warning-dismissal.spec.ts` |

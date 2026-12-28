@@ -18,6 +18,7 @@ DSH-facing units are **product plugin bundles**, not internal features.
 packages/dsh-sidechat-enhancements   one DSH plugin bundle: side-chat features
 packages/dsh-enhancements-updater    runtime-probed install/update hub for installed plugins
 packages/dsh-worktree-manager        cross-Session Git worktree inventory, leases, metadata and safe removal
+packages/dsh-subagent-manager          extensions for native subagents: worktree-aware start, dispatch records, task binding and Subagents-row details
 libs/dsh-compat                      DSH-shaped context wrapper, API/capability checks + build helper
 libs/dsh-release                     DSH/npm version lookup, self-update and update receipts
 libs/dsh-notices                     notice instances/order center, update-warning policy + generic UI
@@ -41,6 +42,15 @@ tools/*                              standalone CLI/tool packages
   authenticated same-origin Web routes call that one service. Its Client half
   registers the Worktrees panel, sidebar icon and Session environment summary
   row. It does not depend on Side chat or the updater.
+- `dsh-subagent-manager` is a separate product bundle that extends native
+  continuable subagents. Its Host service owns SubagentRecords,
+  `start_subagent` / `list_subagents` tools and an authenticated same-origin
+  API; it calls DSH's `subagents.startActivation` and treats
+  `dsh-worktree-manager` and Agent Teams as optional services. Its Client half
+  adds extension details to native Subagents rows and adds additive sidebar and
+  composer slots; it does not register a second child-session list. It does not
+  depend on Side chat or the updater, and the worktree manager never depends on
+  it.
 
 ## Runtime compatibility
 

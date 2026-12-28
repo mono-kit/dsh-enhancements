@@ -1,0 +1,60 @@
+schema: 2
+id: subagent-panel-enhancements
+title: Subagent start flow and SubagentRecord details on native Subagents rows
+kind: feature-gap
+status: active
+
+targets:
+  - "@deepseek-ai/dsh-client-ui-session-panel"
+  - "@deepseek-ai/dsh-client-ui-workspace"
+verified:
+  "@deepseek-ai/dsh-client-ui-session-panel": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-client-ui-workspace": "0.4.0-rc.1"
+
+gap:
+  - "官方 Session panel 的 Subagents 活动区已经列出全部原生子 Agent（item id 就是子会话 id），因此不能再注册第二份列表；但官方不在原生 subagent 行上显示 SubagentRecord 驱动的工作树、共享任务和派发 id。"
+  - "原生 Workspace 会话行没有活跃 SubagentRecord 数量徽标或为当前会话启动带工作树 subagent 的 hover 操作；原生 composer 左侧也没有 Subagent 入口。"
+  - "原生 Subagents 的 hover 详情只有子 Agent 名称、模式与用量；派发 id、关联工作树、共享任务以及原生 pendingInput 推导出的 attention 状态需要在同一行详情中补充。"
+
+evidence:
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-client-ui-session-panel README：sessionPanelActivities.register(activity) 是原生 live-work 入口，Subagents 已经是 order 200 的原生活动区；本包不注册独立列表，而是在 conversation.session.panel.activity.item.details 的 key 'subagents' 槽位追加扩展详情。"
+  - "官方 @deepseek-ai/dsh-client-ui-subagent 源码：subagentActivities 以子会话 id 作为 SessionPanelActivityItem.id；该 key 的 details 槽位可由插件补充额外内容。"
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-client-ui-workspace README：sidebar.workspaces.session.row.action 与 sidebar.session.row.trailing 是公开的会话行扩展槽位，默认不接受启动或计数语义。"
+  - "DSH 0.4.0-rc.1 的 conversation.input.left 是 composer 工具栏左槽位，但官方没有一键启动带工作树 subagent 的入口。"
+
+code:
+  - "src/client/mount.tsx"
+  - "src/client/components.tsx"
+  - "src/client/store.ts"
+  - "src/client/transport.ts"
+
+tests:
+  - "tests/client.client.spec.tsx"
+
+assumptions:
+  - "conversation.session.panel.activity.item.details 的 subagents key 未被其它插件占用；本包的详情组件对没有 SubagentRecord 的子会话返回 null，不改变原生 hover 内容。"
+  - "slot 注册在缺少某个可选宿主槽位时不会影响其它已注册槽位；本包只在所需的 slots、locale 可用时挂载。"
+
+probe:
+  mode: manual
+  detail: "在真实 DSH 0.4 Web profile 中安装本包并打开一个 root 会话：确认 Session 面板里只有一份 Subagents 列表；hover 有 SubagentRecord 的子会话行时详情额外出现状态、工作树、任务与派发 id，普通子 Agent 的详情不变。确认 sidebar 会话行出现活跃记录数量徽标与 hover ＋，composer 左侧有 ＋ Subagent，二者能打开对话框并在 Start 后启动。若官方提供同等的扩展详情与启动流程，按 retireBar 复核后删除 Client 实现。"
+
+ux:
+  value:
+    - "原生 Subagents 是唯一的子 Agent 列表；扩展元数据补充在 hover 详情中，不制造第二份重复行"
+    - "用户可以从会话行 hover ＋ 或 composer ＋ Subagent 直接为当前会话启动带工作树的 subagent，不需要手写工具参数"
+    - "会话行尾部只显示有 SubagentRecord 的活跃 subagent 数量，不把未记录的 subagent 误计入"
+  officialShortfall:
+    - "官方 Subagents 活动区列出并打开子 Agent，但没有 SubagentRecord 驱动的工作树、共享任务、派发 id 和 attention 详情，也没有活跃记录数量或为当前会话选择空闲工作树启动 subagent 的入口。"
+  retireBar:
+    - "官方 Subagents 行原生显示 SubagentRecord 关联的工作树、任务、派发 id 与 attention 状态，或提供等价的扩展详情而不重复子 Agent 行"
+    - "官方 Workspace 会话行和 composer 提供等价的带工作树 subagent 启动入口"
+
+officialCoverage: partial
+decision: keep
+keepReason: "官方 Subagents 列表与 hover 槽位可以承载扩展详情，但不能替代 SubagentRecord 驱动的派发入口、空闲工作树选择、任务绑定和活跃计数；本包只贡献这些增量。"
+recheckWhen: "DSH Client 的 Subagents 活动区或 Workspace 浏览器在 0.4 线之后加入 SubagentRecord 级详情或派发启动界面后，按 probe 在真实 Web profile 复核。"
+
+retireWhen:
+  - "官方在唯一的 Subagents 列表中显示派发记录的工作树、任务、派发 id 与 attention 状态，用户不需要安装本包"
+  - "官方提供为单个会话选择空闲工作树并启动 subagent 的入口，用户不需要安装本包"

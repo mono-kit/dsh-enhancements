@@ -26,8 +26,9 @@
   - 界面设计：[docs/worktree-manager-ui.md](docs/worktree-manager-ui.md)
   - 可点击原型（示意数据）：[prototypes/worktree-manager/index.html](prototypes/worktree-manager/index.html)
   - 实现包：[packages/dsh-worktree-manager](packages/dsh-worktree-manager/README.zh.md)
-- [ ] **Worker 会话派发** — 新建独立 root 会话、发送 prompt、等待与续聊；worktree 只是可选的放置位置。
-- [ ] **跨会话消息** — 持久 ask/reply、消息与唤醒。
+- [x] **Subagent 管理扩展**（首版已实现，路径 `packages/dsh-subagent-manager`；真实 DSH Web 端到端仍待补）— 不新增 Agent 类型，为原生 subagent 增加可选 worktree 预留/cwd、持久 SubagentRecord、`start_subagent`/`list_subagents`、可选 Agent Teams 任务、原生 Subagents 行的扩展详情与新建对话框。
+  - 实现包：[packages/dsh-subagent-manager](packages/dsh-subagent-manager/README.zh.md) · 早期设计原型：[prototypes/worker-ui](prototypes/worker-ui/)
+- [x] **跨会话消息** — 初版复用 DSH 原生 subagent 的 `send_message` / `wait_agent` / 完成通知，不另建邮箱插件；类型化邮箱/优先级/确认只在原生语义不够时再评估。
 - [ ] **工作区看板 UI** — 独立 Client 包。
 - [ ] **orca-lite bundle** — 以上插件的 profile 组合。
 - [ ] **Orca → DSH 桥接** — 独立方向：ACP 兼容性、权限、富事件、可能的常驻会话。

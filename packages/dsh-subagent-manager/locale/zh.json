@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Subagent 管理",
+    "description": "扩展原生 DSH subagent：在空闲工作树中启动、保留派发记录、绑定共享任务，并在原生 Subagents 行补充关联工作树与任务详情。",
+    "detail": "docs/DETAIL.md"
+  }
+}

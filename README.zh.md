@@ -8,7 +8,7 @@
 
 主要产品是 **侧聊增强（Side chat enhancements）**：它为官方实验插件 **Side chat** 补齐自动标题、已关闭侧聊菜单、会话活动状态、安装引导、兼容性与更新面板，以及若干 Web 使用体验改进。官方 Side chat 插件必须在同一个 DSH profile 中安装并启用；即使尚未安装，本 bundle 仍会加载并显示安装引导。
 
-仓库根目录是私有的，本身不是插件。除主 bundle 外，仓库还包含一个独立的更新入口、一个工作树管理插件、三个共享库和两个独立的开发工具。`packages/`、`libs/`、`tools/` 下的每个包都有自己的版本、README 和发布周期。
+仓库根目录是私有的，本身不是插件。除主 bundle 外，仓库还包含一个独立的更新入口、工作树管理与 Subagent 管理插件、三个共享库和两个独立的开发工具。`packages/`、`libs/`、`tools/` 下的每个包都有自己的版本、README 和发布周期。
 
 ## 快速开始
 
@@ -36,6 +36,14 @@ dsh plugin --profile web add @monozx/dsh-worktree-manager
 
 它要求 DSH `^0.4.0-rc.1`，占用租约和删除闸门依赖原生 POSIX `flock`（macOS/Linux）。
 
+Subagent Manager 是独立 bundle，用于扩展原生 DSH subagent：增加可选的工作树放置、持久派发记录、Agent Teams 任务绑定、启动入口，以及原生 Subagents 行的扩展详情：
+
+```sh
+dsh plugin --profile web add @monozx/dsh-subagent-manager
+```
+
+它要求 DSH `^0.4.0-alpha.1`（包含 rc.1 及后续 0.4 版本）。要把 subagent 放进独立的已有工作树，请同时安装工作树管理。
+
 选区注解是独立 bundle，用于在助手回复里框选文字写评论，同时不改动输入区草稿：
 
 ```sh
@@ -46,7 +54,7 @@ dsh plugin --profile web add @monozx/dsh-selection-annotations
 
 ## 兼容性
 
-每个 DSH bundle 都在自己的 `support.json` 中声明版本支持策略。workspace 的生成脚本会把 `dsh.supportedRange` 镜像进 `engines.dsh`，DSH 会在安装、提示更新和加载 profile 前读取这个字段；因此支持范围外的发布会被拒绝，已安装但拒绝当前 DSH 的 bundle 会在启动时被跳过。具体支持范围以[侧聊增强的 support.json](packages/dsh-sidechat-enhancements/support.json)、[工作树管理的 support.json](packages/dsh-worktree-manager/support.json)与[更新入口的 support.json](packages/dsh-enhancements-updater/support.json)为准。
+每个 DSH bundle 都在自己的 `support.json` 中声明版本支持策略。workspace 的生成脚本会把 `dsh.supportedRange` 镜像进 `engines.dsh`，DSH 会在安装、提示更新和加载 profile 前读取这个字段；因此支持范围外的发布会被拒绝，已安装但拒绝当前 DSH 的 bundle 会在启动时被跳过。具体支持范围以[侧聊增强的 support.json](packages/dsh-sidechat-enhancements/support.json)、[工作树管理的 support.json](packages/dsh-worktree-manager/support.json)、[Subagent Manager 的 support.json](packages/dsh-subagent-manager/support.json)与[更新入口的 support.json](packages/dsh-enhancements-updater/support.json)为准。
 
 在支持的范围内，侧聊增强 bundle 会独立检查每个功能所需的服务和可选能力；某个接口缺失时只跳过受影响的功能。更新入口是刻意设置的例外：它的支持策略设置 `dsh.runtimeProbed` 并省略 `engines.dsh`，因此其他 bundle 被跳过后它仍能提供更新。完整策略见[架构文档](docs/architecture.md#runtime-compatibility)。
 
@@ -68,11 +76,11 @@ dsh plugin --profile web add @monozx/dsh-selection-annotations
 
 - [dsh-enhancements-updater](packages/dsh-enhancements-updater/README.zh.md) — 面向已安装 DSH 插件的轻量跨版本安装与更新入口，按运行时能力探测。它检查 DSH 报告为可从 registry 更新的全部已安装 profile 插件：本仓库的白名单 bundle 按 DSH 版本线的 npm dist-tag 获得安装入口和经版本线校验的更新，其他已安装插件获得 DSH 通用的兼容更新候选。每个操作都需要用户点击；启用、停用和卸载仍由 DSH 的 Plugins 页负责。
 - [dsh-worktree-manager](packages/dsh-worktree-manager/README.zh.md) — 跨会话的 Git 工作树库存、未提交改动与合并风险、原生占用租约、本机状态/备注、保留分支的安全删除、工作树面板、会话环境摘要行，以及四个 Agent 工具。
+- [dsh-subagent-manager](packages/dsh-subagent-manager/README.zh.md) — 扩展原生 DSH subagent：`start_subagent` / `list_subagents` 工具、持久 SubagentRecord 元数据、可选工作树预留与起始 cwd、可选 Agent Teams 任务绑定、原生 Subagents 行的扩展详情、会话行徽标/启动动作、输入栏入口和新建 Subagent 对话框。
 
 ### 增强插件
 
 - [dsh-sidechat-enhancements](packages/dsh-sidechat-enhancements/README.zh.md) — 主要插件 bundle：侧聊自动标题、右侧栏加号上的已关闭侧聊菜单、会话活动状态指示、官方 Side chat 安装引导与版本状态、兼容性与更新面板、更宽的右侧栏标签，以及 Web macOS 快捷键迁移。这些功能同属一个 bundle，在支持的 DSH 版本范围内各自独立降级。
-
 - [dsh-selection-annotations](packages/dsh-selection-annotations/README.zh.md) — 在已结束的助手回复里框选文字写评论：20px 的 `+` 紧贴第一个被选字符左边，点下去在选区末尾显示蓝色编号，并在所选文字上方浮出紧凑的 Codex 式评论输入条。输入条只有一个圆形箭头，悬停才显示 Enter 添加/保存与 Cmd/Ctrl+Enter 发送的提示，没有 Add/Send 按钮；提交后的注解成为输入框顶部的编号卡片，点卡片先滚到对应编号再重开评论输入条。原文上只保留编号徽标，不再画蓝色高亮层；编号在滚动容器图层内随页面原生滚动，悬停显示内容弹窗，点击直接编辑，点击外部隐藏编辑框。输入框原生发送箭头或 Enter 会把注解散连同草稿作为一条消息发出，草稿为空时也能只发注解；箭头上的 `Cmd/Ctrl+Enter` 可立即发送注解且不改输入框草稿。发出的注解显示为 Codex 式反馈卡片而非 quote 样式。原生 Quote text / Side conversation 不受影响。
 
 ### 库

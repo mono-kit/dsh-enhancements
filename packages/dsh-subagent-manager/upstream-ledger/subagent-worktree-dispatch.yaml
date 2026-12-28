@@ -1,0 +1,59 @@
+schema: 2
+id: subagent-worktree-dispatch
+title: Subagent dispatch records with worktree-aware startup and shared task binding
+kind: feature-gap
+status: active
+
+targets:
+  - "@deepseek-ai/dsh-subagent"
+  - "@deepseek-ai/dsh-agent-team"
+  - "@deepseek-ai/dsh-tool-subagent-control"
+verified:
+  "@deepseek-ai/dsh-subagent": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-agent-team": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-tool-subagent-control": "0.4.0-rc.1"
+
+gap:
+  - "官方 subagent 运行时提供可续聊的本地子会话，Host API 的 startActivation 接受 childId、cwd、agentPreset 和 prompt；但模型侧的 subagent/subagent_fork 工具不能选择工作树目录，也没有一条插件可查询的持久记录把某个子会话的派发身份、工作树和共享任务绑定在一起。"
+  - "原生 subagent/start、subagent/end 只描述执行生命周期；Agent Teams 共享任务有归属和依赖，但不记录该任务由哪个工作树起始的子会话承担，也没有带工作树预留的启动入口。"
+  - "原生 subagent 控制工具能在同一棵树里 send_message、wait_agent、interrupt_agent，但没有与一次工作树/任务派发关联的持久身份。"
+
+evidence:
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-subagent README：startActivation 接受 childId/cwd/agentPreset/prompt，但模型侧 @deepseek-ai/dsh-tool-subagent 的 subagent/subagent_fork 参数不包含 cwd 或派发记录。"
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-agent-team README：任务是 root Session 日志上的共享任务板，入口没有工作树预留，也不保存 SubagentRecord。"
+  - "官方 0.4.0-rc.1 @deepseek-ai/dsh-tool-subagent-control README：send_message、wait_agent、interrupt_agent 只在同一棵 subagent 树内工作，不保存派发身份、工作树或任务绑定。"
+
+code:
+  - "src/service.ts"
+  - "src/store.ts"
+  - "src/prompt.ts"
+  - "src/types.ts"
+
+tests:
+  - "tests/service.spec.ts"
+
+assumptions:
+  - "dsh-worktree-manager 的 place()/releaseReservation() 与 working-directory 租约钩子可在子会话以 cwd 直接启动时完成预留到占用的转换；本包的 mock 测试不验证这条跨插件链路。"
+  - "Agent Teams 开启后，子会话拥有 team_task_update 工具，能够 claim/complete 由协调者创建的共享任务。"
+
+probe:
+  mode: manual
+  detail: "在真实 DSH 0.4 profile 中安装 dsh-subagent-manager（可选同时安装 dsh-worktree-manager），对一个 root 会话调用 start_subagent：确认子会话以预留 childId、指定 cwd 启动，SubagentRecord 写入并在 list_subagents 中返回；完成后原生完成通知回到父会话，输入审批/提问时状态变为 attention。若 subagent/Agent Teams 原生提供派发记录、预留工作树启动和任务绑定，按 retireBar 复核后删除本插件实现。"
+
+ux:
+  value:
+    - "一个 Agent 可以通过 start_subagent 把任务交给可续聊的 subagent，并拿到派发 id、子会话 id、工作树和共享任务的可查询记录"
+    - "工作树选择、预留与启动失败释放由同一个入口完成，subagent 完成/取消/失败状态跟随原生 subagent 生命周期"
+    - "协调者可在同一次调用中选择是否创建共享任务，子会话的初始说明包含认领与完成约定"
+  retireBar:
+    - "官方 subagent 入口接受持久派发记录、已有空闲工作树的预留与启动 cwd、可选 Agent Teams 任务绑定，并自动清理失败预留"
+    - "官方模型侧工具能在不手写 SubagentRecord 的情况下列出这些派发记录"
+
+officialCoverage: missing
+decision: keep
+keepReason: "官方提供的是通用 subagent 原语和任务板，缺少把两者组合成工作树感知派发所需的持久记录、任务绑定和失败清理；本插件只增加扩展元数据与组合入口，运行时仍复用原生 subagent。"
+recheckWhen: "DSH 的 subagent 工具或 Agent Teams 在 0.4 线之后提供派发记录、工作树感知的启动入口或任务绑定后，按 probe 在受支持的 0.4 基线上复核。"
+
+retireWhen:
+  - "官方能在一次调用里指定工作树并预留/启动可续聊子会话，返回持久可查询的派发记录"
+  - "官方能把预留工作树与 Agent Teams 任务绑定，并在启动失败时释放预留"

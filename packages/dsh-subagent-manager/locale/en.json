@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Subagent Manager",
+    "description": "Extend native DSH subagents: launch them in existing idle worktrees, keep dispatch metadata, bind shared tasks, and enrich native Subagents rows.",
+    "detail": "docs/DETAIL.md"
+  }
+}
