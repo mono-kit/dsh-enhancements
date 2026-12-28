@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent, ReactNode, RefObject } from 'react'
 import type { WorktreeListSnapshot, WorktreeMeta, WorktreeMetaRequest, WorktreeRemoveResult, WorktreeRow, WorktreeStatus } from '../types.ts'
-import { CheckIcon, Chevron } from './icons.tsx'
+import { CheckIcon, Chevron, ChevronDown } from './icons.tsx'
 import type { Translate } from './model.ts'
 import { branchName, countWorktrees, dirtyLabel, formatRelativeTime, orderedWorktrees, snapshotIsNotGit, statsLabel, statusLabel } from './model.ts'
 import { panelCss } from './styles.ts'
@@ -311,23 +311,26 @@ export function WorktreePanel({ t, api, navigation, openSession, startSession }:
             {workspaceChoices.length > 0 && (
               <>
                 <span className="wtm-label">{t('panel.workspace')}</span>
-                <select
-                  className="wtm-select"
-                  aria-label={t('panel.workspace')}
-                  value={selectedWorkspace}
-                  disabled={loading || refreshing || dialog !== null}
-                  onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                    dialogRefreshRef.current?.abort()
-                    snapshotEpochRef.current += 1
-                    setDialog(current => current !== null && !current.busy ? null : current)
-                    setWorkspaceId(event.target.value === 'all' ? null : event.target.value)
-                    setExpanded(new Set())
-                    setFilter('all')
-                  }}
-                >
-                  <option value="all">{t('panel.allWorkspaces')}</option>
-                  {workspaceChoices.map(choice => <option key={choice.id} value={choice.id}>{choice.title}</option>)}
-                </select>
+                <span className="wtm-select-shell">
+                  <select
+                    className="wtm-select"
+                    aria-label={t('panel.workspace')}
+                    value={selectedWorkspace}
+                    disabled={loading || refreshing || dialog !== null}
+                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                      dialogRefreshRef.current?.abort()
+                      snapshotEpochRef.current += 1
+                      setDialog(current => current !== null && !current.busy ? null : current)
+                      setWorkspaceId(event.target.value === 'all' ? null : event.target.value)
+                      setExpanded(new Set())
+                      setFilter('all')
+                    }}
+                  >
+                    <option value="all">{t('panel.allWorkspaces')}</option>
+                    {workspaceChoices.map(choice => <option key={choice.id} value={choice.id}>{choice.title}</option>)}
+                  </select>
+                  <span className="wtm-select-caret" aria-hidden="true"><ChevronDown /></span>
+                </span>
               </>
             )}
             <button
@@ -636,20 +639,23 @@ function StatusSelect({ row, t, onMeta }: { row: WorktreeRow; t: Translate; onMe
   const [busy, setBusy] = useState(false)
   const value = row.meta.status ?? ''
   return (
-    <select
-      className="wtm-select"
-      aria-label={t('detail.status')}
-      value={value}
-      disabled={busy}
-      onChange={(event) => {
-        const next = event.target.value === '' ? null : event.target.value as WorktreeStatus
-        setBusy(true)
-        void onMeta({ path: row.path, status: next }).catch(() => {}).finally(() => setBusy(false))
-      }}
-    >
-      <option value="">{t('status.placeholder')}</option>
-      {STATUSES.map(status => <option key={status} value={status}>{statusLabel(status, t)}</option>)}
-    </select>
+    <span className="wtm-select-shell">
+      <select
+        className="wtm-select"
+        aria-label={t('detail.status')}
+        value={value}
+        disabled={busy}
+        onChange={(event) => {
+          const next = event.target.value === '' ? null : event.target.value as WorktreeStatus
+          setBusy(true)
+          void onMeta({ path: row.path, status: next }).catch(() => {}).finally(() => setBusy(false))
+        }}
+      >
+        <option value="">{t('status.placeholder')}</option>
+        {STATUSES.map(status => <option key={status} value={status}>{statusLabel(status, t)}</option>)}
+      </select>
+      <span className="wtm-select-caret" aria-hidden="true"><ChevronDown /></span>
+    </span>
   )
 }
 
@@ -785,7 +791,7 @@ function DeleteDialog({
       role="presentation"
       onMouseDown={(event) => { if (event.target === event.currentTarget && !dialog.busy) onClose() }}
     >
-      <div ref={modalRef} className="wtm-modal" role="dialog" aria-modal="true" aria-labelledby="wtm-delete-title">
+      <div ref={modalRef} className="wtm-modal" role="dialog" aria-modal="true" aria-busy={dialog.checking} aria-labelledby="wtm-delete-title">
         <h2 id="wtm-delete-title">{title}</h2>
         {row.locked ? (
           <p>{t('detail.lockedHint')}</p>
@@ -822,7 +828,6 @@ function DeleteDialog({
             )}
           </>
         )}
-        {dialog.checking && <p className="wtm-muted">{t('dialog.checking')}</p>}
         {dialog.error !== null && (
           <p className="wtm-inline-error">
             {row.missing ? t('dialog.cleanupFailed', { message: dialog.error }) : t('dialog.failed', { message: dialog.error })}
@@ -836,7 +841,9 @@ function DeleteDialog({
             <button type="button" className="wtm-btn wtm-btn-danger" disabled={disableConfirm} onClick={onConfirm}>
               {dialog.busy
                 ? row.missing ? t('dialog.cleaning') : t('dialog.deleting')
-                : row.missing ? t('dialog.cleanup') : t('dialog.delete')}
+                : dialog.checking
+                  ? t('dialog.checking')
+                  : row.missing ? t('dialog.cleanup') : t('dialog.delete')}
             </button>
           )}
         </div>

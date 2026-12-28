@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { en, format } from '../src/client/locales.ts'
 import { countWorktrees, dirtyLabel, formatRelativeTime, orderedWorktrees, snapshotIsNotGit, statsLabel, statusLabel } from '../src/client/model.ts'
+import { panelCss } from '../src/client/styles.ts'
 import type { WorktreeRow } from '../src/types.ts'
 
 function translate(key: string, values: Record<string, string | number> = {}): string {
@@ -35,6 +36,14 @@ afterEach(() => {
 })
 
 describe('worktree panel model', () => {
+  it('uses DSH mask and raised-surface tokens for dialogs and custom select affordances', () => {
+    expect(panelCss).not.toContain('--dsw-alias-bg-overlay')
+    expect(panelCss).toContain('background: var(--dsw-alias-bg-mask-1')
+    expect(panelCss).toContain('background: var(--dsw-alias-bg-layer-2)')
+    expect(panelCss).toContain('appearance: none; -webkit-appearance: none;')
+    expect(panelCss).toContain('padding-right: 30px')
+  })
+
   it('orders in-use rows, then dirty rows, then the rest by recent commit', () => {
     const rows = [
       row('/clean-old', { lastCommitAt: 10 }),

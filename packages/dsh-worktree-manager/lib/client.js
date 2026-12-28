@@ -77,6 +77,20 @@ window.__ModuleLoader__.load({
 				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m5.2 8.1 1.9 1.9 3.7-3.9" })]
 			});
 		}
+		function ChevronDown() {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
+				viewBox: "0 0 16 16",
+				width: 14,
+				height: 14,
+				fill: "none",
+				stroke: "currentColor",
+				strokeWidth: "1.5",
+				strokeLinecap: "round",
+				strokeLinejoin: "round",
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m4 6 4 4 4-4" })
+			});
+		}
 		//#endregion
 		//#region src/client/model.ts
 		/** Count rows by the panel's three risk dimensions. */
@@ -184,7 +198,16 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px;
   background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
   font: inherit; font-size: 13px;
+  appearance: none; -webkit-appearance: none;
+  padding-right: 30px; cursor: pointer;
 }
+.wtm-select-shell { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.wtm-select-caret {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; color: var(--dsw-alias-label-secondary);
+  pointer-events: none;
+}
+.wtm-select-caret svg { display: block; }
 .wtm-input {
   width: 100%; min-height: 30px; padding: 4px 8px;
   border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px;
@@ -300,13 +323,15 @@ window.__ModuleLoader__.load({
 @media (prefers-reduced-motion: reduce) { .wtm-skeleton-line { animation: none; } }
 .wtm-modal-backdrop {
   position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center;
-  padding: 24px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 30%, transparent);
+  padding: 24px; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.48));
+  backdrop-filter: var(--dsw-mask-blur, blur(8px));
+  -webkit-backdrop-filter: var(--dsw-mask-blur, blur(8px));
 }
 .wtm-modal {
   width: min(470px, 100%); max-height: calc(100vh - 48px); overflow: auto;
-  padding: 18px 20px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px;
-  background: var(--dsw-alias-bg-overlay); color: var(--dsw-alias-label-primary);
-  box-shadow: 0 12px 36px color-mix(in srgb, var(--dsw-alias-label-primary) 24%, transparent);
+  padding: 20px 20px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-panel, 12px);
+  background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-prominent, 0 12px 36px rgba(0, 0, 0, 0.24));
 }
 .wtm-modal h2 { margin: 0 0 8px; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
 .wtm-modal p { margin: 0 0 10px; font-size: 13px; line-height: 1.55; color: var(--dsw-alias-label-secondary); }
@@ -322,8 +347,8 @@ window.__ModuleLoader__.load({
   position: fixed; top: 40px; left: 50%; transform: translateX(-50%); z-index: 1400;
   display: flex; align-items: flex-start; gap: 10px; pointer-events: none;
   min-width: 280px; max-width: min(520px, calc(100vw - 32px)); padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-overlay);
-  box-shadow: 0 8px 28px color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent);
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-elevation-prominent, 0 8px 28px rgba(0, 0, 0, 0.24));
 }
 .wtm-toast-icon { flex: none; color: var(--dsw-alias-state-success-primary); margin-top: 2px; }
 .wtm-toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -962,26 +987,33 @@ window.__ModuleLoader__.load({
 									children: [workspaceChoices.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 										className: "wtm-label",
 										children: t("panel.workspace")
-									}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("select", {
-										className: "wtm-select",
-										"aria-label": t("panel.workspace"),
-										value: selectedWorkspace,
-										disabled: loading || refreshing || dialog !== null,
-										onChange: (event) => {
-											dialogRefreshRef.current?.abort();
-											snapshotEpochRef.current += 1;
-											setDialog((current) => current !== null && !current.busy ? null : current);
-											setWorkspaceId(event.target.value === "all" ? null : event.target.value);
-											setExpanded(/* @__PURE__ */ new Set());
-											setFilter("all");
-										},
-										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
-											value: "all",
-											children: t("panel.allWorkspaces")
-										}), workspaceChoices.map((choice) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
-											value: choice.id,
-											children: choice.title
-										}, choice.id))]
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+										className: "wtm-select-shell",
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("select", {
+											className: "wtm-select",
+											"aria-label": t("panel.workspace"),
+											value: selectedWorkspace,
+											disabled: loading || refreshing || dialog !== null,
+											onChange: (event) => {
+												dialogRefreshRef.current?.abort();
+												snapshotEpochRef.current += 1;
+												setDialog((current) => current !== null && !current.busy ? null : current);
+												setWorkspaceId(event.target.value === "all" ? null : event.target.value);
+												setExpanded(/* @__PURE__ */ new Set());
+												setFilter("all");
+											},
+											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
+												value: "all",
+												children: t("panel.allWorkspaces")
+											}), workspaceChoices.map((choice) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
+												value: choice.id,
+												children: choice.title
+											}, choice.id))]
+										}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: "wtm-select-caret",
+											"aria-hidden": "true",
+											children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChevronDown, {})
+										})]
 									})] }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
 										type: "button",
 										className: "wtm-btn",
@@ -1406,26 +1438,33 @@ window.__ModuleLoader__.load({
 		function StatusSelect({ row, t, onMeta }) {
 			const [busy, setBusy] = (0, react.useState)(false);
 			const value = row.meta.status ?? "";
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("select", {
-				className: "wtm-select",
-				"aria-label": t("detail.status"),
-				value,
-				disabled: busy,
-				onChange: (event) => {
-					const next = event.target.value === "" ? null : event.target.value;
-					setBusy(true);
-					onMeta({
-						path: row.path,
-						status: next
-					}).catch(() => {}).finally(() => setBusy(false));
-				},
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
-					value: "",
-					children: t("status.placeholder")
-				}), STATUSES.map((status) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
-					value: status,
-					children: statusLabel(status, t)
-				}, status))]
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+				className: "wtm-select-shell",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("select", {
+					className: "wtm-select",
+					"aria-label": t("detail.status"),
+					value,
+					disabled: busy,
+					onChange: (event) => {
+						const next = event.target.value === "" ? null : event.target.value;
+						setBusy(true);
+						onMeta({
+							path: row.path,
+							status: next
+						}).catch(() => {}).finally(() => setBusy(false));
+					},
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
+						value: "",
+						children: t("status.placeholder")
+					}), STATUSES.map((status) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
+						value: status,
+						children: statusLabel(status, t)
+					}, status))]
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					className: "wtm-select-caret",
+					"aria-hidden": "true",
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChevronDown, {})
+				})]
 			});
 		}
 		function NoteEditor({ path, note, t, onMeta }) {
@@ -1541,6 +1580,7 @@ window.__ModuleLoader__.load({
 					className: "wtm-modal",
 					role: "dialog",
 					"aria-modal": "true",
+					"aria-busy": dialog.checking,
 					"aria-labelledby": "wtm-delete-title",
 					children: [
 						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h2", {
@@ -1588,10 +1628,6 @@ window.__ModuleLoader__.load({
 								onChange: onToggleDirty
 							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("dialog.confirmDirty") })]
 						})] })] }),
-						dialog.checking && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-							className: "wtm-muted",
-							children: t("dialog.checking")
-						}),
 						dialog.error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 							className: "wtm-inline-error",
 							children: row.missing ? t("dialog.cleanupFailed", { message: dialog.error }) : t("dialog.failed", { message: dialog.error })
@@ -1610,7 +1646,7 @@ window.__ModuleLoader__.load({
 								className: "wtm-btn wtm-btn-danger",
 								disabled: disableConfirm,
 								onClick: onConfirm,
-								children: dialog.busy ? row.missing ? t("dialog.cleaning") : t("dialog.deleting") : row.missing ? t("dialog.cleanup") : t("dialog.delete")
+								children: dialog.busy ? row.missing ? t("dialog.cleaning") : t("dialog.deleting") : dialog.checking ? t("dialog.checking") : row.missing ? t("dialog.cleanup") : t("dialog.delete")
 							})]
 						})
 					]

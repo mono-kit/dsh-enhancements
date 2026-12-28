@@ -4,6 +4,11 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 
 ## [Unreleased]
 
+- Fix Worktrees panel polish issues: use a custom chevron with dedicated
+  padding in the workspace and status selects; use DSH's modal mask and raised
+  layer tokens so delete dialogs and toasts stay readable in the dark theme;
+  keep the checking state in the confirm button so the dialog height does not
+  jump when the fresh check completes.
 - Separate computed occupancy from manual labels in the Worktrees panel: the
   row now shows a colored `In use` / `Reserved` pill (or a quiet `Idle` state)
   before system risk and the muted manual status tag, and the expanded detail

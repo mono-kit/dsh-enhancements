@@ -154,6 +154,7 @@ describe('worktree manager client surfaces', () => {
     const select = renderer.root.findByProps({ 'aria-label': 'Workspace' })
     expect(select.props.value).toBe('all')
     expect(labelOf(select)).toContain('All workspaces')
+    expect(renderer.root.findAllByProps({ className: 'wtm-select-caret' }).length).toBeGreaterThan(0)
     await act(async () => { renderer.unmount() })
   })
 
@@ -460,6 +461,64 @@ describe('worktree manager client surfaces', () => {
     expect(after).toContain('feat-new')
     expect(after).not.toContain('feat-old')
     expect(after).not.toContain('"className":"wtm-skeleton"')
+    await act(async () => { renderer.unmount() })
+  })
+
+  it('keeps the delete dialog height stable while its refresh runs', async () => {
+    const clean = row('/repo/.agents/worktrees/feat-clean', { branch: 'feat-clean' })
+    const current = snapshot([clean])
+    let resolveRefresh!: (value: unknown) => void
+    const pendingRefresh = new Promise(resolve => { resolveRefresh = resolve })
+    const api = {
+      list: vi.fn()
+        .mockResolvedValueOnce({ ok: true, value: current })
+        .mockImplementationOnce(() => pendingRefresh),
+      updateMeta: vi.fn(),
+      remove: vi.fn(),
+      sessionWorktree: vi.fn(),
+    }
+    let renderer!: ReactTestRenderer
+    await act(async () => {
+      renderer = create(
+        <WorktreePanel t={t} api={api as any} navigation={{ focusPath: null }} openSession={() => {}} />,
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await flush()
+    await act(async () => {
+      renderer.root.findByProps({ 'data-worktree-path': clean.path })
+        .findByProps({ className: 'wtm-row-head' }).props.onClick()
+    })
+    const deleteButton = renderer.root.findByProps({ 'data-worktree-path': clean.path })
+      .findAllByType('button').find(candidate => labelOf(candidate).includes('Delete worktree'))
+    expect(deleteButton).toBeDefined()
+    await act(async () => { deleteButton!.props.onClick() })
+    expect(renderer.root.findAllByProps({ className: 'wtm-select-caret' }).length).toBeGreaterThanOrEqual(2)
+
+    const checkingDialog = renderer.root.findByProps({ role: 'dialog' })
+    expect(checkingDialog.props['aria-busy']).toBe(true)
+    const paragraphsWhileChecking = checkingDialog.findAllByType('p')
+    expect(paragraphsWhileChecking).toHaveLength(1)
+    expect(paragraphsWhileChecking[0]!.props.className).toBeUndefined()
+    const checkingButton = checkingDialog.findAllByType('button')
+      .find(candidate => labelOf(candidate).includes('Checking…'))
+    expect(checkingButton).toBeDefined()
+    expect(checkingButton!.props.disabled).toBe(true)
+
+    await act(async () => {
+      resolveRefresh({ ok: true, value: current })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await flush()
+    const settledDialog = renderer.root.findByProps({ role: 'dialog' })
+    expect(settledDialog.props['aria-busy']).toBe(false)
+    expect(settledDialog.findAllByType('p')).toHaveLength(1)
+    const confirmButton = settledDialog.findAllByType('button')
+      .find(candidate => labelOf(candidate).includes('Delete worktree'))
+    expect(confirmButton).toBeDefined()
+    expect(confirmButton!.props.disabled).toBe(false)
     await act(async () => { renderer.unmount() })
   })
 
