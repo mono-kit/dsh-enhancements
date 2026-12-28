@@ -168,9 +168,8 @@ const checks = new Map<string, SurfaceCheck>([
 ])
 
 // DSH 0.3.x names an associated Remote service with a dot (`remote.session`).
-// DSH 0.4.0-alpha.1 migrated to a colon (`remote:session`) with a compatibility
-// path that still accepts the dot form. Accept both spellings in the wrapper so
-// the shared library serves both plugin lines.
+// DSH 0.4 uses a colon (`remote:session`). Accept both spellings in the wrapper
+// so the shared library serves both plugin lines.
 for (const [name, check] of [...checks]) {
   if (name.startsWith('remote:')) checks.set(name.replace(':', '.'), check)
 }

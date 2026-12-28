@@ -39,7 +39,7 @@ pnpm run test:dsh-compat -- --package @monozx/dsh-sidechat-enhancements
 pnpm run test:dsh-compat -- --profile full
 
 # Investigate one exact target without resolving a range
-pnpm run test:dsh-compat -- --dsh 0.3.0-rc.3 --slow-ms 5000
+pnpm run test:dsh-compat -- --dsh 0.4.0-rc.1 --slow-ms 5000
 
 # Verify graceful degradation on intentionally unsupported targets
 pnpm run test:dsh-compat -- --profile negative
@@ -67,6 +67,12 @@ reads the real `~/.dsh` profile or credentials.
 
 The model is always the local deterministic mock. The DSH Host, Client,
 official plugins and the package under test are real.
+
+The generated profile also pins `workspace-controller.documentsDirectory` to
+`<DSH_HOME>/Documents`. DSH therefore creates its first-use default Workspace
+inside the temporary home even on CI runners without a configured system
+Documents directory, leaving the chat composer ready for scenarios and never
+touching the real user directory.
 
 ## Scenario contract
 
@@ -137,9 +143,9 @@ the matrix:
 
 ```json
 {
-  "dsh": { "baseline": "0.3.0-rc.2", "supportedRange": "^0.3.0-rc.2" },
+  "dsh": { "baseline": "0.4.0-rc.1", "supportedRange": "^0.4.0-rc.1" },
   "requiredPlugins": {
-    "@deepseek-ai/dsh-client-ui-sidechat": { "minimumVersion": "0.3.0-rc.2" }
+    "@deepseek-ai/dsh-client-ui-sidechat": { "minimumVersion": "0.4.0-rc.1" }
   }
 }
 ```
@@ -178,7 +184,10 @@ the trusted default branch via `workflow_run`, with `contents: write`,
 `summary.png` / `report.json` / `summary.md` to the `ci-artifacts` branch under
 `pr-<number>/<run-id>/`, and upserts one bot-managed PR comment containing the
 inline image and detailed results. The `ci-artifacts` branch is created on the
-first publish if it does not exist.
+first publish if it does not exist. Git smart HTTP authenticates with the
+workflow token as an `x-access-token` Basic credential; the checkout keeps
+credentials out of the trusted default-branch worktree, and the temporary
+evidence repository uses the header only for its fetch and push commands.
 
 Because `mono-kit/dsh-enhancements` is public, the comment can embed a public
 `raw.githubusercontent.com/.../ci-artifacts/.../summary.png` URL. For a private
@@ -213,25 +222,45 @@ it still updates the PR comment with a failure notice.
   then reloading does not adapt it again.
 - `notices-unsupported` (`scope: 'unsupported'`, configured in `targets.json`):
   on DSH `0.4.0-alpha.1` the out-of-support warning shows the running version
-  and declared support, and dismissing it persists across reload.
+  and declared support, and dismissing it persists across reload. Negative
+  targets install only the package under test: companion plugins may not publish
+  a build for that intentionally unsupported DSH line. The temporary profile
+  grants DSH's exact-version exemption before installing the package under test,
+  so the unsupported-range advisory path can be exercised despite `engines.dsh`.
 
 `@monozx/dsh-enhancements-updater` is runtime-probed and omits `engines.dsh`. Its
-`enhancements-hub` scenario has `scope: 'all'`, and its `support.json` sets
-`dsh.runtimeTargets` to `0.3.0-rc.2` and `0.4.0-alpha.1`. The default PR and full
-matrix profiles therefore run it on both lines without a manual `--dsh`; the overlay
-must render the whitelisted sidechat entry's install action on each target. The
-scenario then:
+`enhancements-hub` and `enhancements-hub-no-line-release` scenarios have
+`scope: 'supported'`, and its `support.json` sets `dsh.runtimeTargets` to
+`0.3.0-rc.2` and `0.4.0-rc.1`. The default PR and full matrix profiles therefore
+run both scenarios on both lines without a manual `--dsh`.
+
+These scenarios do not depend on whether the public npm registry already has a
+`dsh-<major>.<minor>` release. Each starts a temporary local npm registry, points
+the isolated profile's `.npmrc` at it, and serves deterministic installable DSH
+bundle fixtures:
+
+- `enhancements-hub` publishes the running line's dist-tag and intercepts the
+  browser's registry lookup to read the same fixture. It asserts that the overlay
+  renders the whitelisted sidechat entry's install action, then:
 
 - breaks the temporary profile's pnpm workspace and clicks Install, asserting the
   overlay shows `Action failed:` and keeps the Install action for retry;
 - restores the profile and clicks Install again, waits for the success note and
-  verifies the sidechat bundle appears on DSH's native Plugins page;
-- asserts that installing the newest 0.3-compatible release does not immediately
-  offer the historical 0.4.0 release whose published manifest predates `engines.dsh`.
-- installs `dsh-plugin-message-history@1.0.5` into the temporary profile as a
-  non-whitelisted third-party fixture, reloads, asserts the overlay shows the
-  package-name row with an Update action from DSH's generic candidate, and clicks
-  that Update (the fixture is not enabled or loaded).
+  verifies the fixture version is installed in the profile manifest and the
+  sidechat bundle appears on DSH's native Plugins page;
+- includes a newer historical fixture release whose manifest has no `engines.dsh`;
+  DSH's generic version listing would accept it, but the line tag still names the
+  installed release, so the updater must not offer that historical build.
+- installs the non-whitelisted `dsh-plugin-message-history@1.0.5` fixture, reloads,
+  asserts the overlay shows the package-name row with an Update action from DSH's
+  generic candidate, and clicks that Update (the old fixture is not enabled or
+  loaded). The same local registry serves the compatible `2.0.0` fixture and the
+  test verifies it is installed.
+
+- `enhancements-hub-no-line-release` is the separate smoke scenario for absence:
+  its local registry serves no `dsh-<major>.<minor>` tag for the whitelisted
+  sidechat package. The scenario waits until the hub has actually requested the
+  registry metadata, then asserts that no overlay appears.
 
 Unit tests in `tests/hub.spec.ts` and `tests/hub-ui.spec.tsx` cover update success
 and failure, a new version appearing while dismissed, registry tag lookup failures,

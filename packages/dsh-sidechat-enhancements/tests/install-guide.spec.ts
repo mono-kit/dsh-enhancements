@@ -23,9 +23,9 @@ function featureHarness(initial: Bundle[], officialRemote = false) {
   const slotOptions: Record<string, unknown>[] = []
   const guideDisposals: ReturnType<typeof vi.fn>[] = []
   const ctx = {
-    get: (name: string) => name === 'remote.pluginManager'
+    get: (name: string) => name === 'remote:pluginManager'
       ? manager
-      : name === 'remote.sidechat' && officialRemote ? {} : undefined,
+      : name === 'remote:sidechat' && officialRemote ? {} : undefined,
     remote: { $on: (_event: string, listener: () => void) => { changed = listener; return () => {} } },
     on: () => () => {},
     sidebarRightTabs: { register: () => { const dispose = vi.fn(); guideDisposals.push(dispose); return dispose } },
@@ -108,7 +108,7 @@ describe('install-guide feature', () => {
     vi.useFakeTimers()
     vi.stubGlobal('sessionStorage', memoryStorage())
     const newer: Bundle[] = [{
-      name: OFFICIAL_PACKAGE, installed: true, enabled: true, version: '0.4.0-alpha.1',
+      name: OFFICIAL_PACKAGE, installed: true, enabled: true, version: '0.4.0',
       installTarget: { spec: OFFICIAL_PACKAGE, version: OFFICIAL_VERSION },
     }]
     const h = featureHarness(newer, true)

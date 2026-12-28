@@ -39,7 +39,7 @@ function candidateTransport(version = '0.4.1', supportedRange = '^0.4.0-alpha.1'
 
 function client(manager: unknown): Pick<ClientContext, 'get'> {
   return {
-    get: (name: string) => name === 'remote.pluginManager' ? manager : undefined,
+    get: (name: string) => name === 'remote:pluginManager' ? manager : undefined,
   } as unknown as Pick<ClientContext, 'get'>
 }
 

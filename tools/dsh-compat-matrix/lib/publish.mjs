@@ -14,6 +14,12 @@ import { pathToFileURL } from 'node:url'
 
 export const COMMENT_MARKER = '<!-- dsh-compat-matrix -->'
 
+/** Build the Git smart HTTP auth header used when pushing evidence. */
+export function gitAuthorization(token) {
+  const encoded = Buffer.from(`x-access-token:${token}`, 'utf8').toString('base64')
+  return `AUTHORIZATION: basic ${encoded}`
+}
+
 export function rawEvidenceUrl({ repo, branch = 'ci-artifacts', pr, runId, file = 'summary.png' }) {
   return `https://raw.githubusercontent.com/${repo}/${branch}/pr-${pr}/${runId}/${file}`
 }
@@ -53,7 +59,7 @@ function findFile(directory, name) {
 }
 
 function git(args, cwd, token, allowFailure = false) {
-  const header = `http.extraheader=AUTHORIZATION: bearer ${token}`
+  const header = `http.extraheader=${gitAuthorization(token)}`
   const result = spawnSync('git', ['-c', header, ...args], {
     cwd,
     encoding: 'utf8',

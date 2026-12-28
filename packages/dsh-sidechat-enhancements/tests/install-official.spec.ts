@@ -13,7 +13,7 @@ import {
 function fakeClient(manager: unknown) {
   return {
     remote: { pluginManager: manager },
-    get: (name: string) => name === 'remote.pluginManager' ? manager : undefined,
+    get: (name: string) => name === 'remote:pluginManager' ? manager : undefined,
     logger: { warn: vi.fn() },
   } as never
 }
@@ -29,11 +29,11 @@ afterEach(() => {
 describe('official minimum version', () => {
   it('accepts the minimum and newer versions but rejects older or invalid versions', () => {
     expect(officialVersionAtLeast(OFFICIAL_MIN_VERSION)).toBe(true)
-    expect(officialVersionAtLeast('0.4.0-alpha.2')).toBe(true)
+    expect(officialVersionAtLeast('0.4.0-rc.2')).toBe(true)
     expect(officialVersionAtLeast('0.4.0')).toBe(true)
     expect(officialVersionAtLeast('0.4.1-alpha.1')).toBe(true)
-    expect(officialVersionAtLeast('0.3.0-rc.1')).toBe(false)
-    expect(officialVersionAtLeast('0.3.0-rc.5')).toBe(true)
+    expect(officialVersionAtLeast('0.4.0-alpha.3')).toBe(false)
+    expect(officialVersionAtLeast('0.3.0-rc.5')).toBe(false)
     expect(officialVersionAtLeast('0.2.3')).toBe(false)
     expect(officialVersionAtLeast('not-a-version')).toBe(false)
   })
@@ -268,7 +268,7 @@ describe('installOfficialSideChat', () => {
       listBundles: async () => ({
         ok: true as const,
         value: [{
-          name: OFFICIAL_PACKAGE, installed: true, enabled: true, version: '0.4.0-alpha.1',
+          name: OFFICIAL_PACKAGE, installed: true, enabled: true, version: '0.4.0',
           installTarget: { spec: OFFICIAL_PACKAGE, version: OFFICIAL_VERSION },
         }],
       }),
@@ -290,7 +290,7 @@ describe('installOfficialSideChat', () => {
       listBundles: async () => ({
         ok: true as const,
         value: [{
-          name: OFFICIAL_PACKAGE, installed: true, enabled: false, version: '0.4.0-alpha.1',
+          name: OFFICIAL_PACKAGE, installed: true, enabled: false, version: '0.4.0',
           installTarget: { spec: OFFICIAL_PACKAGE, version: '0.2.3-alpha.4' },
         }],
       }),
@@ -325,7 +325,7 @@ describe('installOfficialSideChat', () => {
 
   it('does not install when the Remote is already present', async () => {
     const installBundle = vi.fn()
-    await installOfficialSideChat({ remote: { sidechat: {}, pluginManager: { installBundle } }, get: (name: string) => name === 'remote.sidechat' ? {} : undefined } as never, t)
+    await installOfficialSideChat({ remote: { sidechat: {}, pluginManager: { installBundle } }, get: (name: string) => name === 'remote:sidechat' ? {} : undefined } as never, t)
     expect(installBundle).not.toHaveBeenCalled()
     expect(officialSideChat.getSnapshot().status).toBe('available')
   })
@@ -345,8 +345,8 @@ describe('official sidechat status copy', () => {
     expect(officialStatusText({ ...healthy, version: '0.2.3-alpha.4' }, t)).toBe('officialStatusBelowMinimum')
     expect(officialActionText({ ...healthy, version: '0.2.3-alpha.4' }, t)).toBe('officialActionUpdate')
 
-    expect(officialStatusText({ ...healthy, version: '0.4.0-alpha.1' }, t)).toBe('officialStatusRunning')
-    expect(officialActionText({ ...healthy, version: '0.4.0-alpha.1' }, t)).toBe('officialStatusRunning')
+    expect(officialStatusText({ ...healthy, version: '0.4.0' }, t)).toBe('officialStatusRunning')
+    expect(officialActionText({ ...healthy, version: '0.4.0' }, t)).toBe('officialStatusRunning')
 
     expect(officialStatusText({ ...healthy, enabled: false }, t)).toBe('officialStatusDisabled')
     expect(officialActionText({ ...healthy, enabled: false }, t)).toBe('officialActionEnable')
@@ -361,7 +361,7 @@ describe('official sidechat status copy', () => {
   it('does not call the plugin ready while a required minimum is not satisfied', () => {
     expect(officialSideChatReady(healthy)).toBe(true)
     expect(officialSideChatReady({
-      ...healthy, version: '0.4.0-alpha.1', expected: OFFICIAL_MIN_VERSION,
+      ...healthy, version: '0.4.0', expected: OFFICIAL_MIN_VERSION,
     })).toBe(true)
     expect(officialSideChatReady({ ...healthy, active: false })).toBe(false)
     expect(officialSideChatReady({ ...healthy, enabled: false })).toBe(false)
@@ -485,7 +485,7 @@ describe('inspectOfficialSideChat failure reporting', () => {
       listBundles: async () => ({ ok: false as const, error: { code: 'list-failed', message: 'catalog unavailable' } }),
     }
     const ctx = {
-      get: (name: string) => name === 'remote.pluginManager' ? manager : name === 'remote.sidechat' ? {} : undefined,
+      get: (name: string) => name === 'remote:pluginManager' ? manager : name === 'remote:sidechat' ? {} : undefined,
       logger: { warn: vi.fn() },
     } as never
     const status = await inspectOfficialSideChat(ctx)

@@ -9,14 +9,26 @@ import {
 } from '../src/matrix.mjs'
 import { renderReportHtml, renderSummaryMarkdown } from '../src/report.mjs'
 import {
-  buildComment, publishEvidence, rawEvidenceUrl, COMMENT_MARKER,
+  buildComment, gitAuthorization, publishEvidence, rawEvidenceUrl, COMMENT_MARKER,
 } from '../src/publish.mjs'
+import { renderProfilePatch } from '../src/runner.mjs'
 
 describe('DSH compatibility matrix CLI entry', () => {
   it('can be imported without running the CLI', async () => {
     const exitCode = process.exitCode
     await import('../src/cli.mjs')
     assert.equal(process.exitCode, exitCode)
+  })
+})
+
+describe('DSH compatibility temporary profile', () => {
+  it('pins first-use workspace creation to the isolated Documents directory', () => {
+    const dshHome = join(tmpdir(), 'dsh-compat-profile-test')
+    const mockUrl = 'http://127.0.0.1:43123/v1'
+    const patch = renderProfilePatch({ dshHome, mockUrl })
+    const documentsDirectory = JSON.stringify(join(dshHome, 'Documents'))
+    assert.ok(patch.includes('- id: workspace-controller\n  config:\n    documentsDirectory: ' + documentsDirectory + '\n'))
+    assert.ok(patch.includes('        baseURL: ' + mockUrl + '\n'))
   })
 })
 
@@ -29,7 +41,15 @@ const support = {
 const versions = [
   '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3',
   '0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0-alpha.2',
+  '0.4.0-rc.1',
 ]
+
+const support040 = {
+  dsh: { baseline: '0.4.0-rc.1', supportedRange: '^0.4.0-rc.1' },
+  requiredPlugins: {
+    '@deepseek-ai/dsh-client-ui-sidechat': { minimumVersion: '0.4.0-rc.1' },
+  },
+}
 
 describe('DSH compatibility matrix resolution', () => {
   it('keeps baseline and the newest supported version for PRs', () => {
@@ -133,6 +153,45 @@ describe('DSH compatibility matrix resolution', () => {
     assert.equal(plan.targets.length, 1)
     assert.equal(plan.targets[0].dshVersion, '0.4.0-alpha.1')
     assert.equal(plan.targets[0].negative, true)
+    assert.deepEqual(plan.targets[0].requiredPlugins, [])
+  })
+
+  it('skips companion plugins on negative targets older than their minimum', async () => {
+    const fetchImpl = async () => ({
+      ok: true,
+      json: async () => ({ versions: Object.fromEntries(versions.map(version => [version, {}])) }),
+    })
+    const plan = await resolvePackagePlan({
+      packageInfo: {
+        support: support040,
+        negativeTargets: ['0.4.0-alpha.1'],
+      },
+      versions,
+      profile: 'negative',
+      fetchImpl,
+    })
+    assert.equal(plan.targets.length, 1)
+    assert.equal(plan.targets[0].dshVersion, '0.4.0-alpha.1')
+    assert.equal(plan.targets[0].negative, true)
+    assert.deepEqual(plan.targets[0].requiredPlugins, [])
+  })
+
+  it('skips companion plugins on explicit targets outside the supported range', async () => {
+    const fetchImpl = async () => ({
+      ok: true,
+      json: async () => ({ versions: Object.fromEntries(versions.map(version => [version, {}])) }),
+    })
+    const plan = await resolvePackagePlan({
+      packageInfo: { support: support040 },
+      versions,
+      profile: 'pr',
+      explicit: ['0.4.0-alpha.1'],
+      fetchImpl,
+    })
+    assert.equal(plan.targets.length, 1)
+    assert.equal(plan.targets[0].dshVersion, '0.4.0-alpha.1')
+    assert.equal(plan.targets[0].negative, true)
+    assert.deepEqual(plan.targets[0].requiredPlugins, [])
   })
 })
 
@@ -166,6 +225,13 @@ describe('DSH compatibility reports', () => {
 })
 
 describe('PR evidence publishing helpers', () => {
+  it('authenticates Git smart HTTP with the installation token basic header', () => {
+    assert.equal(
+      gitAuthorization('test-token'),
+      `AUTHORIZATION: basic ${Buffer.from('x-access-token:test-token').toString('base64')}`,
+    )
+  })
+
   it('builds immutable public raw URLs for evidence images', () => {
     assert.equal(rawEvidenceUrl({
       repo: 'mono-kit/dsh-enhancements', pr: 42, runId: 9001,

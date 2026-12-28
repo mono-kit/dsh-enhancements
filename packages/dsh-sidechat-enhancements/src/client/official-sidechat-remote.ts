@@ -12,5 +12,5 @@ import type { ClientContext } from './context.ts'
  * @returns true when the namespace exists and passed the compat shape check.
  */
 export function hasOfficialSideChatRemote(ctx: Pick<ClientContext, 'get'>): boolean {
-  return ctx.get('remote.sidechat') !== undefined
+  return ctx.get('remote:sidechat') !== undefined
 }

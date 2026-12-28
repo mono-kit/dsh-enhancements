@@ -8,14 +8,14 @@ targets:
   - "@deepseek-ai/dsh-client-ui-sidechat"
   - "@deepseek-ai/dsh-client-ui-sidebar-right"
 verified:
-  "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.2"
-  "@deepseek-ai/dsh-client-ui-sidebar-right": "0.3.0-rc.2"
+  "@deepseek-ai/dsh-client-ui-sidechat": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-client-ui-sidebar-right": "0.4.0-rc.1"
 
 gap:
-  - "官方 dock tab chip 最小宽度只有 80px，容纳不下带图标、关闭按钮和可能两位数序号的侧聊标题。"
+  - "官方 0.4.0-rc.1 的 dock tab chip 最小宽度仍只有 80px，容纳不下带图标、关闭按钮和可能两位数序号的侧聊标题。"
 
 evidence:
-  - "官方 0.3.0-rc.2 的 dockkit tab 样式仍把 data-dockkit-tab chip 的 min-width 设为 80px。"
+  - "官方 0.4.0-rc.1 的 dsh-client-ui-dockkit src/client/components/dockkit.module.css 仍把 tab chip 的 min-width 设为 80px。"
 
 code:
   - "src/client/sidechat/tabs.module.css"
@@ -47,8 +47,8 @@ ux:
 
 officialCoverage: missing
 decision: keep
-keepReason: "官方 80px 的 tab chip 最小宽度会让带图标、关闭按钮和序号的侧聊标题被明显截断；当前覆盖仍保护标题可读性。"
-recheckWhen: "官方 dockkit 或 Side chat 调整标签最小宽度或排版规则时，在全新 profile 中用带两位数序号的侧聊标题按 ux.retireBar 实测复核。"
+keepReason: "官方 0.4.0-rc.1 仍为 80px 的 tab chip 最小宽度，会让带图标、关闭按钮和序号的侧聊标题被明显截断；当前覆盖仍保护标题可读性。"
+recheckWhen: "官方 dockkit 或 Side chat 在 0.4 线之后的版本调整标签最小宽度或排版规则时，在全新 profile 中用带两位数序号的侧聊标题按 ux.retireBar 实测复核。"
 
 retireWhen:
   - "官方右侧栏 tab 的最小宽度已经能容纳侧聊标题、图标和关闭按钮"

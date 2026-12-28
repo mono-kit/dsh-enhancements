@@ -10,20 +10,20 @@ targets:
   - "@deepseek-ai/dsh-client-ui-workspace"
   - "@deepseek-ai/dsh-client-ui-session-status"
 verified:
-  "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.2"
-  "@deepseek-ai/dsh-client-ui-sidebar-right": "0.3.0-rc.2"
-  "@deepseek-ai/dsh-client-ui-workspace": "0.3.0-rc.2"
-  "@deepseek-ai/dsh-client-ui-session-status": "0.3.0-rc.2"
+  "@deepseek-ai/dsh-client-ui-sidechat": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-client-ui-sidebar-right": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-client-ui-workspace": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-client-ui-session-status": "0.4.0-rc.1"
 
 gap:
-  - "官方 0.3.0-rc.2 的左侧会话行只按主会话自身状态绘制，不汇总其未归档侧聊的运行、未读或待交互状态。"
-  - "官方 SidechatTitle 只渲染 pendingInteraction 与 running，没有使用 completionUnread，因此侧聊标签没有未读成功/失败提示；其 'done' 只是空闲态别名。"
-  - "官方右侧栏加号没有状态标记；需要把关闭且未归档侧聊的未读/待交互汇总到触发按钮。"
+  - "官方 0.4.0-rc.1 的左侧会话行只按主会话自身状态绘制，不汇总其未归档侧聊的运行、未读或待交互状态。"
+  - "官方 0.4.0-rc.1 的 SidechatTitle 与 Session panel 侧聊行只显示 pendingInteraction（warning）与 running，没有使用 completionUnread，因此侧聊标签和面板没有未读成功/失败提示。"
+  - "官方 0.4.0-rc.1 的右侧栏加号仍没有状态标记；需要把关闭且未归档侧聊的未读/待交互汇总到触发按钮。"
 
 evidence:
-  - "官方 0.3.0-rc.2 的 ui-workspace tree/rows 只从 Session 自身的 pendingInteraction、running、completionUnread、completionFailed 派生左栏状态。"
-  - "官方 0.3.0-rc.2 SidechatTitle 只读取 pendingInteraction 与 running，并忽略 completionUnread。"
-  - "官方 0.3.0-rc.2 的会话状态服务为所有 Session 提供 Host 确认的阅读记录和 mark(sessionId, unread) 方法；其自动确认只覆盖主视图。"
+  - "官方 0.4.0-rc.1 的 ui-workspace tree.ts 只从 Session 自身的 pendingInteraction、running、completionUnread、completionFailed 派生左栏状态，没有读取 sideConversations 做聚合。"
+  - "官方 0.4.0-rc.1 的 client-ui-sidechat views.tsx SidechatTitle 与 section.tsx 侧聊行都通过 sidechatDotState 只区分 pendingInteraction warning、running ongoing 与 idle，不读取 completionUnread；官方 README 明确写明 unread completions are not marked。"
+  - "官方 0.4.0-rc.1 的会话状态服务为所有 Session 提供 Host 确认的阅读记录、mark(sessionId, unread) 与 readingReady；其自动确认只覆盖主视图，本包负责在可见侧聊被阅读后清除未读。"
 
 code:
   - "src/client/sidechat/activity-model.ts"
@@ -36,17 +36,18 @@ tests:
   - "tests/activity-model.spec.ts"
   - "tests/activity-ui.spec.tsx"
   - "tests/activity-runtime.spec.ts"
+  - "tests/activity-row-dom.spec.ts"
 
 assumptions:
-  - "rc.2 的左侧会话行仍挂载 sidebar.session.row.leading 插槽，行元素保留 data-row-key=\"session:<id>\""
-  - "侧聊 tab kind 仍为 sidechat，标题插槽键为 sidebar.right.pane.tab.title；官方标题 key 从旧基线的 sidechat 变为 0.3.0-rc.3/0.4 的包名，插件同时覆盖两者"
-  - "rc.2 的 dockkit tab 与右侧栏容器保留 data-dockkit-tab、aria-selected 和 data-sidebar-right-session"
-  - "Session status 服务在 DSH 0.3 名为 uiSession.sessionStatus、在 0.4 名为 uiSession:sessionStatus，均提供 getSnapshot、subscribe 与 mark(sessionId, false)；较新的运行时另外提供 readingReady，以及 sidebarRight.isExpanded/active 作为可见标签回退"
+  - "0.4.0-rc.1 的左侧会话行仍挂载 sidebar.session.row.leading 插槽，行元素保留 data-row-key=\"session:<id>\""
+  - "0.4.0-rc.1 的侧聊 tab kind 仍为 sidechat，标题插槽键为 sidebar.right.pane.tab.title；官方标题 key 为包名 @deepseek-ai/dsh-client-ui-sidechat，本包同时以低优先级覆盖旧 key sidechat"
+  - "0.4.0-rc.1 的 dockkit tab 与右侧栏容器保留 data-dockkit-tab、aria-selected 和 data-sidebar-right-session"
+  - "Session status 服务在 DSH 0.4 名为 uiSession:sessionStatus，提供 getSnapshot、subscribe 与 mark(sessionId, false)，并另外提供 readingReady；sidebarRight.isExpanded/active 作为可见标签回退"
   - "侧聊在会话元数据中带有 origin: 'side'，且关闭历史 projection 可能异步补齐；旧未读基线等待会话列表 phase 为 ready 后再采样"
 
 probe:
   mode: manual
-  detail: "在 0.3.0-rc.2 及 0.3.0-rc.3 的 profile 中让一个主会话同时拥有运行中、完成未读和等待回答的侧聊：确认左侧行只显示一个状态点且运行中覆盖未读，待回答变为标题右侧的小提示而不是黄点且等待中的会话本身不显示加载点，侧聊标签在未查看时出现绿点/黄点，加号在侧聊关闭后保留对应颜色的点；切到可见侧聊标签并保持窗口焦点后确认未读被清除。重启或重载插件后确认旧侧聊的完成未读不会重新冒绿点（包括关闭历史 projection 异步到达的情况），而基线之后新的关闭侧聊完成仍显示绿点。"
+  detail: "在 0.4.0-rc.1 的 profile 中让一个主会话同时拥有运行中、完成未读和等待回答的侧聊：确认左侧行只显示一个状态点且运行中覆盖未读，待回答变为标题右侧的小提示而不是黄点且等待中的会话本身不显示加载点，侧聊标签在未查看时出现绿点/黄点，加号在侧聊关闭后保留对应颜色的点；切到可见侧聊标签并保持窗口焦点后确认未读被清除。重启或重载插件后确认旧侧聊的完成未读不会重新冒绿点（包括关闭历史 projection 异步到达的情况），而基线之后新的关闭侧聊完成仍显示绿点。"
 
 ux:
   value:
@@ -57,11 +58,13 @@ ux:
     - "已关闭、已读的旧侧聊不会因官方不确认侧聊阅读而被重新标成未读"
   retireBar:
     - "官方在左侧会话行、侧聊标签和右侧栏加号三处都提供同等精度与一致性的运行、未读和待交互状态，并在查看可见侧聊时清除未读"
+  officialShortfall:
+    - "官方 0.4.0-rc.1 只在官方侧聊标签与 Session panel 侧聊行显示运行中/待交互状态；没有未读成功/失败点，不把侧聊状态汇总到左侧主会话行，也不在右侧栏加号上显示状态。"
 
-officialCoverage: missing
+officialCoverage: partial
 decision: keep
-keepReason: "rc.2 官方只为主会话和侧聊标签提供部分运行/待交互状态；侧聊到主会话行的汇总、标签的未读点以及加号状态都需要本增强补齐。"
-recheckWhen: "DSH 或 Side chat 更新左侧会话行聚合、侧聊标签未读或加号状态后，按 probe 在受支持的 rc.2 基线上复核 retireBar。"
+keepReason: "0.4.0-rc.1 官方已为侧聊标签和 Session panel 行补上运行/待交互状态，但侧聊到左侧主会话行的汇总、标签与面板的未读点以及加号状态仍需要本增强补齐；移除会丢失未读提醒和跨位置的一致状态。"
+recheckWhen: "DSH 或 Side chat 在 0.4 线之后的版本更新左侧会话行聚合、侧聊标签未读或加号状态后，按 probe 在受支持的 0.4 基线上复核 retireBar。"
 
 retireWhen:
   - "官方在左侧会话行汇总其侧聊的运行、未读和待交互状态"

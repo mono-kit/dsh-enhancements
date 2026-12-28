@@ -38,7 +38,7 @@ vi.mock('@monozx/dsh-release', async (importOriginal) => {
         version: detection.release.version,
         registry: detection.release.registry,
       }
-      const manager = ctx.get?.('remote.pluginManager') as {
+      const manager = ctx.get?.('remote:pluginManager') as {
         listBundles?: () => Promise<{ ok: boolean; value?: Array<{ name: string; update?: string }>; error?: { code?: string; message?: string; diagnostic?: string } }>
       } | undefined
       if (manager?.listBundles === undefined) return { status: 'unavailable', reason: 'Plugin Manager is unavailable' }
@@ -97,7 +97,7 @@ function translate(key: string): string {
 function contextWithVersion(version?: string, manager?: unknown): SourceContext {
   return {
     get: (name: string) => {
-      if (name === 'remote.pluginManager') return manager
+      if (name === 'remote:pluginManager') return manager
       return name === 'modules' && version !== undefined
         ? { manifest: { release: { version } } }
         : undefined
@@ -116,7 +116,7 @@ const CANDIDATE_RELEASE = {
   name: '@monozx/dsh-sidechat-enhancements',
   version: '0.4.1',
   registry: REGISTRY,
-  support: { supportedRange: '^0.4.0-alpha.1' },
+  support: { supportedRange: '^0.4.0-rc.1' },
 }
 
 function availableDetection(): void {
@@ -134,7 +134,7 @@ function availableSupportedDetection(): void {
       name: '@monozx/dsh-sidechat-enhancements',
       version: '0.3.5',
       registry: REGISTRY,
-      support: { supportedRange: '^0.3.0-rc.2' },
+      support: { supportedRange: '^0.4.0-rc.1' },
     },
     latestVersion: '0.3.5',
   })
@@ -213,7 +213,7 @@ describe('startNoticeSources', () => {
       policy: 'sticky',
       tone: 'warning',
       message: 'dshVersionUnsupported',
-      title: 'Running DSH: 0.4.0-alpha.1\nDeclared support: ^0.3.0-rc.2 (validated baseline: 0.3.0-rc.2)',
+      title: 'Running DSH: 0.4.0-alpha.1\nDeclared support: ^0.4.0-rc.1 (validated baseline: 0.4.0-rc.1)',
     })])
   })
 
@@ -233,7 +233,7 @@ describe('startNoticeSources', () => {
     })
     expect(notice?.id).not.toContain('compat:')
     expect(notice?.title).toContain('Running DSH: 0.4.0-alpha.1')
-    expect(notice?.title).toContain('Declared support: ^0.3.0-rc.2 (validated baseline: 0.3.0-rc.2)')
+    expect(notice?.title).toContain('Declared support: ^0.4.0-rc.1 (validated baseline: 0.4.0-rc.1)')
     expect(notice?.title).toContain('Activity — Disabled (mark missing)')
 
     compatStatus.update('activity', { phase: 'fallback', reason: 'fallback mode' })
@@ -244,7 +244,7 @@ describe('startNoticeSources', () => {
     expect(noticeCenter.getSnapshot()).toHaveLength(1)
     expect(noticeCenter.getSnapshot()[0]).toMatchObject({
       message: 'dshVersionUnsupported',
-      title: 'Running DSH: 0.4.0-alpha.1\nDeclared support: ^0.3.0-rc.2 (validated baseline: 0.3.0-rc.2)',
+      title: 'Running DSH: 0.4.0-alpha.1\nDeclared support: ^0.4.0-rc.1 (validated baseline: 0.4.0-rc.1)',
     })
   })
 
@@ -455,7 +455,7 @@ describe('startNoticeSources', () => {
   it('offers a newer compatible release on a supported DSH without a compatibility warning', async () => {
     availableSupportedDetection()
     const manager = availableManager()
-    start(contextWithVersion('0.3.0-rc.2', manager))
+    start(contextWithVersion('0.4.0-rc.1', manager))
     expect(noticeCenter.getSnapshot()).toEqual([])
 
     await vi.advanceTimersByTimeAsync(1500)
@@ -463,7 +463,7 @@ describe('startNoticeSources', () => {
 
     expect(findCompatibleReleaseMock).toHaveBeenCalledExactlyOnceWith({
       packageName: '@monozx/dsh-sidechat-enhancements',
-      dshVersion: '0.3.0-rc.2',
+      dshVersion: '0.4.0-rc.1',
       installedVersion: SELF_VERSION,
     })
     expect(manager.listBundles).toHaveBeenCalledOnce()
@@ -482,7 +482,7 @@ describe('startNoticeSources', () => {
     const pending = new Promise(resolve => { resolveUpdate = resolve })
     const updateBundle = vi.fn(() => pending)
     const manager = availableManager(updateBundle)
-    start(contextWithVersion('0.3.0-rc.2', manager))
+    start(contextWithVersion('0.4.0-rc.1', manager))
     await vi.advanceTimersByTimeAsync(1500)
     await vi.advanceTimersByTimeAsync(0)
 
@@ -511,12 +511,12 @@ describe('startNoticeSources', () => {
   })
 
   it('checks a supported DSH release without warning when no newer compatible release exists', async () => {
-    start(contextWithVersion('0.3.0-rc.2'))
+    start(contextWithVersion('0.4.0-rc.1'))
     await vi.advanceTimersByTimeAsync(1500)
     await vi.advanceTimersByTimeAsync(0)
     expect(findCompatibleReleaseMock).toHaveBeenCalledExactlyOnceWith({
       packageName: '@monozx/dsh-sidechat-enhancements',
-      dshVersion: '0.3.0-rc.2',
+      dshVersion: '0.4.0-rc.1',
       installedVersion: SELF_VERSION,
     })
     expect(noticeCenter.getSnapshot()).toEqual([])

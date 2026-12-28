@@ -58,7 +58,7 @@ guarantee: DSH's native Plugins page
 remains the final recovery path when the hub cannot run or cannot find a compatible
 release.
 
-The side-chat bundle's 0.3.x line is built against DSH 0.3.0-rc.2 API shapes. Within
+The side-chat bundle's 0.4.x line is built against DSH 0.4.0-rc.1 API shapes. Within
 its boundary, each feature's compatibility is decided at startup by its own capability
 probe rather than by comparing release numbers, so a missing optional service or
 changed private structure skips only that feature. Runtime degradation does not widen
@@ -93,13 +93,13 @@ its declared required services and capabilities pass:
   and `sidebarRightTabs`, verifies the methods it uses, then registers its panel,
   toast and guide. If the whole service group is missing, that feature stays
   dormant; if a present API is wrong, its probe logs the skip.
-- **Closed-history plus menu (Client)** injects `remote`, `remote.session`, `slots`,
+- **Closed-history plus menu (Client)** injects `remote`, `remote:session`, `slots`,
   `locale`, `sidebarRight`, `sessions`, `workspaces` and `contextMenus`, and requires
   `sidebarRight.openResourceIn` and `openTabIn`. It registers the add-tab menu and
   the Start-page fallback control only while those contracts hold.
 - **Session activity indicators (Client)** injects `slots`, `locale`, `sidebarRight`,
-  `sessions`, `workspaces` and `uiSession`, and requires the `sidebarRight.mounted`
-  and `uiSession.sessionStatus` snapshot/subscription methods. `mark`, `readingReady`
+  `sessions`, `workspaces`, `uiSession` and `uiSession:sessionStatus`, and requires
+  the `sidebarRight.mounted` and `uiSession:sessionStatus` snapshot/subscription methods. `mark`, `readingReady`
   and `sidebarRight.isExpanded`/`active` are optional capability contracts.
 - **Shortcut migration (Client)** injects `shortcuts` and `locale` and verifies
   the catalog/config snapshot methods plus `edit`/`describeBinding`. It waits
@@ -179,8 +179,9 @@ feature blocks the whole plugin before any business feature mounts.
 
 `requires` is also the Cordis injection list, so it only contains service names.
 A feature narrows its contract with `capabilities.required`, a map from a
-Context dot path to the methods it calls (for example
-`'uiSession.sessionStatus': ['getSnapshot', 'subscribe']`). Missing paths or
+service-relative path to the methods it calls (for example
+`'uiSession:sessionStatus': ['getSnapshot', 'subscribe']` or
+`'sidebarRight.mounted': ['getSnapshot', 'subscribe']`). Missing paths or
 methods fail that feature with the exact path in the reason. `capabilities.optional`
 records methods the feature can live without: absence is allowed, but a present
 non-function is rejected before mount. This keeps service-level checks to shared

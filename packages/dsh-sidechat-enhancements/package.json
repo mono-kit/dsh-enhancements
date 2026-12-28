@@ -71,7 +71,7 @@
     "@monozx/dsh-release": "workspace:^"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.4.0-rc.1",
     "@monozx/dsh-typegen": "workspace:^",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
@@ -85,6 +85,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.2"
+    "dsh": "^0.4.0-rc.1"
   }
 }

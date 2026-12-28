@@ -2,7 +2,7 @@
  * Client-side status aggregation, visible-sidechat acknowledgement and the
  * left-row / right-sidebar indicators.
  *
- * The reference API baseline is the package's pinned DSH 0.3.0-rc.2 surface.
+ * The reference API baseline is the package's pinned DSH 0.4.0-rc.1 surface.
  */
 import type { ClientContext } from '../context.ts'
 import type { SessionId } from '../../../types'
@@ -62,7 +62,7 @@ interface ActiveTabLike {
   readonly contentId?: unknown
 }
 
-/** Structural services read from the pinned DSH 0.3.0-rc.2 Client Context. */
+/** Structural services read from the pinned DSH 0.4.0-rc.1 Client Context. */
 export interface ActivityServices {
   readonly sessions?: {
     readonly list: Observable<ActivitySessionsLike>
@@ -401,7 +401,7 @@ function cssEscape(value: string): string {
 
 /**
  * Read which side-chat tabs are selected in a visible right-sidebar pane.
- * The pinned DSH 0.3.0-rc.2 dock keeps its selected tab on `aria-selected` and
+ * The pinned DSH 0.4.0-rc.1 dock keeps its selected tab on `aria-selected` and
  * exposes both the Session owner and the tab identity as data attributes.
  * When the structural service is available, its active tab is used as a
  * fallback for runtimes whose dock DOM differs.

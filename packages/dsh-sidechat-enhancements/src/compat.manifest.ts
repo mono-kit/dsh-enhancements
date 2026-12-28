@@ -35,7 +35,7 @@ export default defineDshCompatManifest({
       },
       'closed-history': {
         policy: 'optional',
-        requires: ['remote', 'remote.session', 'slots', 'locale', 'sidebarRight', 'sessions', 'workspaces', 'contextMenus'],
+        requires: ['remote', 'remote:session', 'slots', 'locale', 'sidebarRight', 'sessions', 'workspaces', 'contextMenus'],
         capabilities: {
           required: {
             sidebarRight: ['openResourceIn', 'openTabIn'],
@@ -48,11 +48,11 @@ export default defineDshCompatManifest({
         capabilities: {
           required: {
             'sidebarRight.mounted': ['getSnapshot', 'subscribe'],
-            'uiSession.sessionStatus': ['getSnapshot', 'subscribe'],
+            'uiSession:sessionStatus': ['getSnapshot', 'subscribe'],
           },
           optional: {
-            'uiSession.sessionStatus': ['mark'],
-            'uiSession.sessionStatus.readingReady': ['getSnapshot', 'subscribe'],
+            'uiSession:sessionStatus': ['mark'],
+            'uiSession:sessionStatus.readingReady': ['getSnapshot', 'subscribe'],
             sidebarRight: ['isExpanded', 'active'],
           },
         },

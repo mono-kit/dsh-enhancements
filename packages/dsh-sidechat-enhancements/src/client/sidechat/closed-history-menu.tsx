@@ -1,8 +1,8 @@
 /**
  * Overlay replacement for the side-chat add-tab actions slot (absent in
- * DSH 0.3.0-rc.2).
+ * DSH 0.4.0-rc.1).
  *
- * The 0.3.0-rc2 right sidebar renders the plus control (`data-dockkit-add-tab`)
+ * The 0.4.0-rc.1 right sidebar renders the plus control (`data-dockkit-add-tab`)
  * and opens the guide tab directly. This feature intercepts that control in the
  * capture phase and opens an anchored popup with the closed side conversations
  * of the surrounding right-sidebar Session. With no closed side conversations

@@ -8,22 +8,25 @@ targets:
   - "@deepseek-ai/dsh-client-ui-sidechat"
   - "@deepseek-ai/dsh-client-shortcuts"
 verified:
-  "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.2"
-  "@deepseek-ai/dsh-client-shortcuts": "0.3.0-rc.2"
+  "@deepseek-ai/dsh-client-ui-sidechat": "0.4.0-rc.1"
+  "@deepseek-ai/dsh-client-shortcuts": "0.4.0-rc.1"
 
 gap:
-  - "官方默认快捷键 Option+Command+S 在 macOS Web 上会被 Chrome 先截获，页面收不到 keydown。"
+  - "官方 0.4.0-rc.1 的默认快捷键 Option+Command+S 在 macOS Web 上仍会被 Chrome 先截获，页面收不到 keydown。"
   - "DSH Web 的快捷键模型不接受单修饰键 Command+;，只能用 Command+Shift+; 作为未占用的替代。"
+  - "官方没有为这类插件侧快捷键迁移提供一次性自动适配、可撤销提示与开关控件；本包需要在首次适配后让用户看到改了什么，并能编辑、移除或恢复官方快捷键。"
 
 evidence:
-  - "官方 0.3.0-rc.2 为 sidechat.new 设置的 web:macos 默认键仍是 KeyS + primary+alt。"
+  - "官方 0.4.0-rc.1 src/client/mount.ts 为 sidechat.new 设置的 web:macos 默认键仍是 KeyS + primary+alt，即 Option+Command+S。"
   - "Chrome 在页面收到 keydown 前先消费该组合键。"
 
 code:
   - "src/client/sidechat-shortcut-setting.ts"
+  - "src/client/shortcut-adaptation"
 
 tests:
   - "tests/sidechat-shortcut-setting.spec.ts"
+  - "tests/shortcut-adaptation-panel.spec.tsx"
 
 assumptions:
   - "快捷键仍使用 catalog/config 快照与 shortcuts.edit；entry.modified、issue、conflicts 字段仍表示用户覆盖或冲突"
@@ -47,13 +50,15 @@ probe:
 ux:
   value:
     - "macOS Web 用户按下一个浏览器不会截获、且接近官方习惯的快捷键即可打开侧聊；迁移只在用户没有自定义快捷键时生效，不覆盖个人设置。"
+    - "首次自动适配后显示可操作提示，可直接编辑或撤销；插件设置页提供自动适配开关、当前生效键位，以及编辑、移除和恢复官方快捷键的入口；关闭开关只影响后续加载，不撤销已生效的键位。"
   retireBar:
     - "官方默认的 sidechat.new macOS Web 绑定在全新 profile 中不再被浏览器截获，按下即可打开侧聊；或官方提供可用的等价替代，使用户无需本迁移。"
+    - "或者官方提供可用的等价快捷键与设置入口，使自动迁移、一次性提示和这些控件都不再需要。"
 
 officialCoverage: missing
 decision: keep
-keepReason: "官方默认的 Option+Command+S 在 macOS Web 上会被 Chrome 先截获，页面收不到 keydown；移除迁移会让用户按官方默认键无法触发侧聊。"
-recheckWhen: "官方修改 sidechat.new 的 web:macos 默认绑定，或 DSH Web 快捷键模型支持可用的单修饰键替代时，在全新的 macOS Web profile 按 ux.retireBar 实测复核。"
+keepReason: "官方 0.4.0-rc.1 默认的 Option+Command+S 在 macOS Web 上仍会被 Chrome 先截获，页面收不到 keydown；移除迁移会让用户按官方默认键无法触发侧聊，也会失去对自动改键的可见提示与用户控制。"
+recheckWhen: "官方在 0.4 线之后的版本修改 sidechat.new 的 web:macos 默认绑定，或 DSH Web 快捷键模型支持可用的单修饰键替代时，在全新的 macOS Web 0.4 profile 按 ux.retireBar 实测复核。"
 
 retireWhen:
   - "官方 Web macOS 默认快捷键不再被浏览器截获"

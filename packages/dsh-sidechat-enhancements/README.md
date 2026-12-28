@@ -98,7 +98,7 @@ The Plugins page shows the running DSH version, declared support range, validate
 
 ## Compatibility
 
-This 0.3.x line is built against DSH `0.3.0-rc.2`. The current supported range is in [`support.json`](support.json) and mirrored into `engines.dsh`, which DSH checks before installing or offering a version and when loading the profile. Inside the supported range, each feature probes the DSH APIs it needs at startup, so a missing service or changed API skips only that feature. When a newer compatible release exists, the bundle offers an inline update through DSH's Plugin Manager. A legacy or explicitly exempted install that still loads outside the declared range gets an advisory warning; local `file:`, `link:`, and Git installs remain warning-only for updates.
+This 0.4.x line is built against DSH `0.4.0-rc.1`. The current supported range is in [`support.json`](support.json) and mirrored into `engines.dsh`, which DSH checks before installing or offering a version and when loading the profile. Inside the supported range, each feature probes the DSH APIs it needs at startup, so a missing service or changed API skips only that feature. When a newer compatible release exists, the bundle offers an inline update through DSH's Plugin Manager. A legacy or explicitly exempted install that still loads outside the declared range gets an advisory warning; local `file:`, `link:`, and Git installs remain warning-only for updates.
 
 ## Learn more
 

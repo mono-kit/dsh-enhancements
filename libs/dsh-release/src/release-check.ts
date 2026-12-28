@@ -73,7 +73,7 @@ export type CompatibleReleaseResult =
 export interface FindCompatibleReleaseOptions {
   /** npm package name of the DSH plugin bundle. */
   readonly packageName: string
-  /** Running DSH version, such as `0.4.0-alpha.1`. */
+  /** Running DSH version, such as `0.4.0-rc.1`. */
   readonly dshVersion: string
   /**
    * Installed plugin version. When supplied, only releases newer than this are

@@ -45,7 +45,7 @@ export interface CheckSelfUpdateOptions {
  * Detect a newer compatible release directly from npm metadata and each
  * release's support.json. DSH's Plugin Manager is consulted only afterwards,
  * to confirm that this installation can be updated from the registry.
- * @param ctx - context carrying `remote.pluginManager`.
+ * @param ctx - context carrying the remote Plugin Manager (`remote:pluginManager`, or legacy `remote.pluginManager`).
  * @param dshVersion - running DSH release version.
  * @param identity - package name and installed version.
  * @param options - optional transport overrides for tests or a custom lookup.
@@ -56,7 +56,7 @@ export declare function checkSelfUpdate(ctx: Pick<DshContextLike, 'get'>, dshVer
  * Install the chosen release through the Plugin Manager from the registry that
  * supplied the compatible release. DSH replaces the installed bundle and rolls
  * back its own removal if the target installation fails.
- * @param ctx - context carrying `remote.pluginManager`.
+ * @param ctx - context carrying the remote Plugin Manager (`remote:pluginManager`, or legacy `remote.pluginManager`).
  * @param identity - package name and installed version.
  * @param candidate - version and registry returned by {@link checkSelfUpdate}.
  * @returns whether the update was applied and whether it needs a restart.

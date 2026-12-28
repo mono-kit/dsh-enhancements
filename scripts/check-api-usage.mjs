@@ -122,7 +122,13 @@ function collectFromSource(file) {
         if (path === undefined) continue
         const parts = path.split('.')
         for (let index = 1; index <= parts.length; index += 1) {
-          capabilityCovered.add(parts.slice(0, index).join('.'))
+          const prefix = parts.slice(0, index).join('.')
+          capabilityCovered.add(prefix)
+          capabilityCovered.add(prefix.replaceAll(':', '.'))
+          // A colon-spelled associated service key (for example
+          // `uiSession:sessionStatus`) also covers its parent service name.
+          const colon = prefix.indexOf(':')
+          if (colon > 0) capabilityCovered.add(prefix.slice(0, colon))
         }
       }
     }

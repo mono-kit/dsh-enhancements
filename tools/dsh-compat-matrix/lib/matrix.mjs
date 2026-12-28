@@ -166,10 +166,18 @@ export async function resolvePackagePlan({ packageInfo, versions, profile, expli
     negativeTargets: packageInfo.negativeTargets ?? [],
     explicit,
   })
+  const negativeOf = dshVersion => profile === 'negative'
+    || (explicit.length > 0
+      && typeof packageInfo.support?.dsh?.supportedRange === 'string'
+      && !isDshVersionSupported(dshVersion, packageInfo.support.dsh.supportedRange))
   const requiredPlugins = []
   for (const [name, requirement] of Object.entries(packageInfo.support.requiredPlugins ?? {})) {
     const pluginVersions = await fetchPublishedVersions(name, fetchImpl)
     for (const dshVersion of dshTargets) {
+      // Negative targets exercise degradation on an intentionally unsupported
+      // host. Their companion plugins may not publish a build for that DSH
+      // line, so only the package under test is installed there.
+      if (negativeOf(dshVersion)) continue
       requiredPlugins.push({
         name,
         minimumVersion: requirement.minimumVersion,
@@ -186,10 +194,7 @@ export async function resolvePackagePlan({ packageInfo, versions, profile, expli
     packageInfo,
     targets: dshTargets.map(dshVersion => ({
       dshVersion,
-      negative: profile === 'negative'
-        || (explicit.length > 0
-          && typeof packageInfo.support?.dsh?.supportedRange === 'string'
-          && !isDshVersionSupported(dshVersion, packageInfo.support.dsh.supportedRange)),
+      negative: negativeOf(dshVersion),
       requiredPlugins: requiredPlugins
         .filter(plugin => plugin.dshVersion === dshVersion)
         .map(({ name, version, minimumVersion }) => ({ name, version, minimumVersion })),
