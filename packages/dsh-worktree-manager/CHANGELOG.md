@@ -4,6 +4,20 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 
 ## [Unreleased]
 
+- Highlight `In use` worktree rows with a success-tinted surface and left
+  accent, show the actual lease-holding Session as a clickable chip beside the
+  usage pill, and separate holder Sessions from other linked Sessions in the
+  expanded details.
+- Keep a reservation active until the reserved Session's working-directory
+  commit succeeds, so a failed entry no longer consumes the dispatcher's claim.
+- Serialize logical-parent validation and metadata writes in-process and across
+  managers sharing the state directory, preventing concurrent opposite
+  assignments from creating a parent cycle.
+- Publish `set_worktree_meta` and `remove_worktree` Agent-tool mutations through
+  the service inventory refresh so open panels and environment rows update live.
+- Canonicalize Session working directories before worktree association, and
+  keep the enclosing linked-worktree lease for Sessions inside a nested
+  ordinary Git repository.
 - Mount the Host service and Client UI through `@monozx/dsh-compat` from a
   generated compat manifest; `uiWorkspace` is optional so the panel degrades
   without session navigation instead of failing to load.
