@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>入口样式 · 与原生动作条并排的 + — DSH 选区注解</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f0f11;
+      --dsh-bg: #151517;
+      --panel: #18181b;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-2: rgba(255, 255, 255, 0.14);
+      --text: #f4f5f7;
+      --text-2: #c7ccd3;
+      --text-3: #969ca6;
+      --text-4: #7b818b;
+      --accent: #7aaaff;
+      --plus-bg: #2c2c2e;
+      --plus-hover: #39393d;
+      --plus-ink: #f9fafb;
+      --num-bg: #2f66d8;
+      --mark: rgba(53, 98, 199, 0.62);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; }
+    code { font-family: var(--mono); font-size: 0.92em; }
+    .wrap { width: min(100% - 64px, 1240px); margin: 0 auto; padding: 48px 0 52px; }
+    .header { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; margin-bottom: 32px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+    .eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(122, 170, 255, 0.12); }
+    h1 { margin: 15px 0 12px; font-size: clamp(31px, 3.8vw, 47px); line-height: 1.2; letter-spacing: -0.035em; font-weight: 680; }
+    h1 em { font-style: normal; color: var(--accent); }
+    .lede { max-width: 800px; margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.85; text-wrap: pretty; }
+    .lede strong { color: var(--text); font-weight: 600; }
+    .header__tag { flex: none; padding: 9px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-family: var(--mono); font-size: 11px; color: var(--text-3); letter-spacing: 0.03em; white-space: nowrap; }
+    .header__tag b { color: var(--accent); font-weight: 500; }
+
+    .grid { display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+    .card { border: 1px solid var(--line); border-radius: 22px; background: var(--panel); overflow: hidden; }
+    .card__head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px 14px; border-bottom: 1px solid var(--line); }
+    .card__head h2 { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.005em; }
+    .card__head span { color: var(--text-4); font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; white-space: nowrap; }
+
+    /* ---- 在 DSH 回复中的样子：原生动作条 + 独立的 + ---- */
+    .ctx-stage { position: relative; background: var(--dsh-bg); padding: 26px 30px 30px 36px; min-height: 292px; }
+    .ctx-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; color: #979da6; font-size: 12px; }
+    .ctx-p { margin: 0 0 8px; color: #f3f4f6; font-size: 15px; line-height: 31px; letter-spacing: -0.006em; }
+    .ctx-p:last-child { margin-bottom: 0; }
+    .ctx-select-block { margin: 0 0 8px; }
+    .ctx-row { display: flex; align-items: center; width: max-content; margin: 0 0 8px 62px; transition: opacity 140ms ease; }
+    .ctx-row.is-consumed { display: none; }
+    .ctx-gutter-line { position: relative; }
+    .native-pill {
+      display: inline-flex; align-items: center;
+      height: 30px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #2c2c2e;
+      box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 3px 8px rgba(0, 0, 0, 0.3);
+    }
+    .native-act { display: inline-flex; align-items: center; height: 30px; padding: 0 11px; color: #f9fafb; font-size: 13px; line-height: 30px; white-space: nowrap; }
+    .native-act:first-child { cursor: pointer; }
+    .native-act:first-child:hover { background: rgba(255, 255, 255, 0.075); }
+    .demo-sel {
+      position: relative;
+      display: inline;
+      padding: 1px 0;
+      border-radius: 3px;
+      background: var(--mark);
+      color: #ffffff;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    .demo-select-plus {
+      position: absolute;
+      left: -28px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: var(--plus-bg);
+      color: var(--plus-ink);
+      box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 1px 4px rgba(0, 0, 0, 0.26);
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .demo-select-plus::before { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
+    .demo-select-plus svg { width: 11px; height: 11px; stroke-width: 1.7; }
+    .demo-select-plus:hover { background: var(--plus-hover); color: #ffffff; }
+    .demo-select-plus:active { background: #434348; }
+    .demo-select-plus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .demo-select-plus.is-number { background: var(--num-bg); color: #fff; cursor: default; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42); }
+    .demo-select-plus.is-number:hover { background: var(--num-bg); }
+    .demo-select-plus.is-number svg { display: none; }
+    .demo-select-plus.is-number::after { content: "1"; font: 650 11px/1 var(--font); }
+    .ctx-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 20px; border-top: 1px solid var(--line); background: rgba(255, 255, 255, 0.018); }
+    .ctx-foot p { margin: 0; color: var(--text-3); font-size: 12px; line-height: 1.7; }
+    .ctx-foot p b { color: var(--text-2); font-weight: 550; }
+    .live-dot { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 11.5px; white-space: nowrap; }
+    .live-dot::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(122, 170, 255, 0.12); }
+    .ctx-status { max-height: 0; overflow: hidden; padding: 0 20px; background: rgba(122, 170, 255, 0.08); border-top: 0 solid rgba(122, 170, 255, 0.2); color: #cddcff; font-size: 12px; line-height: 1.7; transition: max-height 180ms ease, padding 180ms ease; }
+    .ctx-status.is-visible { max-height: 76px; padding: 10px 20px; border-top-width: 1px; }
+
+    /* ---- 状态放大 ---- */
+    .state-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }
+    .state-tile { min-width: 0; padding: 0 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--dsh-bg); overflow: hidden; }
+    .state-tile__stage { position: relative; display: flex; align-items: center; justify-content: center; height: 84px; background: radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.035), transparent 60%); }
+    .state-tile__label { padding: 0 13px; }
+    .state-tile__label b { display: flex; align-items: baseline; gap: 7px; color: var(--text); font-size: 12.5px; font-weight: 600; }
+    .state-tile__label b i { font-family: var(--mono); font-size: 10px; font-style: normal; font-weight: 400; color: var(--text-4); }
+    .state-tile__label span { display: block; margin-top: 2px; color: var(--text-3); font-size: 11.5px; line-height: 1.6; }
+    .big-plus {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 34px; height: 34px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--plus-bg);
+      color: var(--plus-ink);
+      box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 5px 16px rgba(0, 0, 0, 0.35);
+    }
+    .big-plus svg { width: 19px; height: 19px; stroke-width: 1.7; }
+    .big-plus.is-hover { background: var(--plus-hover); color: #ffffff; }
+    .big-plus.is-focus { outline: 3px solid var(--accent); outline-offset: 5px; }
+    .big-plus.is-number { background: var(--num-bg); color: #ffffff; font: 650 17px/1 var(--font); box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45); }
+    .morph { display: flex; align-items: center; gap: 10px; padding: 12px 16px 14px; }
+    .morph__sel { flex: none; padding: 1px 5px; border-radius: 3px; background: var(--mark); color: #fff; font-size: 12.5px; line-height: 23px; white-space: nowrap; }
+    .morph p { margin: 0; color: var(--text-3); font-size: 11.5px; line-height: 1.7; }
+    .morph p b { color: var(--text-2); font-weight: 600; }
+
+    /* ---- 数值条 ---- */
+    .specs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin: 18px 0 0; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); overflow: hidden; }
+    .spec { padding: 17px 20px 18px; border-right: 1px solid var(--line); }
+    .spec:last-child { border-right: 0; }
+    .spec dt { margin-bottom: 6px; color: var(--text-3); font-size: 11px; letter-spacing: 0.02em; }
+    .spec dd { margin: 0; color: var(--text); font-family: var(--mono); font-size: 15px; letter-spacing: -0.02em; }
+    .spec dd small { display: block; margin-top: 4px; color: var(--text-3); font-family: var(--font); font-size: 11.5px; letter-spacing: 0; line-height: 1.65; }
+
+    /* ---- 行为 / 边界 ---- */
+    .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+    .note { padding: 21px 23px 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
+    .note h2 { margin: 0 0 12px; font-size: 13.5px; font-weight: 620; }
+    .rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .rows li { display: grid; grid-template-columns: 98px 1fr; gap: 12px; align-items: baseline; color: var(--text-3); font-size: 12.5px; line-height: 1.75; }
+    .rows li b { color: var(--text-2); font-weight: 550; }
+    .rows li em { color: var(--accent); font-style: normal; }
+    .rules { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 13px; padding: 0; list-style: none; }
+    .rules li { padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-2); font-size: 12px; line-height: 1.6; background: rgba(255, 255, 255, 0.02); }
+    .rules li.is-accent { border-color: rgba(122, 170, 255, 0.3); color: var(--accent); background: rgba(122, 170, 255, 0.08); }
+    .note p { margin: 0; color: var(--text-3); font-size: 12.5px; line-height: 1.85; }
+    .note p + p { margin-top: 11px; }
+    .note p strong { color: var(--text-2); font-weight: 550; }
+    .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 12px; }
+    .foot nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .foot a { padding: 7px 12px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--text); font-size: 12.5px; transition: background 120ms ease; }
+    .foot a:hover { background: rgba(255, 255, 255, 0.07); }
+    .foot code { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+    @media (max-width: 1040px) { .grid { grid-template-columns: 1fr; } .specs { grid-template-columns: repeat(3, 1fr); } .spec:nth-child(3) { border-right: 0; } .spec:nth-child(-n+3) { border-bottom: 1px solid var(--line); } .spec:nth-child(4), .spec:nth-child(5) { border-bottom: 0; } }
+    @media (max-width: 760px) { .wrap { width: min(100% - 32px, 1240px); padding-top: 32px; } .header { flex-direction: column; align-items: flex-start; gap: 14px; } .state-grid { grid-template-columns: 1fr 1fr; } .specs { grid-template-columns: 1fr 1fr; } .spec, .spec:nth-child(3) { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); } .spec:nth-child(2n) { border-right: 0; } .spec:nth-child(n+5) { border-bottom: 0; } .notes { grid-template-columns: 1fr; } .ctx-stage { padding-left: 22px; padding-right: 18px; } .ctx-p { font-size: 14px; } .ctx-row { margin-left: 12px; } }
+    @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="header">
+      <div>
+        <div class="eyebrow"><i></i>DSH · 选区注解 · 入口样式 / NEXT TO NATIVE</div>
+        <h1>框选一句话，<em>+</em> 落在选区首行的左侧。</h1>
+        <p class="lede">真实 DSH 的选区上已经有一排 <strong>Quote text｜Side conversation</strong>，它们原样留在选区上方。我们的评论入口不挤进去、也不贴着它：框选后在正文列左缘外的留白里放一枚<strong>和原生动作条同一种深灰底色、同款描边与悬浮阴影的 20px 圆形 +</strong>，与选区第一行垂直居中。点 + 才进入评论，它在原地变成蓝色编号；之后每条注解的编号也都挂在各自选区首行的左侧。</p>
+      </div>
+      <div class="header__tag">COMPAT <b>+</b> · DSH DARK</div>
+    </header>
+
+    <section class="grid" aria-label="入口样式与兼容">
+      <article class="card">
+        <div class="card__head"><h2>在 DSH 回复里的样子</h2><span>1440 桌面 · 点 + 试试</span></div>
+        <div class="ctx-stage">
+          <div class="ctx-meta">
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.2 4.2 3.8 3.8-3.8 3.8"/></svg>
+            已完成，用时 4 秒
+          </div>
+          <p class="ctx-p">对，9 个参考的总计算量确实从 8.8 份降到了理论上的 2.68 份。</p>
+          <p class="ctx-p">我之前切换了比较基准，容易造成误解。</p>
+          <div class="ctx-select-block">
+            <div class="ctx-row" id="ctxRow" aria-label="选区动作示意">
+              <span class="native-pill" aria-label="原生两个动作，示意">
+                <span class="native-act">Quote text</span>
+                <span class="native-act">Side conversation</span>
+              </span>
+            </div>
+            <div class="ctx-gutter-line">
+              <button type="button" class="demo-select-plus" id="demoPlus" aria-label="给选中的文字添加评论" title="添加评论"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+              <p class="ctx-p" style="margin-bottom:0"><span class="demo-sel" id="demoSel">假设原来单参考需要 100 个计算单位</span>，按同一口径：</p>
+            </div>
+          </div>
+          <p class="ctx-p">原来 8.8 份、现在 2.68 份——变的不是参考数量，是每份的权重。</p>
+        </div>
+        <div class="ctx-status" id="ctxStatus" role="status"></div>
+        <div class="ctx-foot">
+          <p><b>当前展示：</b>原生动作条留在选区上方不动；+ 在选区第一行左侧留白里，与第一行垂直居中。</p>
+          <span class="live-dot">首行左侧槽位</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__head"><h2>放大看：这个 + 的四个瞬间</h2><span>放大示意</span></div>
+        <div class="state-grid">
+          <div class="state-tile">
+            <div class="state-tile__stage"><span class="big-plus" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></span></div>
+            <div class="state-tile__label"><b><i>01</i>框选松手</b><span>首行左侧 20px 深灰圆 · 垂直居中</span></div>
+          </div>
+          <div class="state-tile">
+            <div class="state-tile__stage"><span class="big-plus is-hover" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></span></div>
+            <div class="state-tile__label"><b><i>02</i>+ 悬停</b><span>底色提亮到 #39393D · 图标变白</span></div>
+          </div>
+          <div class="state-tile">
+            <div class="state-tile__stage"><span class="big-plus is-focus" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></span></div>
+            <div class="state-tile__label"><b><i>03</i>键盘聚焦</b><span>focus-visible 蓝环，可回车 / 空格</span></div>
+          </div>
+          <div class="state-tile">
+            <div class="state-tile__stage"><span class="big-plus is-number" aria-hidden="true">1</span></div>
+            <div class="state-tile__label"><b><i>04</i>点击之后</b><span>原位置变成蓝色编号 1，不进正文上方</span></div>
+          </div>
+          <div class="state-tile" style="grid-column: 1 / -1;">
+            <div class="morph">
+              <span class="morph__sel">100 个计算单位</span>
+              <p><b>点击后：</b>原生动作条收起，+ 原位置变成蓝色编号「1」；之后每条注解的编号都排在各自选区首行的左边。编辑器位置仍由 A / B / C 决定。</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <dl class="specs" aria-label="尺寸与动效数值">
+      <div class="spec"><dt>视觉 / 热区</dt><dd>20 / 28 px<small>比 30px 的原生动作条小两档；同底色 #2C2C2E、同 0.5px 描边与轻悬浮阴影；热区由 ::before 外扩 4px</small></dd></div>
+      <div class="spec"><dt>加号</dt><dd>11 px<small>白色线稿，1.7px 描边；比正文更安静，缩小后仍清楚</small></dd></div>
+      <div class="spec"><dt>位置</dt><dd>首行左侧槽位<small>正文列左缘外的留白；+ 右缘距正文列左缘 8px，与选区第一行垂直居中，不压住行首前的文字</small></dd></div>
+      <div class="spec"><dt>出现</dt><dd>150 ms<small>松手后与原生动作条一起出现，不等 hover；scale 0.86 → 1、opacity 0 → 1</small></dd></div>
+      <div class="spec"><dt>颜色</dt><dd>中性灰 + 白<small>底 #2C2C2E、图标 #F9FAFB；hover 底 #39393D；只有点击后的编号徽标才是蓝色 #2F66D8</small></dd></div>
+    </dl>
+
+    <section class="notes" aria-label="行为与兼容边界">
+      <div class="note">
+        <h2>它怎么工作</h2>
+        <ul class="rows">
+          <li><b>框选 → 出现</b><span>拖选结束、鼠标一松，原生「Quote text｜Side conversation」仍留在选区上方；+ 出现在选区第一行的左侧留白，与这一行垂直居中。选区从段首开始时看起来就是紧贴首字左边；从行中间开始时它留在这一行左侧槽位，不压住前面的字。</span></li>
+          <li><b>点 + → 编辑</b><span>点 + 才创建注解；原生动作条与 + 一起收起，原文高亮保留，+ 原位变成蓝色编号 1、2…；之后每条注解的编号也都挂在各自选区首行的左侧。编辑器按选定方向打开。</span></li>
+          <li><b>换选 / 点别处</b><span>重新框选，原生动作条和左侧 + 跟着新的选区首行更新；点别处或按 <em>Esc</em>，待评论状态撤掉。原生两个动作的点击行为不变。</span></li>
+          <li><b>原生动作照常</b><span>Quote text 仍把原文引用进输入框，Side conversation 仍开侧聊；评论不覆盖、不接管、不改写这两个动作。</span></li>
+        </ul>
+      </div>
+      <div class="note">
+        <h2>兼容怎么做，边界也写在这里</h2>
+        <ul class="rules">
+          <li>Quote text 原样保留</li>
+          <li>Side conversation 原样保留</li>
+          <li>不复用原生胶囊</li>
+          <li>不新增第二个胶囊</li>
+          <li class="is-accent">只是首行左边一枚 +</li>
+        </ul>
+        <p><strong>位置兼容：</strong>真实这一排由 message-quotes 的 Quote text 与 client-ui-sidechat 的 Side conversation（通过 <code>conversation.chat.selection-actions</code> 子 slot）组成。+ 完全离开这一排，去选区第一行的左侧留白：原生动作条保持自己的位置、宽度与行为，+ 不依赖它的数量、顺序或语言宽度；即使原生动作都不在，+ 也仍在同一个左侧槽位。</p>
+        <p><strong>技术前提（要真机确认）：</strong>① + 需要稳定的“选区首行”几何来定位左侧槽位，最好由 DSH 的 text-interaction 浮层提供左侧 accessory 位置，或至少稳定提供首行 rect，SCE 不用去读别人 DOM；② 当前 <code>uiConversation.interactions.dispatch</code> 一次选区只让第一个调用 <code>open()</code> 的处理器打开浮层，所以 + 不能再注册一个会 <code>open()</code> 的 text-interaction surface，而应作为该浮层的左侧 accessory（或由上游提供等价的选区分区入口）。</p>
+        <p><strong>键盘：</strong>+ 在 Tab 顺序里，<code>focus-visible</code> 蓝环，Enter / Space 可触发。原型只监听鼠标拖选，键盘扩选与原生动作的实际执行未接。</p>
+      </div>
+    </section>
+
+    <div class="foot">
+      <span>DSH 选区注解 · 入口样式 · 编辑位置仍待 A / B / C 三选一</span>
+      <nav>
+        <a href="./index.html">三方向总览</a>
+        <a href="./b-composer.html">B · 输入区停靠原型</a>
+        <a href="./a-anchored.html">A · 贴选区</a>
+        <a href="./c-inline.html">C · 行内注脚</a>
+      </nav>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const plus = document.getElementById('demoPlus')
+      const row = document.getElementById('ctxRow')
+      const status = document.getElementById('ctxStatus')
+      let opened = false
+      plus.addEventListener('click', (event) => {
+        event.preventDefault()
+        if (opened) return
+        opened = true
+        row.classList.add('is-consumed')
+        plus.classList.add('is-number')
+        plus.setAttribute('aria-label', '注解 1')
+        status.textContent = '点 + → 原生动作条收起；+ 原地变成蓝色编号 1，原文保持高亮。之后每条注解的编号都排在各自选区首行的左侧；评论编辑器按选定方向打开（A 贴选区 / B 输入区 / C 段落下方）。'
+        status.classList.add('is-visible')
+      })
+    })()
+  </script>
+</body>
+</html>

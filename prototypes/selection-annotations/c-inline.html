@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>原型 C · 行内注脚编辑 — DSH 选区注解</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body data-direction="c" data-initial-state="edit">
+  <div class="demo-bar" role="region" aria-label="原型控制">
+    <span class="demo-bar__brand"><span class="demo-bar__dot"></span>原型 C · 行内注脚编辑</span>
+    <div class="demo-bar__states" role="group" aria-label="演示状态">
+      <button type="button" data-set-state="new">新建</button>
+      <button type="button" data-set-state="draft">草稿</button>
+      <button type="button" data-set-state="edit">编辑</button>
+      <button type="button" data-set-state="sent">已发送</button>
+    </div>
+    <span class="demo-bar__hint">悬停段落左侧出现 + → 点 + 后评论在段落下方展开 · 可先选中文字再点 +</span>
+    <a class="demo-bar__link" href="./index.html">三方向总览</a>
+  </div>
+  <div class="app" id="app"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./prototype.js"></script>
+</body>
+</html>

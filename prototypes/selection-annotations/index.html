@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DSH 选区注解 · 三方向原型</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121214;
+      --panel: #1a1a1d;
+      --panel-2: #202024;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-strong: rgba(255, 255, 255, 0.14);
+      --text: #f4f5f7;
+      --text-2: #c3c8cf;
+      --text-3: #8f96a0;
+      --accent: #7aaaff;
+      --accent-bg: rgba(65, 118, 230, 0.18);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.7; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    .wrap { width: min(100% - 64px, 1280px); margin: 0 auto; padding: 56px 0 72px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+    .eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(122, 170, 255, 0.12); }
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; padding-bottom: 38px; border-bottom: 1px solid var(--line); }
+    h1 { max-width: 760px; margin: 18px 0 16px; font-size: clamp(34px, 4.6vw, 56px); line-height: 1.16; letter-spacing: -0.035em; font-weight: 680; }
+    h1 span { color: var(--accent); }
+    .lede { max-width: 690px; margin: 0; color: var(--text-2); font-size: 15.5px; line-height: 1.85; text-wrap: pretty; }
+    .hero__side { flex: none; width: 255px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+    .hero__side b { display: block; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+    .hero__side p { margin: 0; color: var(--text-3); font-size: 12.5px; line-height: 1.8; }
+    .hero__side code { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+
+    .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 26px 0 34px; color: var(--text-3); font-size: 12.5px; }
+    .flow span { padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.025); white-space: nowrap; }
+    .flow b { color: var(--text-4, #777e88); font-weight: 400; }
+    .flow .is-base { color: var(--text-2); border-color: var(--line-strong); }
+
+    .dirs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .dir { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); overflow: hidden; transition: border-color 160ms ease, transform 160ms ease; }
+    .dir:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+    .dir__shot { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: #151517; border-bottom: 1px solid var(--line); }
+    .dir__shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transition: transform 400ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+    .dir:hover .dir__shot img { transform: scale(1.018); }
+    .dir__shot::after { content: "打开可交互原型 ↗"; position: absolute; right: 12px; bottom: 12px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: rgba(18, 18, 20, 0.78); backdrop-filter: blur(10px); color: var(--text); font-size: 11.5px; opacity: 0; transform: translateY(4px); transition: opacity 160ms ease, transform 160ms ease; }
+    .dir:hover .dir__shot::after, .dir__shot:focus-visible::after { opacity: 1; transform: translateY(0); }
+    .dir__body { display: flex; flex-direction: column; flex: 1; padding: 20px 20px 18px; }
+    .dir__top { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 10px; }
+    .dir__letter { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 7px; background: var(--accent-bg); color: var(--accent); font-family: var(--mono); font-size: 12px; font-weight: 700; }
+    h2 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 640; letter-spacing: -0.02em; }
+    .tag { margin-left: auto; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.055); color: var(--text-3); font-size: 11px; line-height: 1.5; white-space: nowrap; }
+    .dir__body > p { margin: 0 0 16px; color: var(--text-2); font-size: 13.5px; line-height: 1.8; }
+    .facts { display: grid; gap: 9px; margin: 0 0 18px; padding: 0; }
+    .facts div { display: grid; grid-template-columns: 58px 1fr; gap: 10px; align-items: baseline; }
+    .facts dt { color: var(--text-3); font-size: 11.5px; letter-spacing: 0.02em; }
+    .facts dd { margin: 0; color: var(--text); font-size: 12.5px; line-height: 1.7; }
+    .facts dd em { font-style: normal; color: var(--accent); }
+    .dir__link { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding: 10px 13px; border: 1px solid var(--line-strong); border-radius: 12px; background: rgba(255, 255, 255, 0.035); color: var(--text); font-size: 13px; font-weight: 550; transition: background 140ms ease, border-color 140ms ease; }
+    .dir__link:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.24); }
+    .dir__link span { color: var(--text-3); font-family: var(--mono); font-size: 11px; font-weight: 400; }
+
+    .notes { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+    .note { padding: 22px 24px 21px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
+    .note h3 { margin: 0 0 12px; font-size: 14px; font-weight: 620; letter-spacing: -0.005em; }
+    .note p { margin: 0 0 10px; color: var(--text-3); font-size: 12.5px; line-height: 1.85; }
+    .note p:last-child { margin-bottom: 0; }
+    .note strong { color: var(--text-2); font-weight: 550; }
+    .note ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+    .note li { position: relative; padding-left: 16px; color: var(--text-3); font-size: 12.5px; line-height: 1.75; }
+    .note li::before { content: ""; position: absolute; left: 1px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: rgba(122, 170, 255, 0.7); }
+    .note li b { color: var(--text-2); font-weight: 550; }
+    .note .aside { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 11.5px; }
+    footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 11.5px; line-height: 1.7; }
+    footer code { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+    @media (max-width: 1080px) { .dirs { grid-template-columns: 1fr; } .dir { flex-direction: row; } .dir__shot { width: 55%; flex: none; aspect-ratio: auto; border-bottom: 0; border-right: 1px solid var(--line); } .dir__shot img { object-fit: cover; } .dir__body { flex: 1; } .hero__side { display: none; } }
+    @media (max-width: 760px) { .wrap { width: min(100% - 32px, 1280px); padding-top: 34px; } .dir { flex-direction: column; } .dir__shot { width: 100%; aspect-ratio: 16 / 11; border-right: 0; border-bottom: 1px solid var(--line); } .notes { grid-template-columns: 1fr; } footer { flex-direction: column; gap: 6px; } }
+    @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div>
+        <div class="eyebrow"><i></i>DSH · SCE · 选区注解 / 交互原型</div>
+        <h1>选中一句话，<br>在原文旁<span>把意见说清楚。</span></h1>
+        <p class="lede">给 SCE 补的选区注解：选中回复里的原文，写评论；<strong>添加</strong>进输入区攒着，或<strong>发送</strong>让 Agent 马上接着看。下面三个版本的界面、文案与数据完全一样，只把「编辑发生在哪里」换了个位置——这是这个功能最值得先定的事。</p>
+      </div>
+      <aside class="hero__side">
+        <b>怎么看这些图</b>
+        <p>每张都是 1440×900 的 DSH 暗色界面，使用 <code>design-platform.css</code> 的深色 token 和真实布局比例。点截图或按钮进入可交互版本。</p>
+      </aside>
+    </header>
+
+    <div class="flow" aria-label="共同交互流程">
+      <span class="is-base">框选文字：首行左侧槽位出现 +</span><b>→</b>
+      <span>点 +（原地变成编号）</span><b>→</b>
+      <span>写评论 · 添加 / 发送</span><b>→</b>
+      <span>添加 = 输入区卡片（可多条）</span><b>→</b>
+      <span>发送 = 引用 + 评论进入当前会话</span>
+      <span style="margin-left:auto;border-color:transparent;background:transparent;padding-left:0;color:var(--text-3)">示意状态：已选 2 条 · 正在编辑第 2 条</span>
+    </div>
+
+    <section class="dirs" aria-label="三个方向">
+      <article class="dir">
+        <a class="dir__shot" href="./a-anchored.html" aria-label="打开方向 A 可交互原型">
+          <img src="./shots/a-edit.png" alt="方向 A：编辑器悬浮在被选中的第二段文字下方，输入区有两张注解卡片">
+        </a>
+        <div class="dir__body">
+          <div class="dir__top"><span class="dir__letter">A</span><h2>贴选区编辑</h2><span class="tag">最接近参考手感</span></div>
+          <p>框选一句后，原生动作条仍留在上方，选区第一行左侧的槽位出现 +；点它评论框直接贴着被注的文字展开，+ 原地变成编号 1。已添加的注解点输入区卡片，再回到原文处编辑。</p>
+          <dl class="facts">
+            <div><dt>编辑位置</dt><dd>选区旁的浮层，跟着原文走</dd></div>
+            <div><dt>强项</dt><dd>视线不离开被评论的那句话，最像你发的参考图</dd></div>
+            <div><dt>代价</dt><dd><em>会压住相邻正文</em>；注释浮层与输入区卡片是两处入口</dd></div>
+          </dl>
+          <a class="dir__link" href="./a-anchored.html">打开 A · 贴选区编辑<span>new → edit → send</span></a>
+        </div>
+      </article>
+
+      <article class="dir">
+        <a class="dir__shot" href="./b-composer.html" aria-label="打开方向 B 可交互原型">
+          <img src="./shots/b-edit.png" alt="方向 B：编辑器停靠在 DSH 输入区内，正文中的选区保持高亮并显示编号">
+        </a>
+        <div class="dir__body">
+          <div class="dir__top"><span class="dir__letter">B</span><h2>输入区停靠编辑</h2><span class="tag">最贴近 DSH 结构</span></div>
+          <p>也是框选后出现 +，+ 落在选区首行左侧的留白里；点它编辑器出现在输入区——那儿本来就是 DSH 写意图、放附件和引用块的地方。不另做评论胶囊、不复用 Quote text，原生两个动作留在上方保持原样。</p>
+          <dl class="facts">
+            <div><dt>编辑位置</dt><dd>输入区顶部，卡片展开成编辑器</dd></div>
+            <div><dt>强项</dt><dd>从不挡正文；编辑直接复用输入区的 dock 结构，入口独立于 Quote text，多注解、长评论都好管</dd></div>
+            <div><dt>代价</dt><dd><em>视线要在原文和底部输入区之间走一趟</em>；比参考图多一步先点 +</dd></div>
+          </dl>
+          <a class="dir__link" href="./b-composer.html">打开 B · 输入区停靠编辑<span>select → + → composer</span></a>
+        </div>
+      </article>
+
+      <article class="dir">
+        <a class="dir__shot" href="./c-inline.html" aria-label="打开方向 C 可交互原型">
+          <img src="./shots/c-edit.png" alt="方向 C：注释编辑器展开在第二段下方，把后面的段落往下推">
+        </a>
+        <div class="dir__body">
+          <div class="dir__top"><span class="dir__letter">C</span><h2>行内注脚编辑</h2><span class="tag">不遮挡，像批注文档</span></div>
+          <p>同样是框选后点选区首行左边的 +；编辑器像脚注一样展开在被注段落的下方，把后文往下推。读和改都在同一条视线里，像在文稿上写旁注。</p>
+          <dl class="facts">
+            <div><dt>编辑位置</dt><dd>被选段落的下一行，占文档流</dd></div>
+            <div><dt>强项</dt><dd>不盖住任何字；长评论、多条注释仍按阅读顺序排开</dd></div>
+            <div><dt>代价</dt><dd><em>编辑时正文会跳动</em>；需要稳定的段落锚点，流式输出时得谨慎</dd></div>
+          </dl>
+          <a class="dir__link" href="./c-inline.html">打开 C · 行内注脚编辑<span>inline editor → send</span></a>
+        </div>
+      </article>
+    </section>
+
+    <section class="notes" aria-label="原型说明">
+      <div class="note">
+        <h3>三个版本都遵守的约定</h3>
+        <ul>
+          <li><b>注解是对象，不是一段文字。</b>编号、原文、评论、状态放在同一份数据里；原文上的高亮/编号与输入区卡片由同一份数据驱动。</li>
+          <li><b>Add 只进输入区，不动已有草稿。</b>可以连着攒多条，最后跟自己的话一起发。<b>Send 只发这一条注解</b>，发完原文换回普通引用＋评论，不留编号。</li>
+          <li><b>编辑态有明确的出口。</b>取消回滚本次改动，保存只提交修改、不发送，删除同时撤掉卡片与原文标记。⌘/Ctrl+Enter 发送，Enter 添加/保存，Esc 取消。</li>
+          <li><b>编号与高亮是注解层自己维护的。</b>不依赖浏览器原生的选区，因为焦点一进评论框，浏览器选区就保不住了。</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h3>原型里哪些是真的，哪些是示意</h3>
+        <p><strong>能点：</strong>在正文里拖选一句，原生「Quote text｜Side conversation」动作条保持原样，选区首行左侧槽位出现 +；点 + 原位变成蓝色编号并打开编辑器（仅拖选不会直接弹编辑器）；已有注解的编号也都在各自选区首行左侧；添加、发送、点卡片回到编辑、取消回滚、保存、移除；输入区已有草稿不被注解操作覆盖。</p>
+        <p><strong>示意：</strong>对话内容、数字与注释文案来自前面讨论里的片段；</p>
+        <ul style="margin-top:12px">
+          <li><b>发送结果</b>只是在本页追加一条展示用的用户消息，没有真的调用 DSH 会话；<b>Quote text / Side conversation</b> 也只画外观，点击只弹提示，不执行原生引用或开侧聊。</li>
+          <li><b>语音</b>按钮仅作占位（DSH 有官方语音输入插件，但接进取值要另做）；<b>普通草稿发送</b>、侧栏跳转也不在原型范围。</li>
+          <li><b>编号不跨刷新保存</b>；预览动画、浅色主题与移动端未画。</li>
+        </ul>
+        <p class="aside">对应实现方向：入口统一是选区首行左侧槽位的 +：不进原生胶囊、不复用 Quote text 的子 slot；技术上需要上游提供“选区浮层左侧 accessory”或稳定的首行 rect，并保证不与 Quote text / Side conversation 抢那次选区手势（未真机验证）。A 需要自绘浮层与锚点恢复；B 需要输入区 dock 与独立的发送路径；C 最依赖稳定的段落/字符锚点。</p>
+      </div>
+    </section>
+
+    <footer>
+      <span>DSH 选区注解 · 三方向初稿 · 需要你选定方向后再进入视觉细化与实现方案</span>
+      <span><code>prototypes/selection-annotations/</code> · 原型数据均为示意</span>
+    </footer>
+  </main>
+</body>
+</html>
