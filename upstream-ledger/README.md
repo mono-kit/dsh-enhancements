@@ -82,7 +82,7 @@ ux:
 每个包的 pin 从它自己的文件读取，优先级如下：
 
 1. `types.config.json`：DSH 插件包生成 `types/` 的 pin，`packages[].package` → `packages[].version`；
-2. `upstream-pins.json`（可选）：没有生成类型的库或工具包的显式 pin，一个扁平的 JSON 对象，键是上游包名，值是精确版本，例如 `{ "@deepseek-ai/dsh-plugin-manager": "0.4.0-alpha.1" }`。同一 target 同时出现在两个文件时，以这个显式文件为准。
+2. `upstream-pins.json`（可选）：没有生成类型的库或工具包的显式 pin，一个扁平的 JSON 对象，键是上游包名，值是精确版本，例如 `{ "@deepseek-ai/dsh-plugin-manager": "0.4.0-rc.1" }`。同一 target 同时出现在两个文件时，以这个显式文件为准。
 
 `gap` 可以写多条：同一个增强的多个前提条件放在同一个列表里即可。只有能独立被官方修复、并独立删掉一部分代码的缺口，才拆成不同的记录。
 

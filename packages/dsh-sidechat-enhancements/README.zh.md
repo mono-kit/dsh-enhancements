@@ -98,7 +98,7 @@ Plugins 页面会显示当前 DSH 版本、声明支持范围、验证基线、�
 
 ## 兼容性
 
-本 0.3.x 版本线基于 DSH `0.3.0-rc.2`。当前支持范围以 [`support.json`](support.json) 为准，并镜像到 DSH 在安装、提示更新和加载 profile 时检查的 `engines.dsh`。在支持范围内，每个功能会独立检查启动时需要的 DSH API；某个服务缺失或接口变化时，只跳过受影响的功能。存在兼容的更新版本时，本包会通过 DSH 自带的 Plugin Manager 提供行内更新。没有 `engines.dsh` 的旧版本或获显式豁免的安装若仍在范围外加载，会收到建议性警告；本地 `file:`、`link:` 和 Git 安装仍只显示警告，不提供自动更新。
+本 0.4.x 版本线基于 DSH `0.4.0-rc.1`。当前支持范围以 [`support.json`](support.json) 为准，并镜像到 DSH 在安装、提示更新和加载 profile 时检查的 `engines.dsh`。在支持范围内，每个功能会独立检查启动时需要的 DSH API；某个服务缺失或接口变化时，只跳过受影响的功能。存在兼容的更新版本时，本包会通过 DSH 自带的 Plugin Manager 提供行内更新。没有 `engines.dsh` 的旧版本或获显式豁免的安装若仍在范围外加载，会收到建议性警告；本地 `file:`、`link:` 和 Git 安装仍只显示警告，不提供自动更新。
 
 ## 了解更多
 
