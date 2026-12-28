@@ -85,6 +85,39 @@ afterAll(() => {
 })
 
 describe('worktree manager client surfaces', () => {
+  it('opens and deletes a row returned by a legacy Host without a reservation field', async () => {
+    const legacy = row('/repo/.agents/worktrees/feat-legacy', { branch: 'feat-legacy' })
+    delete (legacy as unknown as { reservation?: unknown }).reservation
+    const api = {
+      list: vi.fn().mockResolvedValue({ ok: true, value: snapshot([legacy]) }),
+      updateMeta: vi.fn(),
+      remove: vi.fn(),
+      sessionWorktree: vi.fn(),
+    }
+    let renderer!: ReactTestRenderer
+    await act(async () => {
+      renderer = create(
+        <WorktreePanel t={t} api={api as any} navigation={{ focusPath: null }} openSession={() => {}} />,
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await flush()
+    let rootText = JSON.stringify(renderer.toJSON())
+    expect(rootText).toContain('Idle')
+    expect(rootText).not.toContain('Reserved')
+    await act(async () => {
+      renderer.root.findByProps({ 'data-worktree-path': legacy.path })
+        .findByProps({ className: 'wtm-row-head' }).props.onClick()
+    })
+    rootText = JSON.stringify(renderer.toJSON())
+    expect(rootText).toContain('No live session holds this worktree')
+    const deleteButton = renderer.root.findByProps({ 'data-worktree-path': legacy.path })
+      .findAllByType('button').find(candidate => labelOf(candidate).includes('Delete worktree'))
+    expect(deleteButton).toBeDefined()
+    await act(async () => { renderer.unmount() })
+  })
+
   it('renders the panel rows from the authenticated API and keeps dirty changes visible', async () => {
     const worktrees = [
       row('/repo/.agents/worktrees/feat-clean', { branch: 'feat-clean' }),

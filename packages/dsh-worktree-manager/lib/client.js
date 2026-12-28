@@ -98,7 +98,7 @@ window.__ModuleLoader__.load({
 					default: return true;
 				}
 			});
-			const rank = (row) => row.holders.length > 0 || row.reservation !== null ? 0 : row.dirty !== null && row.dirty.files > 0 ? 1 : 2;
+			const rank = (row) => row.holders.length > 0 || row.reservation != null ? 0 : row.dirty !== null && row.dirty.files > 0 ? 1 : 2;
 			return [...visible].sort((left, right) => rank(left) - rank(right) || (right.lastCommitAt ?? -1) - (left.lastCommitAt ?? -1) || left.path.localeCompare(right.path));
 		}
 		/** Human-readable relative commit time with a compact absolute fallback. */
@@ -1125,7 +1125,8 @@ window.__ModuleLoader__.load({
 		}
 		function WorktreeRowView({ row, open, t, metaError, onToggle, onMeta, onDelete, onOpenSession }) {
 			const active = row.holders.length > 0;
-			const reserved = row.reservation !== null && !active;
+			const reservation = row.reservation ?? null;
+			const reserved = reservation !== null && !active;
 			const dirty = row.dirty;
 			const displayName = branchName(row, t);
 			const firstSession = row.sessions[0];
@@ -1278,17 +1279,17 @@ window.__ModuleLoader__.load({
 										children: session.title ?? shortSession(session.sessionId)
 									}, session.sessionId))]
 								}),
-								row.reservation !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+								reservation !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 									className: "wtm-label",
 									children: t("detail.reservation")
 								}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 									className: "wtm-value",
 									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										title: `${row.reservation.owner} · ${row.reservation.sessionId}`,
-										children: row.reservation.label ?? row.reservation.owner
+										title: `${reservation.owner} · ${reservation.sessionId}`,
+										children: reservation.label ?? reservation.owner
 									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 										className: "wtm-muted",
-										children: t("detail.reservedUntil", { time: formatRelativeTime(row.reservation.expiresAt, t) })
+										children: t("detail.reservedUntil", { time: formatRelativeTime(reservation.expiresAt, t) })
 									})]
 								})] }),
 								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -1326,7 +1327,7 @@ window.__ModuleLoader__.load({
 							className: "wtm-inline-error",
 							children: t("detail.metaFailed", { message: metaError })
 						}),
-						row.reservation !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						reservation !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 							className: "wtm-warning",
 							children: t("detail.reservedHint")
 						}),
@@ -1345,7 +1346,7 @@ window.__ModuleLoader__.load({
 							className: "wtm-detail-actions",
 							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 								className: "wtm-muted",
-								children: row.locked ? t("detail.lockedHint") : active ? t("detail.occupiedHint") : row.reservation !== null ? t("detail.reservedHint") : t("detail.noHolders")
+								children: row.locked ? t("detail.lockedHint") : active ? t("detail.occupiedHint") : reservation !== null ? t("detail.reservedHint") : t("detail.noHolders")
 							}), !row.locked && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 								type: "button",
 								className: "wtm-btn wtm-btn-danger",
@@ -1457,7 +1458,8 @@ window.__ModuleLoader__.load({
 			const modalRef = (0, react.useRef)(null);
 			const row = dialog.row;
 			const hasHolders = row.holders.length > 0;
-			const reserved = !hasHolders && row.reservation !== null;
+			const reservation = row.reservation ?? null;
+			const reserved = !hasHolders && reservation !== null;
 			const dirty = row.dirty;
 			const needsDirtyConfirm = !row.missing && dirty !== null && dirty.files > 0;
 			const name = branchName(row, t);
@@ -1538,9 +1540,9 @@ window.__ModuleLoader__.load({
 									deletions: dirty.deletions
 								})
 							})
-						] }) : row.reservation !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("dialog.reservedBody", {
+						] }) : reservation !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("dialog.reservedBody", {
 							branch: name,
-							who: row.reservation.label ?? row.reservation.owner
+							who: reservation.label ?? reservation.owner
 						}) }) : row.missing ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("dialog.cleanupBody", { branch: name }) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", { children: t("dialog.keepBranch", { branch: name }) }), needsDirtyConfirm && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 							className: "wtm-warning",
 							children: t("dialog.dirtyWarning", {
@@ -1592,6 +1594,24 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region src/client/transport.ts
 		const API_PREFIX = "/plugins/monozx-worktree-manager/api";
+		/**
+		* Fill fields added after a Host bundle may have been loaded. The browser can
+		* receive a newer Client bundle than the Host process that is still running
+		* (for example after a local rebuild), so absence of a newer field must not
+		* break rendering.
+		*/
+		function withRowDefaults(row) {
+			return row.reservation === void 0 ? {
+				...row,
+				reservation: null
+			} : row;
+		}
+		function withSnapshotDefaults(snapshot) {
+			return {
+				...snapshot,
+				worktrees: snapshot.worktrees.map(withRowDefaults)
+			};
+		}
 		/** Typed browser client for the four worktree manager operations. */
 		var WorktreeApiClient = class {
 			baseUrl;
@@ -1600,8 +1620,12 @@ window.__ModuleLoader__.load({
 				this.baseUrl = baseUrl;
 				this.fetcher = fetcher;
 			}
-			list(request, signal) {
-				return this.post("list", request, signal);
+			async list(request, signal) {
+				const result = await this.post("list", request, signal);
+				return result.ok ? {
+					ok: true,
+					value: withSnapshotDefaults(result.value)
+				} : result;
 			}
 			updateMeta(request, signal) {
 				return this.post("meta", request, signal);
@@ -1609,8 +1633,16 @@ window.__ModuleLoader__.load({
 			remove(request, signal) {
 				return this.post("remove", request, signal);
 			}
-			sessionWorktree(request, signal) {
-				return this.post("session", request, signal);
+			async sessionWorktree(request, signal) {
+				const result = await this.post("session", request, signal);
+				if (!result.ok || result.value === null) return result;
+				return {
+					ok: true,
+					value: {
+						...result.value,
+						worktree: withRowDefaults(result.value.worktree)
+					}
+				};
 			}
 			/**
 			* Subscribe to Host inventory-change signals over the authenticated same-origin

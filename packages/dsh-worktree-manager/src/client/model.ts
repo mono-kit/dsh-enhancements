@@ -34,7 +34,7 @@ export function orderedWorktrees(rows: readonly WorktreeRow[], filter: WorktreeF
     }
   })
   const rank = (row: WorktreeRow): number =>
-    row.holders.length > 0 || row.reservation !== null ? 0 : row.dirty !== null && row.dirty.files > 0 ? 1 : 2
+    row.holders.length > 0 || row.reservation != null ? 0 : row.dirty !== null && row.dirty.files > 0 ? 1 : 2
   return [...visible].sort((left, right) =>
     rank(left) - rank(right)
     || (right.lastCommitAt ?? -1) - (left.lastCommitAt ?? -1)

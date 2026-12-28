@@ -9,6 +9,7 @@ import type {
   WorktreeMetaRequest,
   WorktreeRemoveRequest,
   WorktreeRemoveResult,
+  WorktreeRow,
 } from '../types.ts'
 
 export const API_PREFIX = '/plugins/monozx-worktree-manager/api'
@@ -25,6 +26,23 @@ export type ApiResult<T> = { readonly ok: true; readonly value: T } | { readonly
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
 
+/**
+ * Fill fields added after a Host bundle may have been loaded. The browser can
+ * receive a newer Client bundle than the Host process that is still running
+ * (for example after a local rebuild), so absence of a newer field must not
+ * break rendering.
+ */
+function withRowDefaults(row: WorktreeRow): WorktreeRow {
+  return row.reservation === undefined ? { ...row, reservation: null } : row
+}
+
+function withSnapshotDefaults(snapshot: WorktreeListSnapshot): WorktreeListSnapshot {
+  return {
+    ...snapshot,
+    worktrees: snapshot.worktrees.map(withRowDefaults),
+  }
+}
+
 /** Typed browser client for the four worktree manager operations. */
 export class WorktreeApiClient {
   constructor(
@@ -32,8 +50,9 @@ export class WorktreeApiClient {
     private readonly fetcher: Fetcher = (input, init) => fetch(input, init),
   ) {}
 
-  list(request: WorktreeListRequest, signal?: AbortSignal): Promise<ApiResult<WorktreeListSnapshot>> {
-    return this.post('list', request, signal)
+  async list(request: WorktreeListRequest, signal?: AbortSignal): Promise<ApiResult<WorktreeListSnapshot>> {
+    const result = await this.post<WorktreeListSnapshot>('list', request, signal)
+    return result.ok ? { ok: true, value: withSnapshotDefaults(result.value) } : result
   }
 
   updateMeta(request: WorktreeMetaRequest, signal?: AbortSignal): Promise<ApiResult<WorktreeMeta>> {
@@ -44,8 +63,10 @@ export class WorktreeApiClient {
     return this.post('remove', request, signal)
   }
 
-  sessionWorktree(request: SessionWorktreeRequest, signal?: AbortSignal): Promise<ApiResult<SessionWorktreeMatch | null>> {
-    return this.post('session', request, signal)
+  async sessionWorktree(request: SessionWorktreeRequest, signal?: AbortSignal): Promise<ApiResult<SessionWorktreeMatch | null>> {
+    const result = await this.post<SessionWorktreeMatch | null>('session', request, signal)
+    if (!result.ok || result.value === null) return result
+    return { ok: true, value: { ...result.value, worktree: withRowDefaults(result.value.worktree) } }
   }
 
   /**

@@ -484,7 +484,8 @@ function WorktreeRowView({
   onOpenSession: (sessionId: string) => void
 }): ReactNode {
   const active = row.holders.length > 0
-  const reserved = row.reservation !== null && !active
+  const reservation = row.reservation ?? null
+  const reserved = reservation !== null && !active
   const dirty = row.dirty
   const displayName = branchName(row, t)
   const firstSession = row.sessions[0]
@@ -573,12 +574,12 @@ function WorktreeRowView({
                 </button>
               ))}
             </div>
-            {row.reservation !== null && (
+            {reservation !== null && (
               <>
                 <div className="wtm-label">{t('detail.reservation')}</div>
                 <div className="wtm-value">
-                  <span title={`${row.reservation.owner} · ${row.reservation.sessionId}`}>{row.reservation.label ?? row.reservation.owner}</span>
-                  <span className="wtm-muted">{t('detail.reservedUntil', { time: formatRelativeTime(row.reservation.expiresAt, t) })}</span>
+                  <span title={`${reservation.owner} · ${reservation.sessionId}`}>{reservation.label ?? reservation.owner}</span>
+                  <span className="wtm-muted">{t('detail.reservedUntil', { time: formatRelativeTime(reservation.expiresAt, t) })}</span>
                 </div>
               </>
             )}
@@ -589,14 +590,14 @@ function WorktreeRowView({
           </div>
           {row.error !== null && <p className="wtm-inline-error">{row.error}</p>}
           {metaError !== null && <p className="wtm-inline-error">{t('detail.metaFailed', { message: metaError })}</p>}
-          {row.reservation !== null && <p className="wtm-warning">{t('detail.reservedHint')}</p>}
+          {reservation !== null && <p className="wtm-warning">{t('detail.reservedHint')}</p>}
           {row.missing ? (
             <p className="wtm-warning">{t('detail.missingWarning')}</p>
           ) : dirty !== null && dirty.files > 0 ? (
             <p className="wtm-warning">{t('detail.dirtyWarning', { files: dirty.files, insertions: dirty.insertions, deletions: dirty.deletions })}</p>
           ) : null}
           <div className="wtm-detail-actions">
-            <span className="wtm-muted">{row.locked ? t('detail.lockedHint') : active ? t('detail.occupiedHint') : row.reservation !== null ? t('detail.reservedHint') : t('detail.noHolders')}</span>
+            <span className="wtm-muted">{row.locked ? t('detail.lockedHint') : active ? t('detail.occupiedHint') : reservation !== null ? t('detail.reservedHint') : t('detail.noHolders')}</span>
             {!row.locked && (
               <button type="button" className="wtm-btn wtm-btn-danger" onClick={onDelete}>
                 {row.missing ? t('detail.cleanup') : t('detail.delete')}
@@ -724,7 +725,8 @@ function DeleteDialog({
   const modalRef = useRef<HTMLDivElement | null>(null)
   const row = dialog.row
   const hasHolders = row.holders.length > 0
-  const reserved = !hasHolders && row.reservation !== null
+  const reservation = row.reservation ?? null
+  const reserved = !hasHolders && reservation !== null
   const dirty = row.dirty
   const needsDirtyConfirm = !row.missing && dirty !== null && dirty.files > 0
   const name = branchName(row, t)
@@ -800,8 +802,8 @@ function DeleteDialog({
               <p className="wtm-warning">{t('dialog.dirtyWarning', { files: dirty.files, insertions: dirty.insertions, deletions: dirty.deletions })}</p>
             )}
           </>
-        ) : row.reservation !== null ? (
-          <p>{t('dialog.reservedBody', { branch: name, who: row.reservation.label ?? row.reservation.owner })}</p>
+        ) : reservation !== null ? (
+          <p>{t('dialog.reservedBody', { branch: name, who: reservation.label ?? reservation.owner })}</p>
         ) : row.missing ? (
           <p>{t('dialog.cleanupBody', { branch: name })}</p>
         ) : (

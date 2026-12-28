@@ -4,6 +4,11 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
 
 ## [Unreleased]
 
+- Fix the Worktrees panel crashing when it expands a row returned by a Host
+  process still running an earlier local build without the `reservation` field.
+  The Client now fills the missing field at the API boundary and treats it as
+  absent in row rendering and ordering, so a newer Client bundle works with a
+  legacy Host until DSH reloads the plugin.
 - Add dispatch-facing placement for existing worktrees: `place()` / `reserve()`
   and `releaseReservation()` on `ctx.worktreeManager`. Reservations are durable
   for a TTL (default five minutes, max 24 hours), block removal and entries by
