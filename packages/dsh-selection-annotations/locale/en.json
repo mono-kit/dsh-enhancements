@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Selection annotations",
+    "description": "Select assistant text to add a comment. The comment pill floats above the selection with one arrow; saved cards sit inside the top of the composer and are sent with your message.",
+    "detail": "docs/DETAIL.md"
+  }
+}

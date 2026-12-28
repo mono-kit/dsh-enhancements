@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Anotaciones de selección",
+    "description": "Selecciona texto de la respuesta del asistente para comentarlo. La pastilla de comentario flota sobre la selección con una flecha; las tarjetas guardadas aparecen arriba del cuadro de entrada y se envían con tu mensaje.",
+    "detail": "docs/DETAIL.md"
+  }
+}

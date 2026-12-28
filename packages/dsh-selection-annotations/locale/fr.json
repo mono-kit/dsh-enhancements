@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Annotations de sélection",
+    "description": "Sélectionnez du texte d’une réponse pour y ajouter un commentaire. La pastille de commentaire flotte au-dessus de la sélection avec une flèche ; les cartes enregistrées sont en haut du champ de saisie et sont envoyées avec votre message.",
+    "detail": "docs/DETAIL.md"
+  }
+}

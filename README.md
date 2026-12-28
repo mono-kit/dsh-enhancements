@@ -55,6 +55,27 @@ dsh plugin --profile web add @monozx/dsh-worktree-manager
 It requires DSH `^0.4.0-rc.1`; its lease and removal gates use native POSIX
 `flock` (macOS/Linux).
 
+Selection annotations is an independent bundle for commenting on selected
+assistant text without changing the composer draft:
+
+```sh
+dsh plugin --profile web add @monozx/dsh-selection-annotations
+```
+
+It requires DSH `^0.4.0-alpha.1`. DSH's native **Quote text｜Side conversation**
+selection pill stays untouched; a separate `+` directly left of the first
+selected character puts a numbered badge at the selection end and opens a
+compact rounded comment pill **floating above the selected text** (294px wide,
+about 36px tall). It has one circular arrow; hover it for `Enter` Add/Save and
+`Cmd/Ctrl+Enter` Send help. Annotated text keeps only its numbered badge, with
+no blue highlight layer; badges live in the transcript scroller and move
+natively with the page. Hover a badge for its quote/comment preview, click it
+to edit, and click outside the editor to dismiss it.
+Committed annotations become saved cards **inside the top of the composer**;
+the composer's own send arrow or Enter sends them with your typed prompt. Sent
+annotations render as Codex-style feedback cards (comment title + quoted
+excerpt), not as quote blocks.
+
 ## Compatibility
 
 DSH version support is declared per bundle in its own `support.json`. The
@@ -111,6 +132,24 @@ policy.
   panel, wider right-sidebar tabs and a Web macOS shortcut migration. These
   features ship as one bundle and degrade independently within its supported
   DSH range.
+
+- [dsh-selection-annotations](packages/dsh-selection-annotations/README.md) —
+  select settled text in an assistant reply to add a comment. A 20px `+`
+  directly left of the first selected character puts a blue numbered badge at
+  the selection end and opens a compact Codex-style comment pill floating above
+  the selected text. The pill has one circular arrow; hovering it reveals Add/Save
+  on Enter and Send on Cmd/Ctrl+Enter, with no Add/Send buttons. Committed
+  annotations appear as numbered cards inside the top of the composer; clicking
+  one first scrolls to its numbered badge, then reopens its comment pill. Only
+  numbered badges remain on annotated text (no blue highlight layer); they
+  scroll natively with the transcript, show a content popup on hover, and open
+  the editor when clicked. Clicking outside the editor hides it. The composer's
+  native send arrow or Enter carries saved annotations with the typed prompt in
+  one message, or sends
+  annotations alone when the prompt is empty. `Cmd/Ctrl+Enter` on the arrow
+  quick-sends them without touching the composer draft. DSH's native Quote
+  text / Side conversation actions stay untouched. Sent annotations display as
+  Codex-style feedback cards inside the user message, not as quote blocks.
 
 ### Libraries
 

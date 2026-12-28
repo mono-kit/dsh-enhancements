@@ -1,0 +1,82 @@
+{
+  "name": "@monozx/dsh-selection-annotations",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Selection annotations for DSH: select assistant text, write a comment, add it as a card or send it without touching your draft.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mono-kit/dsh-enhancements.git",
+    "directory": "packages/dsh-selection-annotations"
+  },
+  "homepage": "https://github.com/mono-kit/dsh-enhancements/tree/main/packages/dsh-selection-annotations",
+  "author": {
+    "name": "mono",
+    "email": "monoasefect@gmail.com",
+    "url": "https://github.com/mono-kit"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek",
+    "dsh",
+    "annotations",
+    "selection"
+  ],
+  "main": "./lib/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "types": "./src/client/index.tsx",
+      "default": "./lib/client.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "support.json",
+    "docs"
+  ],
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts && tsdown --config tsdown.client.config.ts",
+    "typecheck": "tsc -p tsconfig.host.json && tsc -p tsconfig.client.json",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "^19.3.0",
+    "react": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "dsh": "^0.4.0-alpha.1"
+  }
+}

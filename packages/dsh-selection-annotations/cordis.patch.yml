@@ -1,0 +1,4 @@
+# One DSH plugin bundle: a Client-only selection annotation surface.
+- insert:
+    - id: monozx-selection-annotations
+      name: '@monozx/dsh-selection-annotations'

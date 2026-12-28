@@ -36,6 +36,14 @@ dsh plugin --profile web add @monozx/dsh-worktree-manager
 
 它要求 DSH `^0.4.0-rc.1`，占用租约和删除闸门依赖原生 POSIX `flock`（macOS/Linux）。
 
+选区注解是独立 bundle，用于在助手回复里框选文字写评论，同时不改动输入区草稿：
+
+```sh
+dsh plugin --profile web add @monozx/dsh-selection-annotations
+```
+
+它要求 DSH `^0.4.0-alpha.1`。DSH 原生的 **Quote text｜Side conversation** 选区浮条完全不动；独立的 `+` 紧贴第一个被选字符左边，点开后蓝色编号出现在选区末尾，紧凑圆角评论输入条**悬浮在所选文字上方**（宽 294px、单行约 36px 高）。输入条只有一个圆形箭头（悬停显示 `Enter` 添加/保存、`Cmd/Ctrl+Enter` 发送的提示）；提交后的注解成为**输入框顶部**的编号卡片，由输入框自己的发送箭头或 Enter 连同提示词一起发出。原文上只保留编号徽标，不再画蓝色高亮层；编号位于对话滚动容器内，随页面原生滚动。悬停编号显示原文与评论预览，点击编号直接编辑，点击编辑框外部即隐藏。发出的注解显示为 Codex 式反馈卡片（评论标题 + 原文摘录），不再是 quote 样式。
+
 ## 兼容性
 
 每个 DSH bundle 都在自己的 `support.json` 中声明版本支持策略。workspace 的生成脚本会把 `dsh.supportedRange` 镜像进 `engines.dsh`，DSH 会在安装、提示更新和加载 profile 前读取这个字段；因此支持范围外的发布会被拒绝，已安装但拒绝当前 DSH 的 bundle 会在启动时被跳过。具体支持范围以[侧聊增强的 support.json](packages/dsh-sidechat-enhancements/support.json)、[工作树管理的 support.json](packages/dsh-worktree-manager/support.json)与[更新入口的 support.json](packages/dsh-enhancements-updater/support.json)为准。
@@ -64,6 +72,8 @@ dsh plugin --profile web add @monozx/dsh-worktree-manager
 ### 增强插件
 
 - [dsh-sidechat-enhancements](packages/dsh-sidechat-enhancements/README.zh.md) — 主要插件 bundle：侧聊自动标题、右侧栏加号上的已关闭侧聊菜单、会话活动状态指示、官方 Side chat 安装引导与版本状态、兼容性与更新面板、更宽的右侧栏标签，以及 Web macOS 快捷键迁移。这些功能同属一个 bundle，在支持的 DSH 版本范围内各自独立降级。
+
+- [dsh-selection-annotations](packages/dsh-selection-annotations/README.zh.md) — 在已结束的助手回复里框选文字写评论：20px 的 `+` 紧贴第一个被选字符左边，点下去在选区末尾显示蓝色编号，并在所选文字上方浮出紧凑的 Codex 式评论输入条。输入条只有一个圆形箭头，悬停才显示 Enter 添加/保存与 Cmd/Ctrl+Enter 发送的提示，没有 Add/Send 按钮；提交后的注解成为输入框顶部的编号卡片，点卡片先滚到对应编号再重开评论输入条。原文上只保留编号徽标，不再画蓝色高亮层；编号在滚动容器图层内随页面原生滚动，悬停显示内容弹窗，点击直接编辑，点击外部隐藏编辑框。输入框原生发送箭头或 Enter 会把注解散连同草稿作为一条消息发出，草稿为空时也能只发注解；箭头上的 `Cmd/Ctrl+Enter` 可立即发送注解且不改输入框草稿。发出的注解显示为 Codex 式反馈卡片而非 quote 样式。原生 Quote text / Side conversation 不受影响。
 
 ### 库
 

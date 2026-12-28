@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Auswahlanmerkungen",
+    "description": "Markiere Text einer Assistentenantwort, um ihn zu kommentieren. Die Kommentarleiste schwebt über der Auswahl mit einem Pfeil; gespeicherte Karten sitzen oben im Eingabefeld und werden mit deiner Nachricht gesendet.",
+    "detail": "docs/DETAIL.md"
+  }
+}

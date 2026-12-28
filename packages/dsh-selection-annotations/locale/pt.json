@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Anotações de seleção",
+    "description": "Selecione texto de uma resposta do assistente para comentar. A cápsula de comentário flutua sobre a seleção com uma seta; os cartões salvos ficam no topo da caixa de entrada e são enviados com sua mensagem.",
+    "detail": "docs/DETAIL.md"
+  }
+}
