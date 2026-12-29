@@ -4,6 +4,6 @@ import { mountSubagentManagerHost } from './mount.ts'
 
 export const compat = defineCompat<any>({
   features: {
-    "subagent-host": { policy: "optional", mount: mountSubagentManagerHost, requires: ["tools", "subagents", "agents"], capabilities: {"required":{"tools":["register"],"subagents":["startActivation"],"agents":["get"]},"optional":{"worktreeManager":["list","place","releaseReservation"],"agentTeams":["isEnabled","createTask"],"sessionController":["state"]}} },
+    "subagent-host": { policy: "optional", mount: mountSubagentManagerHost, requires: ["tools", "subagents", "agents"], capabilities: {"required":{"tools":["register"],"subagents":["startActivation"],"agents":["get"]},"optional":{"subagents":["interrupt"],"worktreeManager":["list","place","releaseReservation"],"agentTeams":["isEnabled","createTask","getTask","updateTask"],"sessionController":["state"]}} },
   },
 })

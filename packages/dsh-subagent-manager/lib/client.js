@@ -516,7 +516,7 @@ window.__ModuleLoader__.load({
 			"dialog.loading": "正在读取工作树…",
 			"dialog.worktreeError": "读取工作树失败：{message}",
 			"dialog.trackTask": "同时创建共享任务",
-			"dialog.trackTaskNote": "会话已开启 Agent teamwork 时，Subagent 会认领并完成该任务。",
+			"dialog.trackTaskNote": "会话已开启 Agent teamwork 时，会创建共享任务并随 Subagent 状态自动更新。",
 			"dialog.advanced": "高级选项：Agent preset",
 			"dialog.advancedTitle": "Agent preset",
 			"dialog.advancedHint": "可选。留空则沿用协调者的组成。",
@@ -532,6 +532,17 @@ window.__ModuleLoader__.load({
 			"details.task": "任务：{title}",
 			"details.taskId": "共享任务：{id}",
 			"details.dispatch": "派发：{id}",
+			"details.taskStatus": "任务状态：{status}",
+			"details.result": "结果：{summary}",
+			"details.actions.stop": "停止",
+			"details.actions.retry": "重试",
+			"details.actions.archive": "归档",
+			"details.actions.busy": "处理中…",
+			"taskState.pending": "待开始",
+			"taskState.in_progress": "进行中",
+			"taskState.completed": "已完成",
+			"taskState.failed": "失败",
+			"taskState.canceled": "已取消",
 			"state.starting": "启动中",
 			"state.running": "运行中",
 			"state.attention": "需要你",
@@ -564,7 +575,7 @@ window.__ModuleLoader__.load({
 			"dialog.loading": "Loading worktrees…",
 			"dialog.worktreeError": "Could not read worktrees: {message}",
 			"dialog.trackTask": "Create a shared task",
-			"dialog.trackTaskNote": "When Agent teamwork is enabled, the Subagent is asked to claim and complete it.",
+			"dialog.trackTaskNote": "When Agent teamwork is enabled, a shared task is created and kept in sync with the Subagent.",
 			"dialog.advanced": "Advanced: Agent preset",
 			"dialog.advancedTitle": "Agent preset",
 			"dialog.advancedHint": "Optional. Leave empty to inherit the coordinator composition.",
@@ -580,6 +591,17 @@ window.__ModuleLoader__.load({
 			"details.task": "Task: {title}",
 			"details.taskId": "Shared task: {id}",
 			"details.dispatch": "Dispatch: {id}",
+			"details.taskStatus": "Task status: {status}",
+			"details.result": "Result: {summary}",
+			"details.actions.stop": "Stop",
+			"details.actions.retry": "Retry",
+			"details.actions.archive": "Archive",
+			"details.actions.busy": "Working…",
+			"taskState.pending": "Pending",
+			"taskState.in_progress": "In progress",
+			"taskState.completed": "Completed",
+			"taskState.failed": "Failed",
+			"taskState.canceled": "Canceled",
 			"state.starting": "Starting",
 			"state.running": "Running",
 			"state.attention": "Needs you",
@@ -722,6 +744,17 @@ window.__ModuleLoader__.load({
 }
 .dsm-details-line { min-width: 0; }
 .dsm-details-status { color: var(--dsw-alias-label-secondary, #cfd3d6); }
+.dsm-details-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dsm-details-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+.dsm-details-action {
+  padding: 0; border: 0; border-radius: 4px; background: transparent;
+  color: var(--dsw-alias-link, var(--dsw-alias-label-secondary, #cfd3d6));
+  font: inherit; font-size: 12px; line-height: 18px; cursor: pointer;
+}
+.dsm-details-action:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }
+.dsm-details-action:disabled { opacity: .5; cursor: not-allowed; }
+.dsm-details-action:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, #7aaaff); outline-offset: 2px; }
+.dsm-details-error { color: var(--dsw-alias-state-error-primary, #f25a5a); overflow-wrap: anywhere; }
 
 .dsm-row-action {
   width: 24px; height: 24px; display: inline-grid; place-items: center; flex: none;
@@ -941,15 +974,34 @@ window.__ModuleLoader__.load({
 		*/
 		function SubagentRowDetails(props) {
 			const snapshot = useSubagentSnapshot(props.store);
+			const [busy, setBusy] = (0, react.useState)(null);
+			const [actionError, setActionError] = (0, react.useState)(null);
 			if (props.itemId === void 0) return null;
 			const subagent = snapshot.subagents.find((candidate) => candidate.childSessionId === props.itemId);
 			if (subagent === void 0) return null;
+			const summary = subagent.resultSummary === void 0 ? void 0 : subagent.resultSummary.length > 280 ? `${subagent.resultSummary.slice(0, 280)}…` : subagent.resultSummary;
+			const act = async (kind) => {
+				setBusy(kind);
+				setActionError(null);
+				try {
+					const result = kind === "stop" ? await props.store.stopSubagent(subagent.id) : kind === "retry" ? await props.store.retrySubagent(subagent.id) : await props.store.archiveSubagent(subagent.id);
+					if (!result.ok) setActionError(result.error.message);
+				} catch (error) {
+					setActionError(error instanceof Error ? error.message : String(error));
+				} finally {
+					setBusy(null);
+				}
+			};
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("style", { children: subagentCss }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: "dsm-details",
 				children: [
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 						className: "dsm-details-line dsm-details-status",
 						children: format(props.t("details.stateLine"), { state: props.t(`state.${subagent.state}`) })
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsm-details-line",
+						children: format(props.t("details.taskStatus"), { status: props.t(`taskState.${subagent.taskStatus}`) })
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 						className: "dsm-details-line",
@@ -966,6 +1018,50 @@ window.__ModuleLoader__.load({
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 						className: "dsm-details-line",
 						children: format(props.t("details.dispatch"), { id: subagent.id })
+					}),
+					summary === void 0 || summary.length === 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsm-details-line dsm-details-result",
+						children: format(props.t("details.result"), { summary })
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsm-details-actions",
+						children: [
+							subagent.active ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "dsm-details-action",
+								disabled: busy !== null,
+								onClick: (event) => {
+									event.stopPropagation();
+									act("stop");
+								},
+								children: busy === "stop" ? props.t("details.actions.busy") : props.t("details.actions.stop")
+							}) : null,
+							!subagent.active && (subagent.status === "failed" || subagent.status === "canceled") ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "dsm-details-action",
+								disabled: busy !== null,
+								onClick: (event) => {
+									event.stopPropagation();
+									act("retry");
+								},
+								children: busy === "retry" ? props.t("details.actions.busy") : props.t("details.actions.retry")
+							}) : null,
+							!subagent.active ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "dsm-details-action",
+								disabled: busy !== null,
+								onClick: (event) => {
+									event.stopPropagation();
+									act("archive");
+								},
+								children: busy === "archive" ? props.t("details.actions.busy") : props.t("details.actions.archive")
+							}) : null
+						]
+					}),
+					actionError === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsm-details-error",
+						role: "alert",
+						children: actionError
 					})
 				]
 			})] });
@@ -1340,7 +1436,22 @@ window.__ModuleLoader__.load({
 			}
 			/** Ask the Host to start a Subagent and refresh the snapshot after acceptance. */
 			async startSubagent(request) {
-				const result = await this.api.start(request);
+				return await this.mutate(this.api.start(request));
+			}
+			/** Hard-stop a running tracked Subagent, then refresh. */
+			async stopSubagent(id) {
+				return await this.mutate(this.api.stop(id));
+			}
+			/** Retry a settled tracked Subagent, then refresh so the new child appears. */
+			async retrySubagent(id, request) {
+				return await this.mutate(this.api.retry(id, request));
+			}
+			/** Archive a settled tracked Subagent, then refresh the list views. */
+			async archiveSubagent(id) {
+				return await this.mutate(this.api.archive(id));
+			}
+			async mutate(operation) {
+				const result = await operation;
 				if (result.ok) await this.refresh();
 				else {
 					this.state = {
@@ -1418,7 +1529,7 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region src/client/transport.ts
 		const API_PREFIX = "/plugins/monozx-subagent-manager/api";
-		/** Typed browser client for the two Subagent operations. */
+		/** Typed browser client for the Subagent operations. */
 		var SubagentApiClient = class {
 			baseUrl;
 			fetcher;
@@ -1431,6 +1542,18 @@ window.__ModuleLoader__.load({
 			}
 			start(request) {
 				return this.post("start", request);
+			}
+			stop(id) {
+				return this.post("stop", { id });
+			}
+			retry(id, request = {}) {
+				return this.post("retry", {
+					id,
+					...request
+				});
+			}
+			archive(id) {
+				return this.post("archive", { id });
 			}
 			async post(action, body, signal) {
 				let response;

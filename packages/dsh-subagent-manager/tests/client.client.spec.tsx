@@ -51,6 +51,7 @@ function subagent(overrides: Partial<SubagentRow> = {}): SubagentRow {
     taskId: 'task-3',
     provider: 'spawn',
     status: 'running',
+    taskStatus: 'in_progress',
     state: 'running',
     active: true,
     createdAt: now,
@@ -81,11 +82,32 @@ function fakeApi(initial: SubagentSnapshot) {
       active: false,
       state: 'done',
       status: 'done',
+      taskStatus: 'completed',
     })
     current = { ...current, subagents: [...current.subagents, created], generatedAt: current.generatedAt + 1 }
     return { ok: true, value: created }
   })
-  return { list, start, set(next: SubagentSnapshot) { current = next } }
+  const stop = vi.fn(async (id: string): Promise<SubagentApiResult<SubagentRow>> => {
+    const target = current.subagents.find(candidate => candidate.id === id)
+    if (target === undefined) return { ok: false, error: { code: 'subagent-manager/not-found', message: 'missing' } }
+    const stopped = { ...target, status: 'canceled' as const, state: 'canceled' as const, taskStatus: 'canceled' as const, active: false }
+    current = { ...current, subagents: current.subagents.map(candidate => candidate.id === id ? stopped : candidate), generatedAt: current.generatedAt + 1 }
+    return { ok: true, value: stopped }
+  })
+  const retry = vi.fn(async (id: string): Promise<SubagentApiResult<SubagentRow>> => {
+    const target = current.subagents.find(candidate => candidate.id === id)
+    if (target === undefined) return { ok: false, error: { code: 'subagent-manager/not-found', message: 'missing' } }
+    const created = subagent({ ...target, id: 'subagent-retried', retryOf: id, attempt: 2 })
+    current = { ...current, subagents: [...current.subagents, created], generatedAt: current.generatedAt + 1 }
+    return { ok: true, value: created }
+  })
+  const archive = vi.fn(async (id: string): Promise<SubagentApiResult<SubagentRow>> => {
+    const target = current.subagents.find(candidate => candidate.id === id)
+    if (target === undefined) return { ok: false, error: { code: 'subagent-manager/not-found', message: 'missing' } }
+    current = { ...current, subagents: current.subagents.filter(candidate => candidate.id !== id), generatedAt: current.generatedAt + 1 }
+    return { ok: true, value: { ...target, archivedAt: 1 } }
+  })
+  return { list, start, stop, retry, archive, set(next: SubagentSnapshot) { current = next } }
 }
 
 function fakeDialogStore(initial: SubagentClientSnapshot) {
@@ -104,9 +126,36 @@ function fakeDialogStore(initial: SubagentClientSnapshot) {
     for (const listener of [...listeners]) listener()
     return { ok: true, value: created }
   })
+  const notify = (): void => { for (const listener of [...listeners]) listener() }
+  const stopSubagent = vi.fn(async (id: string): Promise<SubagentApiResult<SubagentRow>> => {
+    const target = current.subagents.find(candidate => candidate.id === id)
+    if (target === undefined) return { ok: false, error: { code: 'subagent-manager/not-found', message: 'missing' } }
+    const stopped: SubagentRow = { ...target, status: 'canceled', state: 'canceled', taskStatus: 'canceled', active: false }
+    current = { ...current, subagents: current.subagents.map(candidate => candidate.id === id ? stopped : candidate) }
+    notify()
+    return { ok: true, value: stopped }
+  })
+  const retrySubagent = vi.fn(async (id: string): Promise<SubagentApiResult<SubagentRow>> => {
+    const target = current.subagents.find(candidate => candidate.id === id)
+    if (target === undefined) return { ok: false, error: { code: 'subagent-manager/not-found', message: 'missing' } }
+    const created = subagent({ ...target, id: 'subagent-retried', retryOf: id, attempt: 2, state: 'running', status: 'running', taskStatus: 'in_progress', active: true })
+    current = { ...current, subagents: [...current.subagents, created] }
+    notify()
+    return { ok: true, value: created }
+  })
+  const archiveSubagent = vi.fn(async (id: string): Promise<SubagentApiResult<SubagentRow>> => {
+    const target = current.subagents.find(candidate => candidate.id === id)
+    if (target === undefined) return { ok: false, error: { code: 'subagent-manager/not-found', message: 'missing' } }
+    current = { ...current, subagents: current.subagents.filter(candidate => candidate.id !== id) }
+    notify()
+    return { ok: true, value: { ...target, archivedAt: 1 } }
+  })
   return {
     start,
     startSubagent: start,
+    stopSubagent,
+    retrySubagent,
+    archiveSubagent,
     async refresh() {},
     getSnapshot: () => current,
     subscribe: (listener: () => void) => {
@@ -115,7 +164,7 @@ function fakeDialogStore(initial: SubagentClientSnapshot) {
     },
     set(next: SubagentClientSnapshot) {
       current = next
-      for (const listener of [...listeners]) listener()
+      notify()
     },
   }
 }
@@ -145,6 +194,30 @@ describe('Subagent client store and activity', () => {
       })
       await store.refresh()
       expect(store.getSnapshot().error).toBeNull()
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it('delegates stop, retry and archive through the API and refreshes the snapshot', async () => {
+    const api = fakeApi(snapshot([subagent()]))
+    const store = new SubagentClientStore(api as any, 60_000)
+    try {
+      await store.refresh()
+      const stopped = await store.stopSubagent('subagent-1')
+      expect(stopped.ok).toBe(true)
+      expect(api.stop).toHaveBeenCalledWith('subagent-1')
+      expect(store.getSnapshot().subagents[0]).toMatchObject({ status: 'canceled', taskStatus: 'canceled', active: false })
+
+      const retried = await store.retrySubagent('subagent-1')
+      expect(retried.ok).toBe(true)
+      expect(api.retry).toHaveBeenCalledWith('subagent-1', undefined)
+      expect(store.getSnapshot().subagents.some(candidate => candidate.retryOf === 'subagent-1')).toBe(true)
+
+      const archived = await store.archiveSubagent('subagent-1')
+      expect(archived.ok).toBe(true)
+      expect(api.archive).toHaveBeenCalledWith('subagent-1')
+      expect(store.getSnapshot().subagents.some(candidate => candidate.id === 'subagent-1')).toBe(false)
     } finally {
       store.dispose()
     }
@@ -192,12 +265,64 @@ describe('Subagent client store and activity', () => {
     expect(text).toContain('Task: Fix parser')
     expect(text).toContain('Shared task: task-3')
     expect(text).toContain('Dispatch: subagent-1')
+    expect(text).toContain('Task status: In progress')
+    expect(text).toContain('Stop')
     await act(async () => { renderer.unmount() })
 
     await act(async () => {
       renderer = create(<SubagentRowDetails store={store as any} t={t} itemId="session-ordinary-subagent" />)
     })
     expect(renderer.toJSON()).toBeNull()
+    await act(async () => { renderer.unmount() })
+  })
+
+  it('offers Stop, Retry and Archive on Subagent hover details and refreshes after each action', async () => {
+    const store = fakeDialogStore({
+      subagents: [subagent({ state: 'attention', status: 'running', active: true })],
+      worktrees: [],
+      worktreeManagerAvailable: true,
+      generatedAt: 1,
+      loaded: true,
+      error: null,
+    })
+    let renderer!: ReactTestRenderer
+    await act(async () => {
+      renderer = create(<SubagentRowDetails store={store as any} t={t} itemId="session-child-1" />)
+    })
+    await flush()
+    const button = (label: string) => renderer.root.findAllByType('button').find(candidate => candidate.props.children === label)
+
+    const stopButton = button('Stop')
+    expect(stopButton).toBeDefined()
+    expect(button('Retry')).toBeUndefined()
+    expect(button('Archive')).toBeUndefined()
+    await act(async () => {
+      stopButton!.props.onClick({ stopPropagation() {} })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(store.stopSubagent).toHaveBeenCalledWith('subagent-1')
+    expect(store.getSnapshot().subagents[0]).toMatchObject({ status: 'canceled', state: 'canceled', taskStatus: 'canceled', active: false })
+
+    const retryButton = button('Retry')
+    const archiveButton = button('Archive')
+    expect(retryButton).toBeDefined()
+    expect(archiveButton).toBeDefined()
+    await act(async () => {
+      retryButton!.props.onClick({ stopPropagation() {} })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(store.retrySubagent).toHaveBeenCalledWith('subagent-1')
+    expect(store.getSnapshot().subagents.some(candidate => candidate.retryOf === 'subagent-1')).toBe(true)
+
+    await act(async () => {
+      button('Archive')!.props.onClick({ stopPropagation() {} })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(store.archiveSubagent).toHaveBeenCalledWith('subagent-1')
+    expect(store.getSnapshot().subagents.some(candidate => candidate.id === 'subagent-1')).toBe(false)
     await act(async () => { renderer.unmount() })
   })
 

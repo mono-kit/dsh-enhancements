@@ -49,15 +49,43 @@ export function SubagentRowDetails(props: {
   readonly itemId?: string
 }): ReactNode {
   const snapshot = useSubagentSnapshot(props.store)
+  const [busy, setBusy] = useState<'stop' | 'retry' | 'archive' | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   if (props.itemId === undefined) return null
   const subagent = snapshot.subagents.find(candidate => candidate.childSessionId === props.itemId)
   if (subagent === undefined) return null
+  const summary = subagent.resultSummary === undefined
+    ? undefined
+    : subagent.resultSummary.length > 280
+      ? `${subagent.resultSummary.slice(0, 280)}…`
+      : subagent.resultSummary
+
+  const act = async (kind: 'stop' | 'retry' | 'archive'): Promise<void> => {
+    setBusy(kind)
+    setActionError(null)
+    try {
+      const result = kind === 'stop'
+        ? await props.store.stopSubagent(subagent.id)
+        : kind === 'retry'
+          ? await props.store.retrySubagent(subagent.id)
+          : await props.store.archiveSubagent(subagent.id)
+      if (!result.ok) setActionError(result.error.message)
+    } catch (error: unknown) {
+      setActionError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
     <>
       <style>{subagentCss}</style>
       <div className="dsm-details">
         <div className="dsm-details-line dsm-details-status">
           {format(props.t('details.stateLine'), { state: props.t(`state.${subagent.state}`) })}
+        </div>
+        <div className="dsm-details-line">
+          {format(props.t('details.taskStatus'), { status: props.t(`taskState.${subagent.taskStatus}`) })}
         </div>
         <div className="dsm-details-line">
           {format(props.t('details.worktree'), { path: subagent.worktreePath ?? props.t('details.noWorktree') })}
@@ -73,6 +101,44 @@ export function SubagentRowDetails(props: {
         <div className="dsm-details-line">
           {format(props.t('details.dispatch'), { id: subagent.id })}
         </div>
+        {summary === undefined || summary.length === 0 ? null : (
+          <div className="dsm-details-line dsm-details-result">
+            {format(props.t('details.result'), { summary })}
+          </div>
+        )}
+        <div className="dsm-details-actions">
+          {subagent.active ? (
+            <button
+              type="button"
+              className="dsm-details-action"
+              disabled={busy !== null}
+              onClick={(event) => { event.stopPropagation(); void act('stop') }}
+            >
+              {busy === 'stop' ? props.t('details.actions.busy') : props.t('details.actions.stop')}
+            </button>
+          ) : null}
+          {!subagent.active && (subagent.status === 'failed' || subagent.status === 'canceled') ? (
+            <button
+              type="button"
+              className="dsm-details-action"
+              disabled={busy !== null}
+              onClick={(event) => { event.stopPropagation(); void act('retry') }}
+            >
+              {busy === 'retry' ? props.t('details.actions.busy') : props.t('details.actions.retry')}
+            </button>
+          ) : null}
+          {!subagent.active ? (
+            <button
+              type="button"
+              className="dsm-details-action"
+              disabled={busy !== null}
+              onClick={(event) => { event.stopPropagation(); void act('archive') }}
+            >
+              {busy === 'archive' ? props.t('details.actions.busy') : props.t('details.actions.archive')}
+            </button>
+          ) : null}
+        </div>
+        {actionError === null ? null : <div className="dsm-details-error" role="alert">{actionError}</div>}
       </div>
     </>
   )

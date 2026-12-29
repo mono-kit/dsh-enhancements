@@ -6,6 +6,12 @@
 /** Persisted lifecycle of one SubagentRecord, updated from native subagent events. */
 export type SubagentRecordStatus = 'starting' | 'running' | 'done' | 'failed' | 'canceled'
 
+/** Plugin-owned task state for one dispatch; it does not depend on Agent Teams being enabled. */
+export type SubagentTaskStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'canceled'
+
+/** How a coordinator asks for a Subagent to stop. */
+export type SubagentStopMode = 'interrupt' | 'cancel'
+
 /**
  * Live state shown to a Client. `attention` is derived from the native
  * Session's pending approval/question input and is not persisted.
@@ -40,6 +46,12 @@ export interface SubagentRecord {
   readonly agentPreset?: string
   /** Persisted last known lifecycle state. */
   readonly status: SubagentRecordStatus
+  /**
+   * Plugin-owned task state, updated from native events and independent of
+   * Agent Teams. When an Agent Teams task exists, it is kept in sync with this
+   * value on a best-effort basis.
+   */
+  readonly taskStatus?: SubagentTaskStatus
   /** Epoch milliseconds when the SubagentRecord was created. */
   readonly createdAt: number
   /** Epoch milliseconds when the latest subagent activation started. */
@@ -48,10 +60,22 @@ export interface SubagentRecord {
   readonly settledAt?: number
   /** Last start error or non-completed stop reason. */
   readonly error?: string
+  /** Native stop reason from the last settled activation. */
+  readonly stopReason?: string
+  /** Last complete assistant output summary (bounded) captured on settlement. */
+  readonly resultSummary?: string
+  /** Prior dispatch id when this record was created by retry_subagent. */
+  readonly retryOf?: string
+  /** Attempt number within a retry chain; defaults to 1. */
+  readonly attempt?: number
+  /** Epoch milliseconds when the record was archived out of the list views. */
+  readonly archivedAt?: number
 }
 
 /** One Subagent as returned by the Host API and agent tools. */
 export interface SubagentRow extends SubagentRecord {
+  /** Required task state derived from the record or its persisted lifecycle. */
+  readonly taskStatus: SubagentTaskStatus
   /** Live display state: persisted state plus native pending-input attention. */
   readonly state: SubagentState
   /** True for starting, running or attention Subagents. */
@@ -76,6 +100,10 @@ export interface SubagentStartRequest {
   trackTask?: boolean
   /** Programmatic override of the in-process subagent provider; not exposed to the model or Client. */
   provider?: string
+  /** Internal retry linkage; set by retry_subagent rather than the model-facing start schema. */
+  retryOf?: string
+  /** Internal attempt number within a retry chain. */
+  attempt?: number
 }
 
 /** Same start request plus the Session whose Agent dispatches the Subagent. */
@@ -88,6 +116,16 @@ export interface SubagentStartForSessionRequest extends SubagentStartRequest {
 export interface SubagentListRequest {
   /** Coordinator Session to include; omitted returns every Subagent on this Host. */
   coordinatorSessionId?: string
+  /** Include archived records (hidden from list_subagents and the Client by default). */
+  includeArchived?: boolean
+}
+
+/** Options accepted when retrying a settled SubagentRecord. */
+export interface SubagentRetryRequest {
+  /** Replacement idle worktree; an empty string clears worktree placement for the retry. */
+  worktree?: string
+  /** Optional explicit name for the new native child. */
+  name?: string
 }
 
 /** One idle worktree offered by the New Subagent dialog. */

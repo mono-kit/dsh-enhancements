@@ -19,6 +19,17 @@ export const subagentCss = `
 }
 .dsm-details-line { min-width: 0; }
 .dsm-details-status { color: var(--dsw-alias-label-secondary, #cfd3d6); }
+.dsm-details-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dsm-details-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+.dsm-details-action {
+  padding: 0; border: 0; border-radius: 4px; background: transparent;
+  color: var(--dsw-alias-link, var(--dsw-alias-label-secondary, #cfd3d6));
+  font: inherit; font-size: 12px; line-height: 18px; cursor: pointer;
+}
+.dsm-details-action:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }
+.dsm-details-action:disabled { opacity: .5; cursor: not-allowed; }
+.dsm-details-action:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, #7aaaff); outline-offset: 2px; }
+.dsm-details-error { color: var(--dsw-alias-state-error-primary, #f25a5a); overflow-wrap: anywhere; }
 
 .dsm-row-action {
   width: 24px; height: 24px; display: inline-grid; place-items: center; flex: none;

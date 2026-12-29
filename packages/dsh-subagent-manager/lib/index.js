@@ -503,9 +503,9 @@ function buildSubagentPrompt(input) {
 		...input.dispatchId === void 0 ? [] : [`Dispatch id: ${input.dispatchId}.`],
 		input.worktreePath === null ? "Work in the project directory you inherited from the coordinator." : `Your assigned worktree is ${input.worktreePath}. Work only inside this checkout.`,
 		`Task title: ${input.title}`,
-		`Task:\n${input.task}`
+		`Task:\n${input.task}`,
+		"The coordinator tracks this dispatch and its shared task state automatically; focus on the work and do not manage the task board yourself."
 	];
-	if (input.taskId !== null) sections.push(`A shared task has been created for this work: ${input.taskId}. Claim it with team_task_update before starting, and mark it completed when the work is done.`);
 	sections.push("Use send_message to reach the coordinator if you are blocked. Put the final result in your last message; completion is delivered automatically.");
 	return sections.join("\n\n");
 }
@@ -596,6 +596,10 @@ var SubagentManagerService = class extends Service {
 	];
 	host;
 	store;
+	/** Exact live activation handles while a child is starting or running. */
+	activations = /* @__PURE__ */ new Map();
+	/** Serialized Agent Teams synchronization per SubagentRecord. */
+	teamSyncs = /* @__PURE__ */ new Map();
 	constructor(ctx) {
 		super(ctx, "subagentManager");
 		this.host = ctx;
@@ -607,15 +611,24 @@ var SubagentManagerService = class extends Service {
 		this.reconcileOrphans();
 		this.host.effect(() => this.host.tools.register(this.startSubagentTool()), "subagent: start_subagent tool");
 		this.host.effect(() => this.host.tools.register(this.listSubagentsTool()), "subagent: list_subagents tool");
+		this.host.effect(() => this.host.tools.register(this.stopSubagentTool()), "subagent: stop_subagent tool");
+		this.host.effect(() => this.host.tools.register(this.retrySubagentTool()), "subagent: retry_subagent tool");
+		this.host.effect(() => this.host.tools.register(this.archiveSubagentTool()), "subagent: archive_subagent tool");
 		this.host.effect(() => this.host.on("subagent/start", (info) => this.handleSubagentEvent(info, "start")), "subagent: native subagent start events");
 		this.host.effect(() => this.host.on("subagent/end", (info) => this.handleSubagentEvent(info, "end")), "subagent: native subagent end events");
-		const webServer = this.host.get("webServer");
-		if (webServer !== void 0) this.host.effect(() => webServer.register({
-			kind: "prefix",
-			path: HTTP_ROUTE_PREFIX,
-			auth: "required",
-			handler: (req, res, peer) => this.handleHttp(req, res, peer)
-		}), "subagent: authenticated HTTP API");
+		const registerHttp = (scope) => {
+			const webServer = scope.get("webServer");
+			if (webServer === void 0) return;
+			scope.effect(() => webServer.register({
+				kind: "prefix",
+				path: HTTP_ROUTE_PREFIX,
+				auth: "required",
+				handler: (req, res, peer) => this.handleHttp(req, res, peer)
+			}), "subagent: authenticated HTTP API");
+		};
+		const hostWithInject = this.host;
+		if (typeof hostWithInject.inject === "function") hostWithInject.inject(["webServer"], registerHttp);
+		else registerHttp(this.host);
 	}
 	/**
 	* Start a Subagent for an explicit live Agent. Agent tools pass `exec.agent`;
@@ -643,6 +656,9 @@ var SubagentManagerService = class extends Service {
 			provider,
 			...agentPreset === void 0 ? {} : { agentPreset },
 			status: "starting",
+			taskStatus: "pending",
+			attempt: request.attempt ?? 1,
+			...request.retryOf === void 0 ? {} : { retryOf: request.retryOf },
 			createdAt
 		};
 		this.store.put(record);
@@ -674,8 +690,7 @@ var SubagentManagerService = class extends Service {
 				coordinatorSessionId: parent.id,
 				task,
 				title: record.title,
-				worktreePath: worktree,
-				taskId: record.taskId
+				worktreePath: worktree
 			});
 			const activation = await this.host.subagents.startActivation({
 				provider,
@@ -693,12 +708,15 @@ var SubagentManagerService = class extends Service {
 				signal: signal ?? new AbortController().signal
 			});
 			const afterStart = this.store.get(id);
+			if (afterStart !== void 0 && (afterStart.status === "starting" || afterStart.status === "running")) this.activations.set(id, activation);
 			if (afterStart !== void 0 && afterStart.status === "starting") record = this.updateRecord(id, {
 				status: "running",
+				taskStatus: "in_progress",
 				startedAt: Date.now(),
 				name: activation.name
 			}) ?? record;
 			else if (afterStart !== void 0) record = this.updateRecord(id, { name: activation.name }) ?? afterStart;
+			await this.queueTeamSync(id);
 			return await this.toRow(this.store.get(id) ?? record, void 0);
 		} catch (error) {
 			if (reservation !== null) {
@@ -717,9 +735,12 @@ var SubagentManagerService = class extends Service {
 			const current = this.store.get(id);
 			if (current !== void 0 && (current.status === "starting" || current.status === "running")) this.updateRecord(id, {
 				status: "failed",
+				taskStatus: "failed",
 				settledAt: Date.now(),
 				error: message
 			});
+			this.activations.delete(id);
+			await this.queueTeamSync(id);
 			if (error instanceof SubagentManagerError) throw error;
 			throw new SubagentManagerError("subagent-manager/start-failed", message);
 		}
@@ -736,10 +757,78 @@ var SubagentManagerService = class extends Service {
 		const record = this.store.get(id);
 		return record === void 0 ? null : await this.toRow(record, signal);
 	}
+	/**
+	* Hard-stop one starting or running Subagent. Uses the activation handle
+	* captured at start so the native activation is disposed and any worktree
+	* lease it owns can be released; a soft turn interrupt remains the native
+	* subagent control tool's job.
+	*/
+	async stop(id, signal) {
+		signal?.throwIfAborted();
+		const record = this.requireRecord(id);
+		if (record.status !== "starting" && record.status !== "running") throw new SubagentManagerError("subagent-manager/not-active", `SubagentRecord "${record.id}" is ${record.status} and cannot be stopped`);
+		const activation = this.activations.get(record.id);
+		let stopped = false;
+		if (activation?.dispose !== void 0) try {
+			await activation.dispose();
+			stopped = true;
+			this.activations.delete(record.id);
+		} catch (error) {
+			throw new SubagentManagerError("subagent-manager/stop-failed", errorText(error));
+		}
+		if (!stopped) {
+			if (this.host.subagents.interrupt === void 0) throw new SubagentManagerError("subagent-manager/stop-unavailable", "the native subagent runtime offers no dispose or interrupt control");
+			try {
+				this.host.subagents.interrupt(record.childSessionId, { kind: "user" });
+			} catch (error) {
+				throw new SubagentManagerError("subagent-manager/stop-failed", errorText(error));
+			}
+		}
+		const current = this.store.get(record.id);
+		if (current !== void 0 && (current.status === "starting" || current.status === "running")) this.updateRecord(record.id, {
+			status: "canceled",
+			taskStatus: "canceled",
+			settledAt: Date.now(),
+			stopReason: "canceled",
+			error: "Canceled by the coordinator"
+		});
+		await this.queueTeamSync(record.id);
+		return await this.toRow(this.store.get(record.id) ?? record, signal);
+	}
+	/**
+	* Start a new native child for a settled SubagentRecord. The new record
+	* links to the old one with `retryOf` and an incremented attempt; an omitted
+	* worktree reuses the original assignment when it is still idle.
+	*/
+	async retry(id, request = {}, signal) {
+		signal?.throwIfAborted();
+		const original = this.requireRecord(id);
+		if (original.status === "starting" || original.status === "running") throw new SubagentManagerError("subagent-manager/not-settled", `SubagentRecord "${original.id}" is still ${original.status}; stop or wait for it before retrying`);
+		const parent = this.host.agents.get(original.coordinatorSessionId);
+		if (parent === void 0) throw new SubagentManagerError("subagent-manager/coordinator-not-live", `coordinator session "${original.coordinatorSessionId}" has no live Agent`);
+		const worktree = request.worktree !== void 0 ? request.worktree : original.worktreePath ?? void 0;
+		return await this.startForAgent(parent, {
+			task: original.task,
+			title: original.title,
+			...request.name === void 0 ? {} : { name: request.name },
+			...worktree === void 0 ? {} : { worktree },
+			...original.agentPreset === void 0 ? {} : { agentPreset: original.agentPreset },
+			retryOf: original.id,
+			attempt: (original.attempt ?? 1) + 1
+		}, signal);
+	}
+	/** Hide a settled record from list views without touching its Session, logs or worktree. */
+	async archive(id) {
+		const record = this.requireRecord(id);
+		if (record.status === "starting" || record.status === "running") throw new SubagentManagerError("subagent-manager/not-settled", `SubagentRecord "${record.id}" is still ${record.status}; stop it before archiving`);
+		if (record.archivedAt !== void 0) return await this.toRow(record);
+		const updated = this.updateRecord(record.id, { archivedAt: Date.now() }) ?? record;
+		return await this.toRow(updated);
+	}
 	/** List Subagent records and the idle worktrees available to a new Subagent. */
 	async list(request = {}, signal) {
 		signal?.throwIfAborted();
-		const records = this.store.all().filter((record) => request.coordinatorSessionId === void 0 || record.coordinatorSessionId === request.coordinatorSessionId);
+		const records = this.store.all().filter((record) => (request.includeArchived === true || record.archivedAt === void 0) && (request.coordinatorSessionId === void 0 || record.coordinatorSessionId === request.coordinatorSessionId));
 		const subagents = await Promise.all(records.map((record) => this.toRow(record, signal)));
 		let worktrees = [];
 		let worktreeManagerAvailable = false;
@@ -799,9 +888,12 @@ var SubagentManagerService = class extends Service {
 			if (this.host.agents.get(record.childSessionId) !== void 0) continue;
 			this.updateRecord(record.id, {
 				status: "canceled",
+				taskStatus: "canceled",
 				settledAt: Date.now(),
+				stopReason: "interrupted",
 				error: "interrupted before the Subagent settled"
 			});
+			this.queueTeamSync(record.id);
 		}
 	}
 	handleSubagentEvent(input, kind) {
@@ -815,19 +907,95 @@ var SubagentManagerService = class extends Service {
 		if (kind === "start") {
 			this.updateRecord(record.id, {
 				status: "running",
+				taskStatus: "in_progress",
 				startedAt: Date.now(),
 				settledAt: void 0,
-				error: void 0
+				error: void 0,
+				stopReason: void 0,
+				resultSummary: void 0
 			});
+			this.queueTeamSync(record.id);
 			return;
 		}
 		const stopReason = typeof info.stopReason === "string" ? info.stopReason : "error";
 		const status = stopReason === "completed" ? "done" : stopReason === "aborted" ? "canceled" : "failed";
+		const resultSummary = summaryFromContent(info.lastAssistantMessage);
+		this.activations.delete(record.id);
 		this.updateRecord(record.id, {
 			status,
+			taskStatus: taskStatusOfRecordStatus(status),
 			settledAt: Date.now(),
-			...status === "failed" ? { error: `Subagent stopped: ${stopReason}` } : {}
+			stopReason,
+			...status === "failed" ? { error: `Subagent stopped: ${stopReason}` } : {},
+			...resultSummary === void 0 ? {} : { resultSummary }
 		});
+		this.queueTeamSync(record.id);
+	}
+	queueTeamSync(id) {
+		const next = (this.teamSyncs.get(id) ?? Promise.resolve()).then(() => this.syncTeamTask(id), () => this.syncTeamTask(id)).catch((error) => {
+			this.host.logger?.warn(`subagent: could not sync shared task for ${id}: ${errorText(error)}`);
+		});
+		this.teamSyncs.set(id, next);
+		next.then(() => {
+			if (this.teamSyncs.get(id) === next) this.teamSyncs.delete(id);
+		});
+		return next;
+	}
+	/** Mirror the plugin-owned task state into an Agent Teams task when one exists. */
+	async syncTeamTask(id) {
+		const record = this.store.get(id);
+		if (record === void 0 || record.taskId === null) return;
+		const teams = this.host.get("agentTeams");
+		if (teams?.getTask === void 0 || teams.updateTask === void 0) return;
+		const lead = this.host.agents.get(record.coordinatorSessionId);
+		if (lead === void 0) return;
+		const taskId = record.taskId;
+		let task = await teams.getTask(lead, taskId);
+		if (task.status === "deleted") return;
+		switch (record.taskStatus ?? taskStatusOfRecordStatus(record.status)) {
+			case "in_progress":
+				if (task.status === "completed") {
+					task = await teams.updateTask(lead, {
+						taskId,
+						expectedRevision: task.revision,
+						action: "reopen"
+					});
+					if (task.status === "pending") await teams.updateTask(lead, {
+						taskId,
+						expectedRevision: task.revision,
+						action: "reassign",
+						owner: record.childSessionId
+					});
+				} else if (task.status === "pending") await teams.updateTask(lead, {
+					taskId,
+					expectedRevision: task.revision,
+					action: "reassign",
+					owner: record.childSessionId
+				});
+				break;
+			case "completed":
+				if (task.status === "pending") task = await teams.updateTask(lead, {
+					taskId,
+					expectedRevision: task.revision,
+					action: "reassign",
+					owner: record.childSessionId
+				});
+				if (task.status === "in_progress") await teams.updateTask(lead, {
+					taskId,
+					expectedRevision: task.revision,
+					action: "complete"
+				});
+				break;
+			case "failed":
+			case "canceled":
+				await teams.updateTask(lead, {
+					taskId,
+					expectedRevision: task.revision,
+					action: "delete"
+				});
+				break;
+			default: break;
+		}
 	}
 	updateRecord(id, patch) {
 		const current = this.store.get(id);
@@ -852,10 +1020,22 @@ var SubagentManagerService = class extends Service {
 		}
 		return {
 			...record,
+			taskStatus: record.taskStatus ?? taskStatusOfRecordStatus(record.status),
 			state,
 			active: state === "starting" || state === "running" || state === "attention",
 			...pendingInput.length === 0 ? {} : { pendingInput }
 		};
+	}
+	requireRecord(id) {
+		const key = requiredText(id, "id");
+		const record = this.store.get(key);
+		if (record === void 0) throw new SubagentManagerError("subagent-manager/not-found", `SubagentRecord "${key}" was not found`);
+		return record;
+	}
+	requireOwnedRecord(caller, id) {
+		const record = this.requireRecord(id);
+		if (record.coordinatorSessionId !== caller.id) throw new SubagentManagerError("subagent-manager/not-found", `SubagentRecord "${record.id}" was not dispatched by this Session`);
+		return record;
 	}
 	async handleHttp(req, res, peer) {
 		try {
@@ -885,7 +1065,11 @@ var SubagentManagerService = class extends Service {
 			switch (action) {
 				case "list": {
 					const coordinatorSessionId = optionalString(body.coordinatorSessionId, "coordinatorSessionId");
-					value = await this.list(coordinatorSessionId === void 0 ? {} : { coordinatorSessionId });
+					const includeArchived = optionalBoolean(body.includeArchived, "includeArchived");
+					value = await this.list({
+						...coordinatorSessionId === void 0 ? {} : { coordinatorSessionId },
+						...includeArchived === void 0 ? {} : { includeArchived }
+					});
 					break;
 				}
 				case "start": {
@@ -907,6 +1091,22 @@ var SubagentManagerService = class extends Service {
 					});
 					break;
 				}
+				case "stop":
+					value = await this.stop(requiredString(body.id, "id"));
+					break;
+				case "retry": {
+					const id = requiredString(body.id, "id");
+					const worktree = optionalString(body.worktree, "worktree");
+					const name = optionalString(body.name, "name");
+					value = await this.retry(id, {
+						...worktree === void 0 ? {} : { worktree },
+						...name === void 0 ? {} : { name }
+					});
+					break;
+				}
+				case "archive":
+					value = await this.archive(requiredString(body.id, "id"));
+					break;
 				default:
 					respondJson(res, 404, {
 						ok: false,
@@ -1028,6 +1228,97 @@ var SubagentManagerService = class extends Service {
 			}
 		});
 	}
+	stopSubagentTool() {
+		const self = this;
+		return defineTool({
+			name: "stop_subagent",
+			description: "Hard-stop a tracked Subagent dispatched by this calling Session. The current native activation is disposed and the record becomes canceled; the native interrupt_agent control remains available for a soft turn interrupt.",
+			parameters: { id: {
+				type: "string",
+				required: true,
+				description: "Dispatch id returned by start_subagent or list_subagents."
+			} },
+			output: jsonOutput(),
+			async execute(args, exec) {
+				try {
+					const caller = exec.agent;
+					if (caller === void 0) throw new SubagentManagerError("subagent-manager/invalid-argument", "stop_subagent requires a calling Agent");
+					const record = self.requireOwnedRecord(caller, args.id);
+					return asJson({
+						ok: true,
+						subagent: await self.stop(record.id, exec.signal)
+					});
+				} catch (error) {
+					return failureResult(error);
+				}
+			}
+		});
+	}
+	retrySubagentTool() {
+		const self = this;
+		return defineTool({
+			name: "retry_subagent",
+			description: "Retry a settled tracked Subagent dispatched by this calling Session. Creates a new child and a new SubagentRecord linked with retryOf, reusing the original worktree when no replacement is given. Use stop_subagent first for a running child.",
+			parameters: {
+				id: {
+					type: "string",
+					required: true,
+					description: "Dispatch id of the settled SubagentRecord to retry."
+				},
+				worktree: {
+					type: "string",
+					description: "Optional replacement idle worktree directory; an empty string retries without worktree placement."
+				},
+				name: {
+					type: "string",
+					description: "Optional native name for the new child; defaults to a generated name."
+				}
+			},
+			output: jsonOutput(),
+			async execute(args, exec) {
+				try {
+					const caller = exec.agent;
+					if (caller === void 0) throw new SubagentManagerError("subagent-manager/invalid-argument", "retry_subagent requires a calling Agent");
+					const record = self.requireOwnedRecord(caller, args.id);
+					return asJson({
+						ok: true,
+						subagent: await self.retry(record.id, {
+							...args.worktree === void 0 ? {} : { worktree: args.worktree },
+							...args.name === void 0 ? {} : { name: args.name }
+						}, exec.signal)
+					});
+				} catch (error) {
+					return failureResult(error);
+				}
+			}
+		});
+	}
+	archiveSubagentTool() {
+		const self = this;
+		return defineTool({
+			name: "archive_subagent",
+			description: "Archive a settled tracked Subagent dispatched by this calling Session so it no longer appears in list_subagents or Client list views. The native Session, logs and worktree are not deleted.",
+			parameters: { id: {
+				type: "string",
+				required: true,
+				description: "Dispatch id of the settled SubagentRecord to archive."
+			} },
+			output: jsonOutput(),
+			async execute(args, exec) {
+				try {
+					const caller = exec.agent;
+					if (caller === void 0) throw new SubagentManagerError("subagent-manager/invalid-argument", "archive_subagent requires a calling Agent");
+					const record = self.requireOwnedRecord(caller, args.id);
+					return asJson({
+						ok: true,
+						subagent: await self.archive(record.id)
+					});
+				} catch (error) {
+					return failureResult(error);
+				}
+			}
+		});
+	}
 };
 /** Default local state directory: under the DSH home when known, otherwise `~/.dsh`. */
 function defaultSubagentManagerStateDirectory() {
@@ -1035,6 +1326,25 @@ function defaultSubagentManagerStateDirectory() {
 	if (override !== void 0 && override.length > 0) return override;
 	const profileDir = process.env.DSH_PROFILE_DIR;
 	return join(process.env.DSH_HOME ?? (profileDir !== void 0 && profileDir.length > 0 ? dirname(dirname(profileDir)) : void 0) ?? join(homedir(), ".dsh"), "subagent-manager");
+}
+function taskStatusOfRecordStatus(status) {
+	switch (status) {
+		case "done": return "completed";
+		case "failed": return "failed";
+		case "canceled": return "canceled";
+		case "running": return "in_progress";
+		default: return "pending";
+	}
+}
+function summaryFromContent(content) {
+	if (!Array.isArray(content)) return void 0;
+	const text = content.flatMap((block) => {
+		if (block === null || typeof block !== "object") return [];
+		const candidate = block;
+		return candidate.type === "text" && typeof candidate.text === "string" ? [candidate.text] : [];
+	}).join("\n").trim();
+	if (text.length === 0) return void 0;
+	return text.length > 4e3 ? `${text.slice(0, 4e3)}…` : text;
 }
 function validateName(value) {
 	const name = value.trim();
@@ -1147,12 +1457,18 @@ const compat = defineCompat({ features: { "subagent-host": {
 			"agents": ["get"]
 		},
 		"optional": {
+			"subagents": ["interrupt"],
 			"worktreeManager": [
 				"list",
 				"place",
 				"releaseReservation"
 			],
-			"agentTeams": ["isEnabled", "createTask"],
+			"agentTeams": [
+				"isEnabled",
+				"createTask",
+				"getTask",
+				"updateTask"
+			],
 			"sessionController": ["state"]
 		}
 	}

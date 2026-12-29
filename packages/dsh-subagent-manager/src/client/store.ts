@@ -5,12 +5,16 @@ import type {
   SubagentRow,
   SubagentSnapshot,
   SubagentStartForSessionRequest,
+  SubagentRetryRequest,
   SubagentWorktreeOption,
 } from '../types.ts'
 
 interface SubagentApiLike {
   list(): Promise<SubagentApiResult<SubagentSnapshot>>
   start(request: SubagentStartForSessionRequest): Promise<SubagentApiResult<SubagentRow>>
+  stop(id: string): Promise<SubagentApiResult<SubagentRow>>
+  retry(id: string, request?: SubagentRetryRequest): Promise<SubagentApiResult<SubagentRow>>
+  archive(id: string): Promise<SubagentApiResult<SubagentRow>>
 }
 
 /** Snapshot read by the sidebar badge, activity observer and dialog. */
@@ -99,7 +103,26 @@ export class SubagentClientStore {
 
   /** Ask the Host to start a Subagent and refresh the snapshot after acceptance. */
   async startSubagent(request: SubagentStartForSessionRequest): Promise<SubagentApiResult<SubagentRow>> {
-    const result = await this.api.start(request)
+    return await this.mutate(this.api.start(request))
+  }
+
+  /** Hard-stop a running tracked Subagent, then refresh. */
+  async stopSubagent(id: string): Promise<SubagentApiResult<SubagentRow>> {
+    return await this.mutate(this.api.stop(id))
+  }
+
+  /** Retry a settled tracked Subagent, then refresh so the new child appears. */
+  async retrySubagent(id: string, request?: SubagentRetryRequest): Promise<SubagentApiResult<SubagentRow>> {
+    return await this.mutate(this.api.retry(id, request))
+  }
+
+  /** Archive a settled tracked Subagent, then refresh the list views. */
+  async archiveSubagent(id: string): Promise<SubagentApiResult<SubagentRow>> {
+    return await this.mutate(this.api.archive(id))
+  }
+
+  private async mutate(operation: Promise<SubagentApiResult<SubagentRow>>): Promise<SubagentApiResult<SubagentRow>> {
+    const result = await operation
     if (result.ok) {
       await this.refresh()
     } else {

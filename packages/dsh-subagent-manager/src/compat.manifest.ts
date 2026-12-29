@@ -19,8 +19,9 @@ export default defineDshCompatManifest({
             agents: ['get'],
           },
           optional: {
+            subagents: ['interrupt'],
             worktreeManager: ['list', 'place', 'releaseReservation'],
-            agentTeams: ['isEnabled', 'createTask'],
+            agentTeams: ['isEnabled', 'createTask', 'getTask', 'updateTask'],
             sessionController: ['state'],
           },
         },

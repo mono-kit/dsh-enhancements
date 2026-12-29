@@ -1,5 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { Readable } from 'node:stream'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -70,6 +71,12 @@ async function harness(options: HarnessOptions = {}) {
   const placed: Array<Record<string, unknown>> = []
   const released: Array<Record<string, unknown>> = []
   const tasks: Array<{ caller: SubagentAgent; request: { subject: string; description: string } }> = []
+  interface TestTask { id: string; revision: number; status: 'pending' | 'in_progress' | 'completed' | 'deleted'; ownerId?: string }
+  const teamTasks = new Map<string, TestTask>()
+  const teamMutations: Array<{ taskId: string; action: string; owner?: string }> = []
+  const disposals = new Map<string, ReturnType<typeof vi.fn>>()
+  const interrupt = vi.fn()
+  let taskSequence = 0
   const agents = new Map<string, SubagentAgent>()
   const coordinator: SubagentAgent = { id: 'session-coordinator' }
   agents.set(coordinator.id, coordinator)
@@ -93,7 +100,9 @@ async function harness(options: HarnessOptions = {}) {
   const start = options.start ?? (async (spec: SubagentActivationInput) => {
     const child = { id: spec.childId }
     agents.set(child.id, child)
-    return { childId: spec.childId, name: spec.name ?? 'subagent', messageId: 'msg-1' }
+    const dispose = vi.fn(async () => { agents.delete(spec.childId) })
+    disposals.set(spec.childId, dispose)
+    return { childId: spec.childId, name: spec.name ?? 'subagent', messageId: 'msg-1', dispose }
   })
   ctx.provide('subagents', {
     startActivation: vi.fn(async (spec: SubagentActivationInput) => {
@@ -102,6 +111,7 @@ async function harness(options: HarnessOptions = {}) {
     }),
     // A method that reads `this`, like the real SubagentRuntime; detached
     // calls fail with "reading 'providers'".
+    interrupt,
     getProvider(this: { readonly marker?: never }, name: string) {
       void this
       return name === 'spawn'
@@ -130,7 +140,53 @@ async function harness(options: HarnessOptions = {}) {
       isEnabled: () => options.teamEnabled === true,
       createTask: vi.fn(async (caller: SubagentAgent, request: { subject: string; description: string }) => {
         tasks.push({ caller, request })
-        return { id: 'task-1', revision: 1 }
+        const id = `task-${++taskSequence}`
+        const task: TestTask = { id, revision: 1, status: 'pending' }
+        teamTasks.set(id, task)
+        return { ...task }
+      }),
+      getTask: vi.fn((_caller: SubagentAgent, id: string) => {
+        const task = teamTasks.get(id)
+        if (task === undefined) throw new Error(`unknown task ${id}`)
+        return { ...task }
+      }),
+      updateTask: vi.fn(async (_caller: SubagentAgent, request: {
+        taskId: string
+        expectedRevision: number
+        action: 'reassign' | 'complete' | 'release' | 'reopen' | 'delete'
+        owner?: string
+      }) => {
+        teamMutations.push({ taskId: request.taskId, action: request.action, ...(request.owner === undefined ? {} : { owner: request.owner }) })
+        const current = teamTasks.get(request.taskId)
+        if (current === undefined) throw new Error(`unknown task ${request.taskId}`)
+        if (current.revision !== request.expectedRevision) throw new Error('stale team task revision')
+        if (current.status === 'deleted') throw new Error('team task is deleted')
+        const next: TestTask = { ...current, revision: current.revision + 1 }
+        switch (request.action) {
+          case 'reassign':
+            next.status = 'in_progress'
+            if (request.owner !== undefined) next.ownerId = request.owner
+            break
+          case 'complete':
+            if (current.status !== 'in_progress') throw new Error('complete requires an in-progress task')
+            next.status = 'completed'
+            break
+          case 'reopen':
+            if (current.status !== 'completed') throw new Error('reopen requires a completed task')
+            next.status = 'pending'
+            delete next.ownerId
+            break
+          case 'release':
+            next.status = 'pending'
+            delete next.ownerId
+            break
+          case 'delete':
+            next.status = 'deleted'
+            delete next.ownerId
+            break
+        }
+        teamTasks.set(request.taskId, next)
+        return { ...next }
       }),
     })
   }
@@ -152,6 +208,10 @@ async function harness(options: HarnessOptions = {}) {
     placed,
     released,
     tasks,
+    teamTasks,
+    teamMutations,
+    disposals,
+    interrupt,
     sessionStates,
     stateDir,
     async dispose() {
@@ -164,6 +224,10 @@ async function harness(options: HarnessOptions = {}) {
 }
 
 const signal = () => new AbortController().signal
+
+async function flushTasks(): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve, 0))
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -188,7 +252,9 @@ describe('SubagentManagerService startup', () => {
         status: 'running',
         worktreePath: '/wt/idle',
         taskId: null,
+        taskStatus: 'in_progress',
         provider: 'spawn',
+        attempt: 1,
       })
       expect(subagent.id).toMatch(/^subagent-/u)
       expect(subagent.childSessionId).toMatch(/^session-/u)
@@ -214,10 +280,12 @@ describe('SubagentManagerService startup', () => {
       expect(activation.prompt[0]?.text).toContain('Fix the parser')
       expect(activation.prompt[0]?.text).toContain('/wt/idle')
       expect(activation.prompt[0]?.text).toContain(subagent.id)
+      expect(activation.prompt[0]?.text).toContain('tracks this dispatch')
+      expect(activation.prompt[0]?.text).not.toContain('Claim it with team_task_update')
       expect(h.released).toEqual([])
 
       const saved = new SubagentRecordStore(join(h.stateDir, 'subagents.json')).get(subagent.id)
-      expect(saved).toMatchObject({ id: subagent.id, status: 'running', worktreePath: '/wt/idle' })
+      expect(saved).toMatchObject({ id: subagent.id, status: 'running', taskStatus: 'in_progress', worktreePath: '/wt/idle' })
     } finally {
       await h.dispose()
     }
@@ -312,12 +380,21 @@ describe('SubagentManagerService records, tasks and native state', () => {
         name: 'subagent-feature',
       }, signal())
       expect(started.taskId).toBe('task-1')
+      expect(started.taskStatus).toBe('in_progress')
       expect(enabled.tasks).toEqual([{
         caller: enabled.coordinator,
         request: { subject: 'Feature work', description: 'Build the feature' },
       }])
-      expect(enabled.activations[0]?.prompt[0]?.text).toContain('task-1')
-      expect(enabled.activations[0]?.prompt[0]?.text).toContain('Claim it with team_task_update')
+      expect(enabled.activations[0]?.prompt[0]?.text).not.toContain('Claim it with team_task_update')
+      expect(enabled.teamTasks.get('task-1')).toMatchObject({
+        status: 'in_progress',
+        ownerId: started.childSessionId,
+      })
+      expect(enabled.teamMutations).toContainEqual({
+        taskId: 'task-1',
+        action: 'reassign',
+        owner: started.childSessionId,
+      })
     } finally {
       await enabled.dispose()
     }
@@ -329,6 +406,7 @@ describe('SubagentManagerService records, tasks and native state', () => {
         name: 'subagent-other',
       }, signal())
       expect(started.taskId).toBeNull()
+      expect(started.taskStatus).toBe('in_progress')
       expect(disabled.tasks).toEqual([])
     } finally {
       await disabled.dispose()
@@ -454,6 +532,263 @@ describe('SubagentManagerService records, tasks and native state', () => {
   })
 })
 
+describe('SubagentManagerService HTTP API registration', () => {
+  it('registers the authenticated route when webServer becomes available after initialization', async () => {
+    const h = await harness()
+    try {
+      // Real DSH can initialize this optional service later than tools/subagents.
+      // The registration must follow webServer availability instead of sampling once.
+      const routes: Array<{ kind: string; path: string; auth: string; handler: Function }> = []
+      const register = vi.fn((route: { kind: string; path: string; auth: string; handler: Function }) => {
+        routes.push(route)
+        return () => {}
+      })
+      h.ctx.provide('webServer', { register })
+      await flushTasks()
+      expect(register).toHaveBeenCalledTimes(1)
+      expect(routes[0]).toMatchObject({
+        kind: 'prefix',
+        path: '/plugins/monozx-subagent-manager/api',
+        auth: 'required',
+      })
+
+      const request = Object.assign(Readable.from([Buffer.from('{}')]), {
+        method: 'POST',
+        url: '/plugins/monozx-subagent-manager/api/list',
+      })
+      const response = {
+        headersSent: false,
+        status: 0,
+        body: '',
+        destroy: vi.fn(),
+        writeHead(status: number) { this.status = status; this.headersSent = true },
+        end(body: string) { this.body = body },
+      }
+      await routes[0]!.handler(request, response, { principal: { kind: 'owner' } })
+      expect(response.status).toBe(200)
+      expect(JSON.parse(response.body)).toMatchObject({ ok: true, value: { subagents: [] } })
+
+      const denied = { ...response, headersSent: false, status: 0, body: '' }
+      await routes[0]!.handler(
+        Object.assign(Readable.from([]), { method: 'POST', url: '/plugins/monozx-subagent-manager/api/list' }),
+        denied,
+        { principal: { kind: 'guest' } },
+      )
+      expect(denied.status).toBe(403)
+    } finally {
+      await h.dispose()
+    }
+  })
+})
+
+describe('SubagentManagerService task settlement and controls', () => {
+  it('auto-assigns, completes, reopens and removes Agent Teams tasks from native events', async () => {
+    const h = await harness({ teamEnabled: true })
+    try {
+      const started = await h.service.startForAgent(h.coordinator, {
+        task: 'Finish automatically',
+        name: 'subagent-auto',
+      }, signal())
+      const taskId = started.taskId as string
+      expect(taskId).toBe('task-1')
+      expect(started.taskStatus).toBe('in_progress')
+      expect(h.teamTasks.get(taskId)).toMatchObject({ status: 'in_progress', ownerId: started.childSessionId })
+
+      ;(h.ctx as any).emit('subagent/end', {
+        id: started.childSessionId,
+        stopReason: 'completed',
+        lastAssistantMessage: [{ type: 'text', text: 'Result ready.' }],
+      })
+      await flushTasks()
+      expect(await h.service.get(started.id)).toMatchObject({
+        status: 'done',
+        state: 'done',
+        taskStatus: 'completed',
+        resultSummary: 'Result ready.',
+      })
+      expect(h.teamTasks.get(taskId)?.status).toBe('completed')
+
+      ;(h.ctx as any).emit('subagent/start', { id: started.childSessionId })
+      await flushTasks()
+      const resumed = await h.service.get(started.id)
+      expect(resumed).toMatchObject({ status: 'running', state: 'running', taskStatus: 'in_progress' })
+      expect(resumed?.resultSummary).toBeUndefined()
+      expect(h.teamTasks.get(taskId)?.status).toBe('in_progress')
+
+      ;(h.ctx as any).emit('subagent/end', { id: started.childSessionId, stopReason: 'error' })
+      await flushTasks()
+      expect(await h.service.get(started.id)).toMatchObject({
+        status: 'failed',
+        state: 'failed',
+        taskStatus: 'failed',
+      })
+      expect(h.teamTasks.get(taskId)?.status).toBe('deleted')
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it('deletes a freshly created Agent Teams task when native startup fails', async () => {
+    const h = await harness({
+      teamEnabled: true,
+      start: async () => { throw new Error('startup failed') },
+    })
+    try {
+      const result = await h.tools.get('start_subagent')!.execute(
+        { task: 'Cannot start', name: 'subagent-clean' },
+        { agent: h.coordinator, signal: signal() },
+      )
+      expect(result.ok).toBe(false)
+      expect(result.error.code).toBe('subagent-manager/start-failed')
+      const failed = (await h.service.list()).subagents[0]!
+      expect(failed).toMatchObject({ status: 'failed', taskStatus: 'failed', taskId: 'task-1' })
+      expect(h.teamTasks.get('task-1')?.status).toBe('deleted')
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it('hard-stops a running Subagent through its activation, scopes the tool to its coordinator and cleans the task', async () => {
+    const h = await harness({ teamEnabled: true })
+    try {
+      const started = await h.service.startForAgent(h.coordinator, {
+        task: 'Stop me',
+        name: 'subagent-stop',
+      }, signal())
+      const dispose = h.disposals.get(started.childSessionId)
+      expect(dispose).toBeDefined()
+
+      const wrongCaller = await h.tools.get('stop_subagent')!.execute(
+        { id: started.id },
+        { agent: { id: 'session-other' }, signal: signal() },
+      )
+      expect(wrongCaller.ok).toBe(false)
+      expect(wrongCaller.error.code).toBe('subagent-manager/not-found')
+
+      const stopped = await h.tools.get('stop_subagent')!.execute(
+        { id: started.id },
+        { agent: h.coordinator, signal: signal() },
+      )
+      expect(stopped.ok).toBe(true)
+      expect(stopped.subagent).toMatchObject({
+        status: 'canceled',
+        state: 'canceled',
+        taskStatus: 'canceled',
+        active: false,
+        stopReason: 'canceled',
+      })
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(h.teamTasks.get('task-1')?.status).toBe('deleted')
+
+      const again = await h.tools.get('stop_subagent')!.execute(
+        { id: started.id },
+        { agent: h.coordinator, signal: signal() },
+      )
+      expect(again.ok).toBe(false)
+      expect(again.error.code).toBe('subagent-manager/not-active')
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it('retries a settled Subagent with a linked new child and incrementing attempt', async () => {
+    const h = await harness()
+    try {
+      const started = await h.service.startForAgent(h.coordinator, {
+        task: 'Retry this work',
+        title: 'Retry work',
+        name: 'subagent-first',
+      }, signal())
+      ;(h.ctx as any).emit('subagent/end', { id: started.childSessionId, stopReason: 'error' })
+      await flushTasks()
+
+      const retried = await h.tools.get('retry_subagent')!.execute(
+        { id: started.id },
+        { agent: h.coordinator, signal: signal() },
+      )
+      expect(retried.ok).toBe(true)
+      expect(retried.subagent).toMatchObject({
+        retryOf: started.id,
+        attempt: 2,
+        task: 'Retry this work',
+        title: 'Retry work',
+        status: 'running',
+        taskStatus: 'in_progress',
+        worktreePath: null,
+      })
+      expect(retried.subagent.id).not.toBe(started.id)
+      expect(retried.subagent.childSessionId).not.toBe(started.childSessionId)
+      expect(h.activations).toHaveLength(2)
+      expect(await h.service.get(started.id)).toMatchObject({ status: 'failed' })
+
+      await expect(h.service.retry(retried.subagent.id, {}, signal()))
+        .rejects.toMatchObject({ code: 'subagent-manager/not-settled' })
+      const wrongCaller = await h.tools.get('retry_subagent')!.execute(
+        { id: started.id },
+        { agent: { id: 'session-other' }, signal: signal() },
+      )
+      expect(wrongCaller.ok).toBe(false)
+      expect(wrongCaller.error.code).toBe('subagent-manager/not-found')
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it('archives settled records out of list views without removing the record or stopping active work', async () => {
+    const h = await harness()
+    try {
+      const started = await h.service.startForAgent(h.coordinator, {
+        task: 'Archive this later',
+        name: 'subagent-archive',
+      }, signal())
+      await expect(h.service.archive(started.id))
+        .rejects.toMatchObject({ code: 'subagent-manager/not-settled' })
+
+      ;(h.ctx as any).emit('subagent/end', { id: started.childSessionId, stopReason: 'completed' })
+      await flushTasks()
+      const archived = await h.tools.get('archive_subagent')!.execute(
+        { id: started.id },
+        { agent: h.coordinator, signal: signal() },
+      )
+      expect(archived.ok).toBe(true)
+      expect(archived.subagent.archivedAt).toEqual(expect.any(Number))
+
+      const listed = await h.tools.get('list_subagents')!.execute({}, { agent: h.coordinator, signal: signal() })
+      expect(listed.ok).toBe(true)
+      expect(listed.subagents).toEqual([])
+      expect((await h.service.list()).subagents).toEqual([])
+      expect((await h.service.list({ includeArchived: true })).subagents.map(row => row.id)).toEqual([started.id])
+      expect(await h.service.get(started.id)).toMatchObject({ archivedAt: expect.any(Number), status: 'done' })
+
+      const wrongCaller = await h.tools.get('archive_subagent')!.execute(
+        { id: started.id },
+        { agent: { id: 'session-other' }, signal: signal() },
+      )
+      expect(wrongCaller.ok).toBe(false)
+      expect(wrongCaller.error.code).toBe('subagent-manager/not-found')
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it('falls back to native interrupt when no activation dispose handle is available', async () => {
+    const h = await harness({
+      start: async (spec) => ({ childId: spec.childId, name: spec.name ?? 'subagent', messageId: 'msg-1' }),
+    })
+    try {
+      const started = await h.service.startForAgent(h.coordinator, {
+        task: 'Interrupt fallback',
+        name: 'subagent-fallback',
+      }, signal())
+      const stopped = await h.service.stop(started.id, signal())
+      expect(stopped.status).toBe('canceled')
+      expect(h.interrupt).toHaveBeenCalledWith(started.childSessionId, { kind: 'user' })
+    } finally {
+      await h.dispose()
+    }
+  })
+})
+
 describe('SubagentManagerService helpers', () => {
   it('builds a self-contained Subagent brief', () => {
     const prompt = buildSubagentPrompt({
@@ -462,12 +797,12 @@ describe('SubagentManagerService helpers', () => {
       task: 'Change the parser',
       title: 'Parser fix',
       worktreePath: '/wt/fix',
-      taskId: 'task-7',
     })
     expect(prompt).toContain('Subagent subagent-fix')
     expect(prompt).toContain('/wt/fix')
-    expect(prompt).toContain('task-7')
     expect(prompt).toContain('Change the parser')
+    expect(prompt).toContain('tracks this dispatch')
+    expect(prompt).not.toContain('Claim it with team_task_update')
   })
 
   it('defaults the state directory under the DSH home or an explicit override', () => {

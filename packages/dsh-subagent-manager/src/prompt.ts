@@ -7,7 +7,6 @@ export interface SubagentPromptInput {
   readonly task: string
   readonly title: string
   readonly worktreePath: string | null
-  readonly taskId: string | null
 }
 
 /** Render the first message sent to a Subagent child. */
@@ -20,12 +19,8 @@ export function buildSubagentPrompt(input: SubagentPromptInput): string {
       : `Your assigned worktree is ${input.worktreePath}. Work only inside this checkout.`,
     `Task title: ${input.title}`,
     `Task:\n${input.task}`,
+    'The coordinator tracks this dispatch and its shared task state automatically; focus on the work and do not manage the task board yourself.',
   ]
-  if (input.taskId !== null) {
-    sections.push(
-      `A shared task has been created for this work: ${input.taskId}. Claim it with team_task_update before starting, and mark it completed when the work is done.`,
-    )
-  }
   sections.push(
     'Use send_message to reach the coordinator if you are blocked. Put the final result in your last message; completion is delivered automatically.',
   )

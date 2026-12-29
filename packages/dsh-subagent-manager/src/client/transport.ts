@@ -5,6 +5,7 @@ import type {
   SubagentRow,
   SubagentSnapshot,
   SubagentStartForSessionRequest,
+  SubagentRetryRequest,
 } from '../types.ts'
 
 export const API_PREFIX = '/plugins/monozx-subagent-manager/api'
@@ -14,9 +15,12 @@ type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
 interface SubagentApiLike {
   list(): Promise<SubagentApiResult<SubagentSnapshot>>
   start(request: SubagentStartForSessionRequest): Promise<SubagentApiResult<SubagentRow>>
+  stop(id: string): Promise<SubagentApiResult<SubagentRow>>
+  retry(id: string, request?: SubagentRetryRequest): Promise<SubagentApiResult<SubagentRow>>
+  archive(id: string): Promise<SubagentApiResult<SubagentRow>>
 }
 
-/** Typed browser client for the two Subagent operations. */
+/** Typed browser client for the Subagent operations. */
 export class SubagentApiClient implements SubagentApiLike {
   constructor(
     private readonly baseUrl: string = typeof location === 'undefined' ? '' : location.origin,
@@ -29,6 +33,18 @@ export class SubagentApiClient implements SubagentApiLike {
 
   start(request: SubagentStartForSessionRequest): Promise<SubagentApiResult<SubagentRow>> {
     return this.post('start', request)
+  }
+
+  stop(id: string): Promise<SubagentApiResult<SubagentRow>> {
+    return this.post('stop', { id })
+  }
+
+  retry(id: string, request: SubagentRetryRequest = {}): Promise<SubagentApiResult<SubagentRow>> {
+    return this.post('retry', { id, ...request })
+  }
+
+  archive(id: string): Promise<SubagentApiResult<SubagentRow>> {
+    return this.post('archive', { id })
   }
 
   private async post<T>(action: string, body: unknown, signal?: AbortSignal): Promise<SubagentApiResult<T>> {
