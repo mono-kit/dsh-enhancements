@@ -4,6 +4,20 @@ All notable changes to `@monozx/dsh-subagent-manager` are documented in this fil
 
 ## [Unreleased]
 
+- Fix the Client HTTP API in real DSH Web: register the route when the
+  optional `webServer` service becomes available instead of sampling it once at
+  service init. A missed registration fell through to DSH's GET-only `/plugins`
+  static bundle route and returned 405 for every API call. Add a regression
+  test and a real-DSH compatibility scenario covering host and UI features.
+- Add automatic task lifecycle: plugin-owned `taskStatus` transitions from
+  native `subagent/start` / `subagent/end`; Agent Teams tasks are auto-assigned,
+  completed, deleted on failure/cancel, and cleaned up when startup fails.
+  Store `resultSummary`, `stopReason` and error on the record; remove the old
+  "claim it yourself" instruction from the initial brief.
+- Add `stop_subagent`, `retry_subagent` and `archive_subagent` tools plus
+  matching Host API routes and native Subagents hover-detail actions. Keep the
+  live `SubagentActivation` handle for hard stop; retry links `retryOf` and
+  increments `attempt`; archived records stay readable but leave list views.
 - Rename the bundle to `@monozx/dsh-subagent-manager` and unify on DSH's native
   subagent concept: `start_subagent` / `list_subagents` tools,
   `SubagentRecord` store and `ctx.subagentManager`. There is no separate
