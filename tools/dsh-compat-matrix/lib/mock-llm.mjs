@@ -133,7 +133,7 @@ export async function startMockLlm({ slowMs = 7000 } = {}) {
       .filter(message => message.role === 'user')
       .map(message => textOf(message.content))
       .join('\n')
-    const markerMatches = [...allUserText.matchAll(/\[MOCK:(SLOW|QUESTION|APPROVAL|UNREAD)\]/g)]
+    const markerMatches = [...allUserText.matchAll(/\[MOCK:(SUBAGENT|SLOW|QUESTION|APPROVAL|UNREAD)\]/g)]
     const marker = markerMatches.length > 0
       ? `[MOCK:${markerMatches[markerMatches.length - 1][1]}]`
       : ''
@@ -142,11 +142,23 @@ export async function startMockLlm({ slowMs = 7000 } = {}) {
       .map(message => textOf(message.content))
       .join('\n')
     const hasTools = (body.tools ?? []).length > 0
+    // A stop/cancel or completion wakes a real coordinator again. Only the
+    // first coordinator turn should launch the fixture's one child; later
+    // turns see the assistant tool call in history and answer normally.
+    const alreadyStartedSubagent = messages.some(message =>
+      message.role === 'assistant'
+      && (message.tool_calls ?? []).some(call => {
+        const name = call?.function?.name
+        const args = String(call?.function?.arguments ?? '')
+        return name === 'start_subagent' || (name === 'run_code' && args.includes('start_subagent'))
+      }))
     requests.push({
       time: new Date().toISOString(),
       model: body.model,
       marker,
       toolCount: (body.tools ?? []).length,
+      toolNames: (body.tools ?? []).map(tool => tool?.function?.name ?? tool?.name).filter(Boolean),
+      alreadyStartedSubagent,
       lastRole: last?.role,
       userTail: userText.slice(-160),
     })
@@ -159,6 +171,31 @@ export async function startMockLlm({ slowMs = 7000 } = {}) {
       && /(generate|create|write|summarize|concise|short)/iu.test(systemText)) {
       await streamText(res, body, titleFor(marker || userText), { chunkMs: 20 })
       return
+    }
+    // Emit only on the coordinator's own user turn. The child brief contains
+    // [MOCK:SLOW] but never [MOCK:SUBAGENT], so the child instead streams the
+    // slow response and can be observed or stopped while it is running.
+    if (!alreadyStartedSubagent && allUserText.includes('[MOCK:SUBAGENT]') && hasTools) {
+      const args = {
+        name: 'compat-child',
+        title: 'Compatibility child',
+        task: '[MOCK:SLOW] Return a deterministic result to the coordinator.',
+      }
+      if ((body.tools ?? []).some(tool => tool?.function?.name === 'start_subagent')) {
+        await streamToolCall(res, body, 'start_subagent', args)
+        return
+      }
+      // DSH 0.4.1's Agent Mode exposes Programmatic Tool Calling: the model
+      // gets `run_code` and invokes registered tools through its `tools` SDK.
+      // This is still a real Host tool call performed by DSH for the Agent.
+      if ((body.tools ?? []).some(tool => tool?.function?.name === 'run_code')) {
+        const code = `const result = await tools.start_subagent(${JSON.stringify(args)})\ninspect(result)`
+        await streamToolCall(res, body, 'run_code', {
+          description: 'Start a tracked compatibility child',
+          code,
+        })
+        return
+      }
     }
     if (marker === '[MOCK:SLOW]') {
       await streamText(res, body, 'Running a deterministic mock task', { slowMs })

@@ -133,8 +133,12 @@ Guidelines:
   except small settle windows after selecting a tab or reloading.
 - The runner fails a scenario on any uncaught page error or console error.
 - Use the mock markers (`[MOCK:QUESTION]`, `[MOCK:SLOW]`, `[MOCK:UNREAD]`,
-  `[MOCK:APPROVAL]`) only through real model/turn flows. Do not inject private
-  client state to fake a feature result.
+  `[MOCK:APPROVAL]`, `[MOCK:SUBAGENT]`) only through real model/turn flows. Do
+  not inject private client state to fake a feature result. `[MOCK:SUBAGENT]`
+  makes the coordinator invoke one real `start_subagent` tool for its task
+  (directly on earlier targets, through `run_code` → `tools.start_subagent` on
+  Agent Mode targets); later wakeups (for example after Stop or completion) do
+  not relaunch it.
 
 ## Support policy resolution
 
