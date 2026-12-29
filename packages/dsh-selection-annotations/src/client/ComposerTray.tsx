@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { ReactNode } from 'react'
 import { composeComposerMessage, excerpt } from './model.ts'
 import type { Translate } from './locales.ts'
+import { shouldUseNativeSubmit } from './send-policy.ts'
 import type { AnnotationActions, AnnotationInjected, ComposerInputActions } from './types.ts'
 
 interface InputSnapshot {
@@ -186,7 +187,10 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
     if (ready.length === 0) return false
     if (before.phase !== 'plain' || before.occurrences.length > 0) return false
     if (before.draft.trimStart().startsWith('/')) return false
-    if (sendingRef.current) return true
+    if (sendingRef.current) {
+      setError(t('sendInProgress'))
+      return true
+    }
     sendingRef.current = true
     setError(null)
     const originalDraft = before.draft
@@ -202,6 +206,7 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
       setError(`${t('sendFailed')} ${caught instanceof Error ? caught.message : String(caught)}`)
     }).finally(() => {
       sendingRef.current = false
+      setError(current => current === t('sendInProgress') ? null : current)
     })
     return true
   }
@@ -213,13 +218,17 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
   const sendAnnotationsOnly = (): boolean => {
     const ready = store.getSaved(sessionId)
     if (ready.length === 0) return false
-    if (sendingRef.current) return true
+    if (sendingRef.current) {
+      setError(t('sendInProgress'))
+      return true
+    }
     sendingRef.current = true
     setError(null)
     void actions.sendAll(sessionId).catch((caught: unknown) => {
       setError(`${t('sendFailed')} ${caught instanceof Error ? caught.message : String(caught)}`)
     }).finally(() => {
       sendingRef.current = false
+      setError(current => current === t('sendInProgress') ? null : current)
     })
     return true
   }
@@ -246,7 +255,14 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
         }
         return
       }
-      if (liveRef.current.attachments === 0) {
+      const state = liveRef.current
+      if (state.attachments === 0) {
+        const primary = card.querySelector('button[aria-busy]:not([aria-haspopup])')
+        if (state.phase === 'plain' && state.occurrences.length === 0
+          && shouldUseNativeSubmit(state.draft, primary?.getAttribute('aria-label') ?? null)) {
+          prepareRef.current()
+          return
+        }
         if (submitRef.current()) {
           event.preventDefault()
           event.stopImmediatePropagation()
@@ -281,13 +297,22 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
       const editor = card.querySelector('[data-composer-input="true"]')
       if (editor !== null && editor.querySelector('[data-composer-quote]') !== null) return
       const state = liveRef.current
-      if (state.phase !== 'plain' || state.occurrences.length > 0 || state.draft.trim() === '' || hasOpenPopupMenu()) return
-      if (state.attachments === 0 && submitRef.current()) {
-        event.preventDefault()
-        event.stopImmediatePropagation()
+      if (state.phase !== 'plain' || state.occurrences.length > 0 || hasOpenPopupMenu()) return
+      if (state.attachments === 0) {
+        if (state.draft.trim() === '') return
+        if (shouldUseNativeSubmit(state.draft, button.getAttribute('aria-label'))) {
+          prepareRef.current()
+          return
+        }
+        if (submitRef.current()) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+        }
         return
       }
-      if (state.attachments > 0) prepareRef.current()
+      // Attachment drafts (including an attachment-only message with an empty prompt) must use
+      // the native input machine; it is the only public path that serializes the attachments.
+      prepareRef.current()
     }
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('click', onClick, true)

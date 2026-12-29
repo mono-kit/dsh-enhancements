@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { measureSourceMarker } from './dom.ts'
+import { activeComposerForSession, measureSourceMarker } from './dom.ts'
 import type { Translate } from './locales.ts'
 import type { Annotation } from './store.ts'
 import type { AnnotationActions } from './types.ts'
@@ -35,26 +35,20 @@ function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/u.test(navigator.platform)
 }
 
-function focusActiveComposer(): void {
-  for (const element of document.querySelectorAll('[data-composer-card] [data-composer-input="true"]')) {
-    if (!(element instanceof HTMLElement)) continue
-    const rect = element.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) continue
-    element.focus({ preventScroll: true })
-    return
-  }
-}
-
 /** Editor mounted for the currently edited annotation; local comment is discarded on cancel. */
 export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEditorProps): ReactNode {
-  const [comment, setComment] = useState(annotation.comment)
+  const [comment, setComment] = useState(annotation.draft ?? annotation.comment)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [tipOpen, setTipOpen] = useState(false)
   const [tipPosition, setTipPosition] = useState<{ readonly left: number; readonly top: number } | null>(null)
   const rootRef = useRef<HTMLElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const sendRef = useRef<HTMLButtonElement | null>(null)
   const tipRef = useRef<HTMLDivElement | null>(null)
+  const tipOpenRef = useRef(tipOpen)
+  tipOpenRef.current = tipOpen
+  const placeTipRef = useRef<() => void>(() => {})
   const isNew = annotation.kind === 'new'
   const isSavedEdit = !isNew
   const liveRef = useRef({ comment, busy })
@@ -64,7 +58,24 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
     const root = rootRef.current
     if (root === null) return
     const geometry = measureSourceMarker(annotation.range, annotation.source)
-    if (geometry === null) return
+    const width = root.offsetWidth
+    const height = root.offsetHeight
+    if (geometry === null) {
+      // The source DOM can be replaced while the saved card remains. Edit beside its own
+      // composer instead of silently doing nothing; inactive hidden Sessions do not render here.
+      const composer = activeComposerForSession(sessionId)
+      if (composer === null) return
+      const rect = composer.card.getBoundingClientRect()
+      const margin = 12
+      const anchoredLeft = rect.left + (rect.width - width) / 2
+      const clampedLeft = Math.min(Math.max(margin, anchoredLeft), Math.max(margin, window.innerWidth - width - margin))
+      let nextTop = rect.top - height - 10
+      if (nextTop < 8) nextTop = rect.bottom + 10
+      if (nextTop + height > window.innerHeight - 8) nextTop = Math.max(8, window.innerHeight - height - 8)
+      root.style.left = `${Math.round(clampedLeft)}px`
+      root.style.top = `${Math.round(nextTop)}px`
+      return
+    }
     let left = Number.POSITIVE_INFINITY
     let right = Number.NEGATIVE_INFINITY
     let top = Number.POSITIVE_INFINITY
@@ -75,8 +86,6 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
       top = Math.min(top, rect.top)
       bottom = Math.max(bottom, rect.bottom)
     }
-    const width = root.offsetWidth
-    const height = root.offsetHeight
     const margin = 12
     const anchoredLeft = (left + right) / 2 - width / 2
     const clampedLeft = Math.min(Math.max(margin, anchoredLeft), Math.max(margin, window.innerWidth - width - margin))
@@ -88,6 +97,21 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
     root.style.top = `${Math.round(nextTop)}px`
   }
 
+  const placeTip = (): void => {
+    const send = sendRef.current
+    const tip = tipRef.current
+    if (send === null || tip === null) return
+    const rect = send.getBoundingClientRect()
+    const width = tip.offsetWidth
+    const height = tip.offsetHeight
+    const left = Math.min(Math.max(8, rect.right - width + 4), Math.max(8, window.innerWidth - width - 8))
+    let top = rect.top - height - 10
+    if (top < 8) top = rect.bottom + 10
+    const next = { left: Math.round(left), top: Math.round(top) }
+    setTipPosition(current => current !== null && current.left === next.left && current.top === next.top ? current : next)
+  }
+  placeTipRef.current = placeTip
+
   useLayoutEffect(() => {
     const input = inputRef.current
     if (input === null) return
@@ -96,7 +120,11 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
   }, [comment, isSavedEdit])
 
   // Runs after the auto-grow effect above, so the popup measures its final height.
-  useLayoutEffect(() => { position() })
+  useLayoutEffect(() => {
+    position()
+    if (tipOpen) placeTip()
+    else setTipPosition(null)
+  })
 
   useEffect(() => {
     const input = inputRef.current
@@ -113,6 +141,7 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
       frame = window.requestAnimationFrame(() => {
         frame = null
         position()
+        if (tipOpenRef.current) placeTipRef.current()
       })
     }
     // Re-measure over the next two frames too: reveal scrolling and composer layout can finish
@@ -126,7 +155,12 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
     }
     settleFrame = window.requestAnimationFrame(settlePosition)
     const root = rootRef.current
-    const observer = root !== null && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { position() }) : null
+    const observer = root !== null && typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+        position()
+        if (tipOpenRef.current) placeTipRef.current()
+      })
+      : null
     if (root !== null) observer?.observe(root)
     window.addEventListener('scroll', schedule, true)
     window.addEventListener('resize', schedule)
@@ -162,24 +196,6 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
     return () => { document.removeEventListener('pointerdown', onPointerDown, true) }
   }, [annotation.id, annotation.kind, actions, sessionId])
 
-  // The shortcut popup is portalled so the transcript cannot paint over it.
-  useLayoutEffect(() => {
-    if (!tipOpen) {
-      setTipPosition(null)
-      return
-    }
-    const send = sendRef.current
-    const tip = tipRef.current
-    if (send === null || tip === null) return
-    const rect = send.getBoundingClientRect()
-    const width = tip.offsetWidth
-    const height = tip.offsetHeight
-    const left = Math.min(Math.max(8, rect.right - width + 4), Math.max(8, window.innerWidth - width - 8))
-    let top = rect.top - height - 10
-    if (top < 8) top = rect.bottom + 10
-    setTipPosition({ left: Math.round(left), top: Math.round(top) })
-  }, [tipOpen, annotation.id, annotation.kind])
-
   const commit = (): void => {
     if (annotation.kind === 'new') actions.add(sessionId, annotation.id, comment)
     else actions.save(sessionId, annotation.id, comment)
@@ -188,18 +204,24 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
   const commitAndFocusComposer = (): void => {
     if (busy) return
     commit()
-    focusActiveComposer()
+    activeComposerForSession(sessionId)?.input.focus({ preventScroll: true })
   }
 
   const sendNow = async (): Promise<void> => {
     if (busy) return
     setBusy(true)
-    commit()
+    setError(null)
+    if (!actions.stageForSend(sessionId, annotation.id, comment)) {
+      setBusy(false)
+      setError(`${t('sendFailed')} The annotation could not be staged.`)
+      return
+    }
     try {
       await actions.sendAll(sessionId)
-    } catch {
-      // The annotations stay staged; the user can reopen the card or retry the native send.
+    } catch (caught: unknown) {
+      // Keep this editor mounted beside the tray so the failure is visible and retryable.
       setBusy(false)
+      setError(`${t('sendFailed')} ${caught instanceof Error ? caught.message : String(caught)}`)
     }
   }
 
@@ -244,7 +266,11 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
           aria-label={`${t('commentLabel')} ${annotation.num}`}
           readOnly={busy}
           spellCheck={false}
-          onChange={(event) => { setComment(event.target.value) }}
+          onChange={(event) => {
+            const value = event.target.value
+            setComment(value)
+            actions.setDraftComment(sessionId, annotation.id, value)
+          }}
           onKeyDown={onKeyDown}
         />
         {isSavedEdit ? (
@@ -298,6 +324,7 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
             </button>
           </div>
         )}
+        {error !== null && <p className="dsh-sa-editor__error" role="alert">{error}</p>}
       </section>
       {tipOpen && createPortal(
         <div

@@ -9,6 +9,7 @@ import { SENT_ANNOTATION_NODE_ID, serializeAnnotationBlock } from './model.ts'
 import { revealAnnotation } from './reveal.ts'
 import { sentAnnotationsRule } from './sent-rule.ts'
 import { SelectionController } from './selection-controller.ts'
+import { SessionSendGate } from './send-gate.ts'
 import { STYLES } from './styles.ts'
 import { AnnotationStore } from './store.ts'
 import type { AnnotationActions } from './types.ts'
@@ -54,6 +55,7 @@ function errorMessage(error: unknown): string {
 export function apply(ctx: ClientContext): void {
   const store = new AnnotationStore()
   const controller = new SelectionController(store)
+  const sendGate = new SessionSendGate()
   let revealSeq = 0
 
   const sendText = async (sessionId: string, text: string): Promise<void> => {
@@ -63,13 +65,25 @@ export function apply(ctx: ClientContext): void {
     if (conversation === undefined || typeof conversation.send !== 'function') {
       throw new Error('The Session conversation service is unavailable.')
     }
-    await conversation.send(text)
+    if (!sendGate.tryEnter(sessionId)) {
+      throw new Error('A message from this Session is already being sent.')
+    }
+    try {
+      await conversation.send(text)
+    } finally {
+      sendGate.leave(sessionId)
+    }
   }
 
   const actions: AnnotationActions = {
-    startFromPending: () => store.startFromPending()?.id ?? null,
+    startFromPending: () => {
+      revealSeq += 1
+      return store.startFromPending()?.id ?? null
+    },
     add: (sessionId, id, comment) => { store.addAnnotation(sessionId, id, comment) },
     save: (sessionId, id, comment) => { store.saveAnnotation(sessionId, id, comment) },
+    setDraftComment: (sessionId, id, comment) => { store.setDraftComment(sessionId, id, comment) },
+    stageForSend: (sessionId, id, comment) => store.stageForSend(sessionId, id, comment),
     cancel: (sessionId) => { store.cancelEditing(sessionId) },
     remove: (sessionId, id) => { store.removeAnnotation(sessionId, id) },
     edit: (sessionId, id) => {
@@ -81,9 +95,12 @@ export function apply(ctx: ClientContext): void {
         if (store.getAnnotation(sessionId, id) === undefined) return
         store.editAnnotation(sessionId, id)
       }
-      void revealAnnotation(annotation).then(open, open)
+      void revealAnnotation(annotation, () => token === revealSeq).then(open, open)
     },
-    openEditor: (sessionId, id) => { store.editAnnotation(sessionId, id) },
+    openEditor: (sessionId, id) => {
+      revealSeq += 1
+      store.editAnnotation(sessionId, id)
+    },
     sendAll: async (sessionId) => {
       const saved = store.getSaved(sessionId)
       if (saved.length === 0) return

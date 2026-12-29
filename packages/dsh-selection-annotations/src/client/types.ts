@@ -10,6 +10,10 @@ export interface AnnotationActions {
   add(sessionId: string, id: string, comment: string): void
   /** Commit edits to a saved annotation without sending. */
   save(sessionId: string, id: string, comment: string): void
+  /** Remember uncommitted editor text without closing or mutating the saved comment. */
+  setDraftComment(sessionId: string, id: string, comment: string): void
+  /** Commit editor text for an outgoing message while keeping the editor mounted for failure feedback. */
+  stageForSend(sessionId: string, id: string, comment: string): boolean
   /** Close the editor, discarding a never-added annotation. */
   cancel(sessionId: string): void
   /** Delete an annotation and its marker. */

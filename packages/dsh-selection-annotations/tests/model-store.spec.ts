@@ -4,6 +4,8 @@ import {
   parseAnnotationBlock, serializeAnnotationBlock, SENT_ANNOTATION_NODE_ID,
 } from '../src/client/model.ts'
 import { sentAnnotationsRule } from '../src/client/sent-rule.ts'
+import { shouldUseNativeSubmit } from '../src/client/send-policy.ts'
+import { SessionSendGate } from '../src/client/send-gate.ts'
 import { AnnotationStore } from '../src/client/store.ts'
 
 function fakeRange(): Range {
@@ -89,6 +91,33 @@ describe('annotation Markdown', () => {
     expect(excerpt('  one\n two  ', 20)).toBe('one two')
     expect(excerpt('1234567890', 5)).toBe('12345…')
   })
+
+  it('never splits an emoji surrogate pair while excerpting', () => {
+    expect(excerpt('1234😀tail', 5)).toBe('1234😀…')
+    expect(excerpt('😀😀', 1)).toBe('😀…')
+    expect(excerpt('😀😀', 2)).toBe('😀😀')
+  })
+})
+
+describe('send policy and in-flight gate', () => {
+  it('keeps queue sends on the direct path but sends steer gestures through the native machine', () => {
+    expect(shouldUseNativeSubmit('follow up', 'Send message')).toBe(false)
+    expect(shouldUseNativeSubmit('follow up', 'Queue message')).toBe(false)
+    expect(shouldUseNativeSubmit('follow up', 'Steer message')).toBe(true)
+    expect(shouldUseNativeSubmit('follow up', '插话发送')).toBe(true)
+    expect(shouldUseNativeSubmit('follow up', 'Unknown future label')).toBe(true)
+    expect(shouldUseNativeSubmit('', 'Steer message')).toBe(false)
+    expect(shouldUseNativeSubmit('follow up', null)).toBe(false)
+  })
+
+  it('allows one in-flight send per Session and releases after settlement', () => {
+    const gate = new SessionSendGate()
+    expect(gate.tryEnter('one')).toBe(true)
+    expect(gate.tryEnter('one')).toBe(false)
+    expect(gate.tryEnter('two')).toBe(true)
+    gate.leave('one')
+    expect(gate.tryEnter('one')).toBe(true)
+  })
 })
 
 describe('AnnotationStore', () => {
@@ -151,13 +180,15 @@ describe('AnnotationStore', () => {
     expect(store.getAnnotations('unknown')).toHaveLength(0)
   })
 
-  it('keeps at most one open editor across Sessions', () => {
+  it('commits the previous editor instead of deleting it when another Session starts annotating', () => {
     const store = new AnnotationStore()
     pending(store, 's1', 'one')
     store.startFromPending()
+    store.setDraftComment('s1', store.getEditing('s1')!.id, 'typed in one')
     pending(store, 's2', 'two')
     const two = store.startFromPending()!
-    expect(store.getAnnotations('s1')).toHaveLength(0)
+    expect(store.getSaved('s1')).toHaveLength(1)
+    expect(store.getSaved('s1')[0]).toMatchObject({ quote: 'one', comment: 'typed in one', num: 1, kind: 'saved' })
     expect(store.getEditing('s1')).toBeNull()
     expect(store.getEditing('s2')?.id).toBe(two.id)
     expect(store.getEditingAnnotations().map(item => item.id)).toEqual([two.id])
@@ -175,22 +206,60 @@ describe('AnnotationStore', () => {
     expect(store.getEditing('s1')).toBeNull()
   })
 
-  it('discards an unsaved annotation on cancel and switching cards', () => {
+  it('commits a new annotation with its typed draft when switching cards and leaves no orphan', () => {
     const store = new AnnotationStore()
     pending(store, 's1', 'one')
     const saved = store.startFromPending()!
     store.addAnnotation('s1', saved.id, 'saved')
     pending(store, 's1', 'two')
-    store.startFromPending()
-    expect(store.getAnnotations('s1')).toHaveLength(2)
-    store.cancelEditing('s1')
-    expect(store.getAnnotations('s1')).toHaveLength(1)
-    expect(store.getEditing('s1')).toBeNull()
+    const typed = store.startFromPending()!
+    store.setDraftComment('s1', typed.id, 'typed before switch')
     pending(store, 's1', 'three')
-    store.startFromPending()
+    const three = store.startFromPending()!
+    expect(store.getAnnotations('s1')).toHaveLength(3)
+    expect(store.getAnnotations('s1').every(item => item.kind === 'saved' || item.id === three.id)).toBe(true)
+    expect(store.getSaved('s1').map(item => [item.quote, item.comment, item.num])).toEqual([
+      ['one', 'saved', 1],
+      ['two', 'typed before switch', 2],
+    ])
+    store.setDraftComment('s1', three.id, 'typed three')
     expect(store.editAnnotation('s1', saved.id)).toBe(true)
-    expect(store.getAnnotations('s1')).toEqual([saved])
     expect(store.getEditing('s1')?.id).toBe(saved.id)
+    expect(store.getSaved('s1').map(item => [item.quote, item.comment, item.num])).toEqual([
+      ['one', 'saved', 1],
+      ['two', 'typed before switch', 2],
+      ['three', 'typed three', 3],
+    ])
+  })
+
+  it('discards only the draft on cancel and keeps saved or new-block semantics', () => {
+    const store = new AnnotationStore()
+    pending(store, 's1', 'one')
+    const first = store.startFromPending()!
+    store.addAnnotation('s1', first.id, 'saved')
+    store.editAnnotation('s1', first.id)
+    store.setDraftComment('s1', first.id, 'unsaved edit')
+    store.cancelEditing('s1')
+    expect(store.getEditing('s1')).toBeNull()
+    expect(store.getSaved('s1')[0]).toMatchObject({ quote: 'one', comment: 'saved' })
+    pending(store, 's1', 'two')
+    const second = store.startFromPending()!
+    store.setDraftComment('s1', second.id, 'typed new')
+    store.cancelEditing('s1')
+    expect(store.getAnnotations('s1').map(item => item.id)).toEqual([first.id])
+  })
+
+  it('stages editor text for send without closing the editor until the send settles', () => {
+    const store = new AnnotationStore()
+    pending(store, 's1', 'one')
+    const first = store.startFromPending()!
+    store.setDraftComment('s1', first.id, '  ready to send  ')
+    expect(store.stageForSend('s1', first.id, '  ready to send  ')).toBe(true)
+    expect(first).toMatchObject({ kind: 'saved', comment: 'ready to send' })
+    expect(store.getEditing('s1')?.id).toBe(first.id)
+    expect(store.getSaved('s1').map(item => item.comment)).toEqual(['ready to send'])
+    store.removeAfterSend('s1', [first.id])
+    expect(store.getEditing('s1')).toBeNull()
   })
 
   it('renumbers contiguous markers when one is removed', () => {

@@ -32,7 +32,8 @@ function nextFrame(): Promise<void> {
  * own scroll/follow handling, and awaiting `scrollend` could then open the pill at a stale position.
  * Coordinates are recalculated and corrected after layout in the next frame before opening.
  */
-export function revealAnnotation(annotation: Annotation): Promise<void> {
+export function revealAnnotation(annotation: Annotation, isCurrent: () => boolean = () => true): Promise<void> {
+  if (!isCurrent()) return Promise.resolve()
   const badgeTop = (): number | null => measureSourceMarker(annotation.range, annotation.source)?.badgeTop ?? null
   const scroller = findScrollableAncestor(annotation.source)
   let initialTop = badgeTop()
@@ -52,6 +53,7 @@ export function revealAnnotation(annotation: Annotation): Promise<void> {
   }
 
   const applyScroll = (): void => {
+    if (!isCurrent()) return
     initialTop = badgeTop()
     if (initialTop === null) return
     const target = scrollTarget(initialTop)
@@ -70,6 +72,7 @@ export function revealAnnotation(annotation: Annotation): Promise<void> {
 
   // Wait for layout, then correct once (composer growth or scroll anchoring can shift content).
   return nextFrame().then(() => {
+    if (!isCurrent()) return
     const afterLayout = badgeTop()
     if (afterLayout !== null && Math.abs(scrollTarget(afterLayout) - (scroller !== null ? scroller.scrollTop : window.scrollY)) >= 1) {
       applyScroll()

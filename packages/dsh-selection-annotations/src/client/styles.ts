@@ -147,6 +147,22 @@ export const STYLES = `
   line-height: 20px;
 }
 .dsh-sa-editor__bar { display: flex; align-items: center; gap: 4px; padding: 2px 2px 0 0; }
+.dsh-sa-editor__error {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 10px;
+  right: 10px;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--dsw-alias-tooltip-bg, #2c2c2e);
+  color: var(--dsw-alias-state-error-primary, #f26a6a);
+  box-shadow: var(--dsw-elevation-soft, 0 4px 18px rgba(0, 0, 0, 0.18));
+  font-size: 12px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
 .dsh-sa-spacer { flex: 1; }
 .dsh-sa-icon-btn {
   flex: none;

@@ -21,6 +21,8 @@ export class SelectionController {
     document.addEventListener('mouseup', this.onPointerUp, true)
     document.addEventListener('keyup', this.onKeyUp, true)
     document.addEventListener('selectionchange', this.onSelectionChange)
+    window.addEventListener('mouseup', this.onPointerUp, true)
+    window.addEventListener('blur', this.onWindowBlur)
     return () => { this.dispose() }
   }
 
@@ -34,9 +36,16 @@ export class SelectionController {
   }
 
   private readonly onPointerUp = (event: MouseEvent): void => {
-    if (this.isOwnPlus(event)) return
+    if (this.isOwnPlus(event)) {
+      this.pointerSelecting = false
+      return
+    }
     this.pointerSelecting = false
     this.schedule()
+  }
+
+  private readonly onWindowBlur = (): void => {
+    this.pointerSelecting = false
   }
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
@@ -71,6 +80,8 @@ export class SelectionController {
     document.removeEventListener('mouseup', this.onPointerUp, true)
     document.removeEventListener('keyup', this.onKeyUp, true)
     document.removeEventListener('selectionchange', this.onSelectionChange)
+    window.removeEventListener('mouseup', this.onPointerUp, true)
+    window.removeEventListener('blur', this.onWindowBlur)
     if (this.frame !== null) window.cancelAnimationFrame(this.frame)
     this.frame = null
   }

@@ -70,7 +70,50 @@ window.__ModuleLoader__.load({
 		/** A short one-line preview of selected text for cards and editor headers. */
 		function excerpt(text, max) {
 			const flat = text.replace(/\s+/gu, " ").trim();
-			return flat.length > max ? `${flat.slice(0, max).trimEnd()}…` : flat;
+			let units = 0;
+			let characters = 0;
+			for (const character of flat) {
+				if (characters === max) return `${flat.slice(0, units).trimEnd()}…`;
+				units += character.length;
+				characters += 1;
+			}
+			return flat;
+		}
+		//#endregion
+		//#region src/client/send-policy.ts
+		/**
+		* DSH's public conversation.send always queues. When native Enter is configured to steer a
+		* running turn, the composer button advertises the localized steer label, and the annotated
+		* prompt must stay on the native input-machine path to preserve that delivery mode.
+		*/
+		/** Localized DSH labels for an ordinary Send button or its explicit Queue-message state. */
+		const DIRECT_QUEUE_LABELS = /* @__PURE__ */ new Set([
+			"发送消息",
+			"排队发送",
+			"Send message",
+			"Queue message",
+			"メッセージを送信",
+			"メッセージをキューに追加",
+			"Enviar mensaje",
+			"mensaje de cola",
+			"Envoyer le message",
+			"Message de file d'attente",
+			"Nachricht senden",
+			"Warteschlangennachricht",
+			"Отправить сообщение",
+			"Поставить сообщение в очередь",
+			"Enviar mensagem",
+			"Mensagem de fila"
+		]);
+		/**
+		* Return true when the native primary action is not an ordinary queue/send gesture.
+		* Unknown labels are deliberately routed through the native machine instead of forcing a queue.
+		*/
+		function shouldUseNativeSubmit(draft, primaryLabel) {
+			if (draft.trim() === "") return false;
+			const label = primaryLabel?.trim() ?? "";
+			if (label === "") return false;
+			return !DIRECT_QUEUE_LABELS.has(label);
 		}
 		//#endregion
 		//#region src/client/ComposerTray.tsx
@@ -238,7 +281,10 @@ window.__ModuleLoader__.load({
 				if (ready.length === 0) return false;
 				if (before.phase !== "plain" || before.occurrences.length > 0) return false;
 				if (before.draft.trimStart().startsWith("/")) return false;
-				if (sendingRef.current) return true;
+				if (sendingRef.current) {
+					setError(t("sendInProgress"));
+					return true;
+				}
 				sendingRef.current = true;
 				setError(null);
 				const originalDraft = before.draft;
@@ -252,6 +298,7 @@ window.__ModuleLoader__.load({
 					setError(`${t("sendFailed")} ${caught instanceof Error ? caught.message : String(caught)}`);
 				}).finally(() => {
 					sendingRef.current = false;
+					setError((current) => current === t("sendInProgress") ? null : current);
 				});
 				return true;
 			};
@@ -259,13 +306,17 @@ window.__ModuleLoader__.load({
 			submitRef.current = submitWithAnnotations;
 			const sendAnnotationsOnly = () => {
 				if (store.getSaved(sessionId).length === 0) return false;
-				if (sendingRef.current) return true;
+				if (sendingRef.current) {
+					setError(t("sendInProgress"));
+					return true;
+				}
 				sendingRef.current = true;
 				setError(null);
 				actions.sendAll(sessionId).catch((caught) => {
 					setError(`${t("sendFailed")} ${caught instanceof Error ? caught.message : String(caught)}`);
 				}).finally(() => {
 					sendingRef.current = false;
+					setError((current) => current === t("sendInProgress") ? null : current);
 				});
 				return true;
 			};
@@ -290,7 +341,13 @@ window.__ModuleLoader__.load({
 						}
 						return;
 					}
-					if (liveRef.current.attachments === 0) {
+					const state = liveRef.current;
+					if (state.attachments === 0) {
+						const primary = card.querySelector("button[aria-busy]:not([aria-haspopup])");
+						if (state.phase === "plain" && state.occurrences.length === 0 && shouldUseNativeSubmit(state.draft, primary?.getAttribute("aria-label") ?? null)) {
+							prepareRef.current();
+							return;
+						}
 						if (submitRef.current()) {
 							event.preventDefault();
 							event.stopImmediatePropagation();
@@ -320,13 +377,20 @@ window.__ModuleLoader__.load({
 					const editor = card.querySelector("[data-composer-input=\"true\"]");
 					if (editor !== null && editor.querySelector("[data-composer-quote]") !== null) return;
 					const state = liveRef.current;
-					if (state.phase !== "plain" || state.occurrences.length > 0 || state.draft.trim() === "" || hasOpenPopupMenu()) return;
-					if (state.attachments === 0 && submitRef.current()) {
-						event.preventDefault();
-						event.stopImmediatePropagation();
+					if (state.phase !== "plain" || state.occurrences.length > 0 || hasOpenPopupMenu()) return;
+					if (state.attachments === 0) {
+						if (state.draft.trim() === "") return;
+						if (shouldUseNativeSubmit(state.draft, button.getAttribute("aria-label"))) {
+							prepareRef.current();
+							return;
+						}
+						if (submitRef.current()) {
+							event.preventDefault();
+							event.stopImmediatePropagation();
+						}
 						return;
 					}
-					if (state.attachments > 0) prepareRef.current();
+					prepareRef.current();
 				};
 				window.addEventListener("keydown", onKeyDown, true);
 				window.addEventListener("click", onClick, true);
@@ -492,6 +556,39 @@ window.__ModuleLoader__.load({
 		const EXCLUDED_ANCESTORS = "[hidden], [inert], [data-text-interaction-exclude], [data-variant=\"think\"], button, input, textarea, [contenteditable=\"true\"]";
 		/** DSH 0.4.0-rc.1 names a reply step "assistant-step"; newer builds use "assistant". */
 		const ASSISTANT_FLOW_KINDS = /* @__PURE__ */ new Set(["assistant", "assistant-step"]);
+		const PROJECTED_BLOCK_TAGS = /* @__PURE__ */ new Set([
+			"ADDRESS",
+			"ARTICLE",
+			"ASIDE",
+			"BLOCKQUOTE",
+			"DD",
+			"DIV",
+			"DL",
+			"DT",
+			"FIGCAPTION",
+			"FIGURE",
+			"FOOTER",
+			"H1",
+			"H2",
+			"H3",
+			"H4",
+			"H5",
+			"H6",
+			"HEADER",
+			"LI",
+			"MAIN",
+			"NAV",
+			"OL",
+			"P",
+			"PRE",
+			"SECTION",
+			"TABLE",
+			"TBODY",
+			"TFOOT",
+			"THEAD",
+			"TR",
+			"UL"
+		]);
 		function parentElementOf(node) {
 			return node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
 		}
@@ -499,12 +596,64 @@ window.__ModuleLoader__.load({
 			return parentElementOf(node)?.closest(selector) ?? null;
 		}
 		function sourceOf(node) {
+			if (closestFrom(node, EXCLUDED_ANCESTORS) !== null) return null;
 			const source = closestFrom(node, SOURCE_SELECTOR);
 			if (source === null) return null;
 			if (source.closest(EXCLUDED_ANCESTORS) !== null) return null;
 			const kind = source.closest(FLOW_SELECTOR)?.getAttribute("data-chat-flow-kind") ?? null;
 			if (kind === null || !ASSISTANT_FLOW_KINDS.has(kind)) return null;
 			return source;
+		}
+		function isExcludedElement(element) {
+			if (element.matches(EXCLUDED_ANCESTORS) || element.matches(".katex-mathml, .sr-only")) return true;
+			return element.getAttribute("aria-hidden") === "true" && !element.classList.contains("katex-html");
+		}
+		function appendProjectedText(node, parts) {
+			if (node.nodeType === Node.TEXT_NODE) {
+				parts.push(node.data.replace(/\r\n?/gu, "\n"));
+				return;
+			}
+			if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+				for (const child of node.childNodes) appendProjectedText(child, parts);
+				return;
+			}
+			if (node.nodeType !== Node.ELEMENT_NODE) return;
+			const element = node;
+			if (isExcludedElement(element)) return;
+			if (element.tagName === "BR") {
+				parts.push("\n");
+				return;
+			}
+			const block = PROJECTED_BLOCK_TAGS.has(element.tagName);
+			if (block && parts.length > 0 && !parts[parts.length - 1].endsWith("\n")) parts.push("\n");
+			for (const child of element.childNodes) appendProjectedText(child, parts);
+			if (block && parts.length > 0 && !parts[parts.length - 1].endsWith("\n")) parts.push("\n");
+		}
+		/**
+		* Project selected DOM text without renderer chrome (code labels, copy buttons, hidden nodes),
+		* keeping paragraph/code-block boundaries so the annotation does not send UI decoration to the model.
+		*/
+		function projectedSelectionText(range) {
+			const parts = [];
+			appendProjectedText(range.cloneContents(), parts);
+			return parts.join("").replace(/\n{3,}/gu, "\n\n").trim();
+		}
+		/** Return the visible composer belonging to this Session (main chat or an embedded Side chat). */
+		function activeComposerForSession(sessionId, doc = document) {
+			for (const root of doc.querySelectorAll("[data-conversation-session]")) {
+				if (!(root instanceof HTMLElement) || root.getAttribute("data-conversation-session") !== sessionId) continue;
+				for (const card of root.querySelectorAll("[data-composer-card]")) {
+					if (!(card instanceof HTMLElement) || card.closest("[data-conversation-session]") !== root) continue;
+					const input = card.querySelector("[data-composer-input=\"true\"]");
+					if (!(input instanceof HTMLElement)) continue;
+					const rect = input.getBoundingClientRect();
+					if (rect.width > 0 && rect.height > 0) return {
+						card,
+						input
+					};
+				}
+			}
+			return null;
 		}
 		/**
 		* Read a browser selection that lies in a settled assistant markdown source.
@@ -520,7 +669,7 @@ window.__ModuleLoader__.load({
 			if (source === null || sourceOf(range.endContainer) !== source) return null;
 			const sessionId = source.closest(SESSION_SELECTOR)?.getAttribute("data-conversation-session");
 			if (!sessionId) return null;
-			const quote = selection.toString().replace(/\r\n?/gu, "\n").trim();
+			const quote = projectedSelectionText(range);
 			if (quote === "") return null;
 			if (![...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0)) return null;
 			return {
@@ -589,25 +738,20 @@ window.__ModuleLoader__.load({
 		function isMacPlatform() {
 			return typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/u.test(navigator.platform);
 		}
-		function focusActiveComposer() {
-			for (const element of document.querySelectorAll("[data-composer-card] [data-composer-input=\"true\"]")) {
-				if (!(element instanceof HTMLElement)) continue;
-				const rect = element.getBoundingClientRect();
-				if (rect.width <= 0 || rect.height <= 0) continue;
-				element.focus({ preventScroll: true });
-				return;
-			}
-		}
 		/** Editor mounted for the currently edited annotation; local comment is discarded on cancel. */
 		function FloatingEditor({ annotation, sessionId, actions, t }) {
-			const [comment, setComment] = (0, react.useState)(annotation.comment);
+			const [comment, setComment] = (0, react.useState)(annotation.draft ?? annotation.comment);
 			const [busy, setBusy] = (0, react.useState)(false);
+			const [error, setError] = (0, react.useState)(null);
 			const [tipOpen, setTipOpen] = (0, react.useState)(false);
 			const [tipPosition, setTipPosition] = (0, react.useState)(null);
 			const rootRef = (0, react.useRef)(null);
 			const inputRef = (0, react.useRef)(null);
 			const sendRef = (0, react.useRef)(null);
 			const tipRef = (0, react.useRef)(null);
+			const tipOpenRef = (0, react.useRef)(tipOpen);
+			tipOpenRef.current = tipOpen;
+			const placeTipRef = (0, react.useRef)(() => {});
 			const isNew = annotation.kind === "new";
 			const isSavedEdit = !isNew;
 			const liveRef = (0, react.useRef)({
@@ -622,7 +766,22 @@ window.__ModuleLoader__.load({
 				const root = rootRef.current;
 				if (root === null) return;
 				const geometry = measureSourceMarker(annotation.range, annotation.source);
-				if (geometry === null) return;
+				const width = root.offsetWidth;
+				const height = root.offsetHeight;
+				if (geometry === null) {
+					const composer = activeComposerForSession(sessionId);
+					if (composer === null) return;
+					const rect = composer.card.getBoundingClientRect();
+					const margin = 12;
+					const anchoredLeft = rect.left + (rect.width - width) / 2;
+					const clampedLeft = Math.min(Math.max(margin, anchoredLeft), Math.max(margin, window.innerWidth - width - margin));
+					let nextTop = rect.top - height - 10;
+					if (nextTop < 8) nextTop = rect.bottom + 10;
+					if (nextTop + height > window.innerHeight - 8) nextTop = Math.max(8, window.innerHeight - height - 8);
+					root.style.left = `${Math.round(clampedLeft)}px`;
+					root.style.top = `${Math.round(nextTop)}px`;
+					return;
+				}
 				let left = Number.POSITIVE_INFINITY;
 				let right = Number.NEGATIVE_INFINITY;
 				let top = Number.POSITIVE_INFINITY;
@@ -633,8 +792,6 @@ window.__ModuleLoader__.load({
 					top = Math.min(top, rect.top);
 					bottom = Math.max(bottom, rect.bottom);
 				}
-				const width = root.offsetWidth;
-				const height = root.offsetHeight;
 				const margin = 12;
 				const anchoredLeft = (left + right) / 2 - width / 2;
 				const clampedLeft = Math.min(Math.max(margin, anchoredLeft), Math.max(margin, window.innerWidth - width - margin));
@@ -644,6 +801,23 @@ window.__ModuleLoader__.load({
 				root.style.left = `${Math.round(clampedLeft)}px`;
 				root.style.top = `${Math.round(nextTop)}px`;
 			};
+			const placeTip = () => {
+				const send = sendRef.current;
+				const tip = tipRef.current;
+				if (send === null || tip === null) return;
+				const rect = send.getBoundingClientRect();
+				const width = tip.offsetWidth;
+				const height = tip.offsetHeight;
+				const left = Math.min(Math.max(8, rect.right - width + 4), Math.max(8, window.innerWidth - width - 8));
+				let top = rect.top - height - 10;
+				if (top < 8) top = rect.bottom + 10;
+				const next = {
+					left: Math.round(left),
+					top: Math.round(top)
+				};
+				setTipPosition((current) => current !== null && current.left === next.left && current.top === next.top ? current : next);
+			};
+			placeTipRef.current = placeTip;
 			(0, react.useLayoutEffect)(() => {
 				const input = inputRef.current;
 				if (input === null) return;
@@ -652,6 +826,8 @@ window.__ModuleLoader__.load({
 			}, [comment, isSavedEdit]);
 			(0, react.useLayoutEffect)(() => {
 				position();
+				if (tipOpen) placeTip();
+				else setTipPosition(null);
 			});
 			(0, react.useEffect)(() => {
 				const input = inputRef.current;
@@ -667,6 +843,7 @@ window.__ModuleLoader__.load({
 					frame = window.requestAnimationFrame(() => {
 						frame = null;
 						position();
+						if (tipOpenRef.current) placeTipRef.current();
 					});
 				};
 				let settle = 0;
@@ -680,6 +857,7 @@ window.__ModuleLoader__.load({
 				const root = rootRef.current;
 				const observer = root !== null && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
 					position();
+					if (tipOpenRef.current) placeTipRef.current();
 				}) : null;
 				if (root !== null) observer?.observe(root);
 				window.addEventListener("scroll", schedule, true);
@@ -714,29 +892,6 @@ window.__ModuleLoader__.load({
 				actions,
 				sessionId
 			]);
-			(0, react.useLayoutEffect)(() => {
-				if (!tipOpen) {
-					setTipPosition(null);
-					return;
-				}
-				const send = sendRef.current;
-				const tip = tipRef.current;
-				if (send === null || tip === null) return;
-				const rect = send.getBoundingClientRect();
-				const width = tip.offsetWidth;
-				const height = tip.offsetHeight;
-				const left = Math.min(Math.max(8, rect.right - width + 4), Math.max(8, window.innerWidth - width - 8));
-				let top = rect.top - height - 10;
-				if (top < 8) top = rect.bottom + 10;
-				setTipPosition({
-					left: Math.round(left),
-					top: Math.round(top)
-				});
-			}, [
-				tipOpen,
-				annotation.id,
-				annotation.kind
-			]);
 			const commit = () => {
 				if (annotation.kind === "new") actions.add(sessionId, annotation.id, comment);
 				else actions.save(sessionId, annotation.id, comment);
@@ -744,16 +899,22 @@ window.__ModuleLoader__.load({
 			const commitAndFocusComposer = () => {
 				if (busy) return;
 				commit();
-				focusActiveComposer();
+				activeComposerForSession(sessionId)?.input.focus({ preventScroll: true });
 			};
 			const sendNow = async () => {
 				if (busy) return;
 				setBusy(true);
-				commit();
+				setError(null);
+				if (!actions.stageForSend(sessionId, annotation.id, comment)) {
+					setBusy(false);
+					setError(`${t("sendFailed")} The annotation could not be staged.`);
+					return;
+				}
 				try {
 					await actions.sendAll(sessionId);
-				} catch {
+				} catch (caught) {
 					setBusy(false);
+					setError(`${t("sendFailed")} ${caught instanceof Error ? caught.message : String(caught)}`);
 				}
 			};
 			const onKeyDown = (event) => {
@@ -780,76 +941,86 @@ window.__ModuleLoader__.load({
 				className: `dsh-sa-editor dsh-sa-float${isSavedEdit ? " dsh-sa-float--edit" : ""}`,
 				"data-dsh-sa-float": "true",
 				"aria-label": `${t("annotation")} ${annotation.num}`,
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("textarea", {
-					ref: inputRef,
-					className: "dsh-sa-editor__input",
-					rows: 1,
-					value: comment,
-					placeholder: t("placeholder"),
-					"aria-label": `${t("commentLabel")} ${annotation.num}`,
-					readOnly: busy,
-					spellCheck: false,
-					onChange: (event) => {
-						setComment(event.target.value);
-					},
-					onKeyDown
-				}), isSavedEdit ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: "dsh-sa-editor__bar",
-					children: [
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("textarea", {
+						ref: inputRef,
+						className: "dsh-sa-editor__input",
+						rows: 1,
+						value: comment,
+						placeholder: t("placeholder"),
+						"aria-label": `${t("commentLabel")} ${annotation.num}`,
+						readOnly: busy,
+						spellCheck: false,
+						onChange: (event) => {
+							const value = event.target.value;
+							setComment(value);
+							actions.setDraftComment(sessionId, annotation.id, value);
+						},
+						onKeyDown
+					}),
+					isSavedEdit ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsh-sa-editor__bar",
+						children: [
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "dsh-sa-icon-btn dsh-sa-icon-btn--danger",
+								"aria-label": t("deleteAnnotation"),
+								title: t("deleteAnnotation"),
+								disabled: busy,
+								onClick: () => {
+									actions.remove(sessionId, annotation.id);
+								},
+								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TrashGlyph, {})
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { className: "dsh-sa-spacer" }),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "dsh-sa-btn dsh-sa-btn--quiet",
+								disabled: busy,
+								onClick: () => {
+									actions.cancel(sessionId);
+								},
+								children: t("cancel")
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "dsh-sa-btn dsh-sa-btn--primary",
+								disabled: busy,
+								onClick: commitAndFocusComposer,
+								children: t("save")
+							})
+						]
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsh-sa-editor__send-wrap",
+						onMouseEnter: () => {
+							setTipOpen(true);
+						},
+						onMouseLeave: () => {
+							setTipOpen(false);
+						},
+						onFocus: () => {
+							setTipOpen(true);
+						},
+						onBlur: () => {
+							setTipOpen(false);
+						},
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							ref: sendRef,
 							type: "button",
-							className: "dsh-sa-icon-btn dsh-sa-icon-btn--danger",
-							"aria-label": t("deleteAnnotation"),
-							title: t("deleteAnnotation"),
-							disabled: busy,
-							onClick: () => {
-								actions.remove(sessionId, annotation.id);
-							},
-							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TrashGlyph, {})
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { className: "dsh-sa-spacer" }),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-							type: "button",
-							className: "dsh-sa-btn dsh-sa-btn--quiet",
-							disabled: busy,
-							onClick: () => {
-								actions.cancel(sessionId);
-							},
-							children: t("cancel")
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-							type: "button",
-							className: "dsh-sa-btn dsh-sa-btn--primary",
+							className: "dsh-sa-send",
+							"aria-label": t("addAnnotation"),
+							"aria-describedby": tipOpen ? tipId : void 0,
 							disabled: busy,
 							onClick: commitAndFocusComposer,
-							children: t("save")
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ArrowGlyph, {})
 						})
-					]
-				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-					className: "dsh-sa-editor__send-wrap",
-					onMouseEnter: () => {
-						setTipOpen(true);
-					},
-					onMouseLeave: () => {
-						setTipOpen(false);
-					},
-					onFocus: () => {
-						setTipOpen(true);
-					},
-					onBlur: () => {
-						setTipOpen(false);
-					},
-					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-						ref: sendRef,
-						type: "button",
-						className: "dsh-sa-send",
-						"aria-label": t("addAnnotation"),
-						"aria-describedby": tipOpen ? tipId : void 0,
-						disabled: busy,
-						onClick: commitAndFocusComposer,
-						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ArrowGlyph, {})
+					}),
+					error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: "dsh-sa-editor__error",
+						role: "alert",
+						children: error
 					})
-				})]
+				]
 			}), tipOpen && (0, react_dom.createPortal)(/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				ref: tipRef,
 				className: "dsh-sa-tip",
@@ -904,7 +1075,8 @@ window.__ModuleLoader__.load({
 		* own scroll/follow handling, and awaiting `scrollend` could then open the pill at a stale position.
 		* Coordinates are recalculated and corrected after layout in the next frame before opening.
 		*/
-		function revealAnnotation(annotation) {
+		function revealAnnotation(annotation, isCurrent = () => true) {
+			if (!isCurrent()) return Promise.resolve();
 			const badgeTop = () => measureSourceMarker(annotation.range, annotation.source)?.badgeTop ?? null;
 			const scroller = findScrollableAncestor(annotation.source);
 			let initialTop = badgeTop();
@@ -922,6 +1094,7 @@ window.__ModuleLoader__.load({
 				return Math.max(0, window.scrollY + currentBadgeTop - desiredY);
 			};
 			const applyScroll = () => {
+				if (!isCurrent()) return;
 				initialTop = badgeTop();
 				if (initialTop === null) return;
 				const target = scrollTarget(initialTop);
@@ -949,6 +1122,7 @@ window.__ModuleLoader__.load({
 				});
 			}
 			return nextFrame().then(() => {
+				if (!isCurrent()) return;
 				const afterLayout = badgeTop();
 				if (afterLayout !== null && Math.abs(scrollTarget(afterLayout) - (scroller !== null ? scroller.scrollTop : window.scrollY)) >= 1) {
 					applyScroll();
@@ -1101,7 +1275,7 @@ window.__ModuleLoader__.load({
 			}
 			const editors = [];
 			for (const annotation of store.getEditingAnnotations()) {
-				if (measureSourceMarker(annotation.range, annotation.source) === null) continue;
+				if (measureSourceMarker(annotation.range, annotation.source) === null && activeComposerForSession(annotation.sessionId) === null) continue;
 				editors.push(/* @__PURE__ */ (0, react_jsx_runtime.jsx)(FloatingEditor, {
 					annotation,
 					sessionId: annotation.sessionId,
@@ -1237,7 +1411,8 @@ window.__ModuleLoader__.load({
 			tipAdd: "Add",
 			tipSend: "Send",
 			removeAnnotation: "Remove annotation",
-			sendFailed: "Could not send."
+			sendFailed: "Could not send.",
+			sendInProgress: "A message is already being sent. Please try again when it finishes."
 		};
 		/** Simplified Chinese copy. */
 		const zh = {
@@ -1255,7 +1430,8 @@ window.__ModuleLoader__.load({
 			tipAdd: "添加",
 			tipSend: "发送",
 			removeAnnotation: "移除注解",
-			sendFailed: "发送失败。"
+			sendFailed: "发送失败。",
+			sendInProgress: "正在发送上一条消息，请稍候再试。"
 		};
 		/** Locales registered with DSH's locale service. English is the fallback copy. */
 		const REGISTERED_LOCALES = [
@@ -1306,6 +1482,8 @@ window.__ModuleLoader__.load({
 				document.addEventListener("mouseup", this.onPointerUp, true);
 				document.addEventListener("keyup", this.onKeyUp, true);
 				document.addEventListener("selectionchange", this.onSelectionChange);
+				window.addEventListener("mouseup", this.onPointerUp, true);
+				window.addEventListener("blur", this.onWindowBlur);
 				return () => {
 					this.dispose();
 				};
@@ -1318,9 +1496,15 @@ window.__ModuleLoader__.load({
 				this.pointerSelecting = true;
 			};
 			onPointerUp = (event) => {
-				if (this.isOwnPlus(event)) return;
+				if (this.isOwnPlus(event)) {
+					this.pointerSelecting = false;
+					return;
+				}
 				this.pointerSelecting = false;
 				this.schedule();
+			};
+			onWindowBlur = () => {
+				this.pointerSelecting = false;
 			};
 			onKeyUp = (event) => {
 				if (event.shiftKey || event.key === "Shift" || event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") this.schedule();
@@ -1348,8 +1532,26 @@ window.__ModuleLoader__.load({
 				document.removeEventListener("mouseup", this.onPointerUp, true);
 				document.removeEventListener("keyup", this.onKeyUp, true);
 				document.removeEventListener("selectionchange", this.onSelectionChange);
+				window.removeEventListener("mouseup", this.onPointerUp, true);
+				window.removeEventListener("blur", this.onWindowBlur);
 				if (this.frame !== null) window.cancelAnimationFrame(this.frame);
 				this.frame = null;
+			}
+		};
+		//#endregion
+		//#region src/client/send-gate.ts
+		/** One in-flight prompt per Session across every annotation send entry point. */
+		var SessionSendGate = class {
+			active = /* @__PURE__ */ new Set();
+			/** Enter the send section, or return false when this Session already has a prompt in flight. */
+			tryEnter(sessionId) {
+				if (this.active.has(sessionId)) return false;
+				this.active.add(sessionId);
+				return true;
+			}
+			/** Release the send section once the Host accepts or rejects the prompt. */
+			leave(sessionId) {
+				this.active.delete(sessionId);
 			}
 		};
 		//#endregion
@@ -1502,6 +1704,22 @@ window.__ModuleLoader__.load({
   line-height: 20px;
 }
 .dsh-sa-editor__bar { display: flex; align-items: center; gap: 4px; padding: 2px 2px 0 0; }
+.dsh-sa-editor__error {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 10px;
+  right: 10px;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--dsw-alias-tooltip-bg, #2c2c2e);
+  color: var(--dsw-alias-state-error-primary, #f26a6a);
+  box-shadow: var(--dsw-elevation-soft, 0 4px 18px rgba(0, 0, 0, 0.18));
+  font-size: 12px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
 .dsh-sa-spacer { flex: 1; }
 .dsh-sa-icon-btn {
   flex: none;
@@ -1872,7 +2090,7 @@ window.__ModuleLoader__.load({
 			startFromPending() {
 				const pending = this.pending;
 				if (pending === null) return null;
-				this.clearOtherEditors(pending.sessionId);
+				for (const state of this.sessions.values()) this.commitEditing(state);
 				const state = this.ensure(pending.sessionId);
 				const annotation = {
 					id: `sa-${++this.seq}`,
@@ -1895,14 +2113,10 @@ window.__ModuleLoader__.load({
 			editAnnotation(sessionId, id) {
 				const state = this.sessions.get(sessionId);
 				if (state === void 0 || !state.annotations.some((item) => item.id === id)) return false;
-				this.clearOtherEditors(sessionId);
-				if (state.editingId !== null && state.editingId !== id) {
-					const current = state.annotations.find((item) => item.id === state.editingId);
-					if (current?.kind === "new") {
-						state.annotations.splice(state.annotations.indexOf(current), 1);
-						state.editingId = null;
-						this.renumber(state);
-					}
+				if (state.editingId === id) return true;
+				for (const candidate of this.sessions.values()) {
+					if (candidate === state && candidate.editingId === id) continue;
+					this.commitEditing(candidate);
 				}
 				state.editingId = id;
 				this.notify();
@@ -1914,6 +2128,7 @@ window.__ModuleLoader__.load({
 				const annotation = state?.annotations.find((item) => item.id === id);
 				if (state === void 0 || annotation === void 0 || annotation.kind !== "new") return false;
 				annotation.comment = cleanComment(comment);
+				delete annotation.draft;
 				annotation.kind = "saved";
 				state.editingId = null;
 				this.notify();
@@ -1925,7 +2140,30 @@ window.__ModuleLoader__.load({
 				const annotation = state?.annotations.find((item) => item.id === id && item.kind === "saved");
 				if (state === void 0 || annotation === void 0) return false;
 				annotation.comment = cleanComment(comment);
+				delete annotation.draft;
 				state.editingId = null;
+				this.notify();
+				return true;
+			}
+			/** Remember uncommitted editor text so switching/unmounting cannot silently lose it. */
+			setDraftComment(sessionId, id, comment) {
+				const state = this.sessions.get(sessionId);
+				if (state === void 0 || state.editingId !== id) return;
+				const annotation = state.annotations.find((item) => item.id === id);
+				if (annotation !== void 0) annotation.draft = comment;
+			}
+			/**
+			* Commit the editor text for sending but keep the editor mounted until Host acceptance.
+			* On failure the text remains saved and visible beside the error; on success removeAfterSend closes it.
+			*/
+			stageForSend(sessionId, id, comment) {
+				const state = this.sessions.get(sessionId);
+				const annotation = state?.annotations.find((item) => item.id === id);
+				if (state === void 0 || annotation === void 0) return false;
+				annotation.comment = cleanComment(comment);
+				delete annotation.draft;
+				annotation.kind = "saved";
+				state.editingId = id;
 				this.notify();
 				return true;
 			}
@@ -1933,11 +2171,13 @@ window.__ModuleLoader__.load({
 			cancelEditing(sessionId) {
 				const state = this.sessions.get(sessionId);
 				if (state === void 0 || state.editingId === null) return;
-				const index = state.annotations.findIndex((item) => item.id === state.editingId);
-				if (index !== -1 && state.annotations[index].kind === "new") {
+				const annotation = state.annotations.find((item) => item.id === state.editingId);
+				const index = annotation === void 0 ? -1 : state.annotations.indexOf(annotation);
+				if (index !== -1 && annotation.kind === "new") {
 					state.annotations.splice(index, 1);
 					this.renumber(state);
 				}
+				if (annotation !== void 0) delete annotation.draft;
 				state.editingId = null;
 				this.notify();
 			}
@@ -1977,16 +2217,16 @@ window.__ModuleLoader__.load({
 					item.num = index + 1;
 				});
 			}
-			clearOtherEditors(keepSessionId) {
-				for (const [sessionId, state] of this.sessions) {
-					if (sessionId === keepSessionId || state.editingId === null) continue;
-					const current = state.annotations.find((item) => item.id === state.editingId);
-					if (current?.kind === "new") {
-						state.annotations.splice(state.annotations.indexOf(current), 1);
-						this.renumber(state);
-					}
-					state.editingId = null;
+			/** Close the current editor as an outside click would: commit its draft and promote a new card. */
+			commitEditing(state) {
+				if (state.editingId === null) return;
+				const current = state.annotations.find((item) => item.id === state.editingId);
+				if (current !== void 0) {
+					if (current.draft !== void 0) current.comment = cleanComment(current.draft);
+					delete current.draft;
+					current.kind = "saved";
 				}
+				state.editingId = null;
 			}
 		};
 		//#endregion
@@ -2006,20 +2246,33 @@ window.__ModuleLoader__.load({
 		function apply(ctx) {
 			const store = new AnnotationStore();
 			const controller = new SelectionController(store);
+			const sendGate = new SessionSendGate();
 			let revealSeq = 0;
 			const sendText = async (sessionId, text) => {
 				const conversation = (ctx.get("sessions")?.scope?.(sessionId))?.get("conversation");
 				if (conversation === void 0 || typeof conversation.send !== "function") throw new Error("The Session conversation service is unavailable.");
-				await conversation.send(text);
+				if (!sendGate.tryEnter(sessionId)) throw new Error("A message from this Session is already being sent.");
+				try {
+					await conversation.send(text);
+				} finally {
+					sendGate.leave(sessionId);
+				}
 			};
 			const actions = {
-				startFromPending: () => store.startFromPending()?.id ?? null,
+				startFromPending: () => {
+					revealSeq += 1;
+					return store.startFromPending()?.id ?? null;
+				},
 				add: (sessionId, id, comment) => {
 					store.addAnnotation(sessionId, id, comment);
 				},
 				save: (sessionId, id, comment) => {
 					store.saveAnnotation(sessionId, id, comment);
 				},
+				setDraftComment: (sessionId, id, comment) => {
+					store.setDraftComment(sessionId, id, comment);
+				},
+				stageForSend: (sessionId, id, comment) => store.stageForSend(sessionId, id, comment),
 				cancel: (sessionId) => {
 					store.cancelEditing(sessionId);
 				},
@@ -2035,9 +2288,10 @@ window.__ModuleLoader__.load({
 						if (store.getAnnotation(sessionId, id) === void 0) return;
 						store.editAnnotation(sessionId, id);
 					};
-					revealAnnotation(annotation).then(open, open);
+					revealAnnotation(annotation, () => token === revealSeq).then(open, open);
 				},
 				openEditor: (sessionId, id) => {
+					revealSeq += 1;
 					store.editAnnotation(sessionId, id);
 				},
 				sendAll: async (sessionId) => {

@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { BadgeHoverCard } from './BadgeHoverCard.tsx'
-import { measureSourceMarker } from './dom.ts'
+import { activeComposerForSession, measureSourceMarker } from './dom.ts'
 import { FloatingEditor } from './FloatingEditor.tsx'
 import type { Translate } from './locales.ts'
 import { findScrollableAncestor } from './reveal.ts'
@@ -168,7 +168,10 @@ export function Overlay({ store, actions, t }: OverlayProps): ReactNode {
 
   const editors: ReactNode[] = []
   for (const annotation of store.getEditingAnnotations()) {
-    if (measureSourceMarker(annotation.range, annotation.source) === null) continue
+    // Keep editing usable after transcript DOM replacement, but only while this Session owns a
+    // visible composer. A hidden/inactive Session must not paint its editor over the active one.
+    if (measureSourceMarker(annotation.range, annotation.source) === null
+      && activeComposerForSession(annotation.sessionId) === null) continue
     editors.push(
       <FloatingEditor
         key={`editor-${annotation.id}`}

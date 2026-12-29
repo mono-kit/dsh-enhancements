@@ -4,7 +4,13 @@ All notable changes to `@monozx/dsh-selection-annotations` are documented in thi
 
 ## [Unreleased]
 
-- Nothing yet.
+- Fix composer sends with attachments (including an attachment-only message with an empty prompt): clicking the send arrow now runs the native annotated fallback instead of sending the attachment without its annotations.
+- Respect DSH's busy-Enter steering preference: when the native primary action advertises Steer, annotated prompts stay on the masked native submit path rather than always forcing `conversation.send`'s queue mode.
+- Keep focused composer routing scoped to the annotation's own Session, so saving an annotation in an embedded Side chat focuses that Side chat instead of the main conversation.
+- Protect all annotation send entry points with a per-Session in-flight gate: duplicate quick sends are rejected with feedback, a busy Enter no longer fails silently, and quick-send failures remain visible beside the mounted editor.
+- Strip renderer chrome from the selected quote: code-block language labels, Copy buttons and other excluded descendants no longer offer `+` or enter the serialized feedback.
+- Preserve uncommitted editor text across keyboard card switches and Session changes: switching commits the previous draft and promotes a provisional annotation instead of deleting it or orphaning extra `new` entries. Cancel/Esc still discards only the draft.
+- Keep saved cards editable when their live Range is gone by anchoring the editor above that Session's visible composer; also stop stale reveal scroll callbacks, reposition the shortcut popup on scroll/resize, and avoid splitting emoji surrogate pairs in excerpts.
 
 ## 0.1.0
 

@@ -19,6 +19,7 @@ export const en = {
   tipSend: 'Send',
   removeAnnotation: 'Remove annotation',
   sendFailed: 'Could not send.',
+  sendInProgress: 'A message is already being sent. Please try again when it finishes.',
 } as const
 
 export type LocaleKey = keyof typeof en
@@ -41,6 +42,7 @@ export const zh: Record<LocaleKey, string> = {
   tipSend: '发送',
   removeAnnotation: '移除注解',
   sendFailed: '发送失败。',
+  sendInProgress: '正在发送上一条消息，请稍候再试。',
 }
 
 /** Locales registered with DSH's locale service. English is the fallback copy. */

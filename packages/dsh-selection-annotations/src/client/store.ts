@@ -16,6 +16,8 @@ export interface Annotation {
   num: number
   readonly quote: string
   comment: string
+  /** Latest editor text before it is committed; kept out of the serialized comment until Save. */
+  draft?: string
   kind: AnnotationKind
   readonly range: Range
   readonly source: HTMLElement
@@ -133,7 +135,9 @@ export class AnnotationStore {
   startFromPending(): Annotation | null {
     const pending = this.pending
     if (pending === null) return null
-    this.clearOtherEditors(pending.sessionId)
+    // Keyboard/AT activation of + bypasses the outside-pointer auto-save. Commit the previous
+    // editor (including a provisional new annotation) so no hidden new item or typed edit is lost.
+    for (const state of this.sessions.values()) this.commitEditing(state)
     const state = this.ensure(pending.sessionId)
     const annotation: Annotation = {
       id: `sa-${++this.seq}`,
@@ -157,14 +161,10 @@ export class AnnotationStore {
   editAnnotation(sessionId: string, id: string): boolean {
     const state = this.sessions.get(sessionId)
     if (state === undefined || !state.annotations.some(item => item.id === id)) return false
-    this.clearOtherEditors(sessionId)
-    if (state.editingId !== null && state.editingId !== id) {
-      const current = state.annotations.find(item => item.id === state.editingId)
-      if (current?.kind === 'new') {
-        state.annotations.splice(state.annotations.indexOf(current), 1)
-        state.editingId = null
-        this.renumber(state)
-      }
+    if (state.editingId === id) return true
+    for (const candidate of this.sessions.values()) {
+      if (candidate === state && candidate.editingId === id) continue
+      this.commitEditing(candidate)
     }
     state.editingId = id
     this.notify()
@@ -177,6 +177,7 @@ export class AnnotationStore {
     const annotation = state?.annotations.find(item => item.id === id)
     if (state === undefined || annotation === undefined || annotation.kind !== 'new') return false
     annotation.comment = cleanComment(comment)
+    delete annotation.draft
     annotation.kind = 'saved'
     state.editingId = null
     this.notify()
@@ -189,7 +190,32 @@ export class AnnotationStore {
     const annotation = state?.annotations.find(item => item.id === id && item.kind === 'saved')
     if (state === undefined || annotation === undefined) return false
     annotation.comment = cleanComment(comment)
+    delete annotation.draft
     state.editingId = null
+    this.notify()
+    return true
+  }
+
+  /** Remember uncommitted editor text so switching/unmounting cannot silently lose it. */
+  setDraftComment(sessionId: string, id: string, comment: string): void {
+    const state = this.sessions.get(sessionId)
+    if (state === undefined || state.editingId !== id) return
+    const annotation = state.annotations.find(item => item.id === id)
+    if (annotation !== undefined) annotation.draft = comment
+  }
+
+  /**
+   * Commit the editor text for sending but keep the editor mounted until Host acceptance.
+   * On failure the text remains saved and visible beside the error; on success removeAfterSend closes it.
+   */
+  stageForSend(sessionId: string, id: string, comment: string): boolean {
+    const state = this.sessions.get(sessionId)
+    const annotation = state?.annotations.find(item => item.id === id)
+    if (state === undefined || annotation === undefined) return false
+    annotation.comment = cleanComment(comment)
+    delete annotation.draft
+    annotation.kind = 'saved'
+    state.editingId = id
     this.notify()
     return true
   }
@@ -198,11 +224,13 @@ export class AnnotationStore {
   cancelEditing(sessionId: string): void {
     const state = this.sessions.get(sessionId)
     if (state === undefined || state.editingId === null) return
-    const index = state.annotations.findIndex(item => item.id === state.editingId)
-    if (index !== -1 && state.annotations[index]!.kind === 'new') {
+    const annotation = state.annotations.find(item => item.id === state.editingId)
+    const index = annotation === undefined ? -1 : state.annotations.indexOf(annotation)
+    if (index !== -1 && annotation!.kind === 'new') {
       state.annotations.splice(index, 1)
       this.renumber(state)
     }
+    if (annotation !== undefined) delete annotation.draft
     state.editingId = null
     this.notify()
   }
@@ -247,15 +275,15 @@ export class AnnotationStore {
     state.annotations.forEach((item, index) => { item.num = index + 1 })
   }
 
-  private clearOtherEditors(keepSessionId: string): void {
-    for (const [sessionId, state] of this.sessions) {
-      if (sessionId === keepSessionId || state.editingId === null) continue
-      const current = state.annotations.find(item => item.id === state.editingId)
-      if (current?.kind === 'new') {
-        state.annotations.splice(state.annotations.indexOf(current), 1)
-        this.renumber(state)
-      }
-      state.editingId = null
+  /** Close the current editor as an outside click would: commit its draft and promote a new card. */
+  private commitEditing(state: SessionState): void {
+    if (state.editingId === null) return
+    const current = state.annotations.find(item => item.id === state.editingId)
+    if (current !== undefined) {
+      if (current.draft !== undefined) current.comment = cleanComment(current.draft)
+      delete current.draft
+      current.kind = 'saved'
     }
+    state.editingId = null
   }
 }

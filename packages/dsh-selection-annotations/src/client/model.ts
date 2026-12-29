@@ -106,5 +106,12 @@ export function composeComposerMessage(draft: string, annotations: readonly Anno
 /** A short one-line preview of selected text for cards and editor headers. */
 export function excerpt(text: string, max: number): string {
   const flat = text.replace(/\s+/gu, ' ').trim()
-  return flat.length > max ? `${flat.slice(0, max).trimEnd()}…` : flat
+  let units = 0
+  let characters = 0
+  for (const character of flat) {
+    if (characters === max) return `${flat.slice(0, units).trimEnd()}…`
+    units += character.length
+    characters += 1
+  }
+  return flat
 }
