@@ -126,8 +126,9 @@ window.__ModuleLoader__.load({
 			const occurrences = useInputSafe((state) => state.occurrences);
 			const attachments = useInputSafe((state) => state.attachmentIds?.length ?? 0);
 			(0, react.useSyncExternalStore)(store.subscribe, store.getVersion, store.getVersion);
-			const saved = store.getSaved(sessionId);
-			const hasAny = saved.length > 0;
+			const editing = store.getEditing(sessionId);
+			const displayed = [...store.getAnnotations(sessionId)].filter((annotation) => annotation.kind === "saved" || annotation.id === editing?.id).sort((a, b) => a.num - b.num);
+			const hasAny = displayed.length > 0;
 			const [error, setError] = (0, react.useState)(null);
 			const rootRef = (0, react.useRef)(null);
 			const pendingRef = (0, react.useRef)(null);
@@ -256,6 +257,20 @@ window.__ModuleLoader__.load({
 			};
 			const submitRef = (0, react.useRef)(submitWithAnnotations);
 			submitRef.current = submitWithAnnotations;
+			const sendAnnotationsOnly = () => {
+				if (store.getSaved(sessionId).length === 0) return false;
+				if (sendingRef.current) return true;
+				sendingRef.current = true;
+				setError(null);
+				actions.sendAll(sessionId).catch((caught) => {
+					setError(`${t("sendFailed")} ${caught instanceof Error ? caught.message : String(caught)}`);
+				}).finally(() => {
+					sendingRef.current = false;
+				});
+				return true;
+			};
+			const sendOnlyRef = (0, react.useRef)(sendAnnotationsOnly);
+			sendOnlyRef.current = sendAnnotationsOnly;
 			(0, react.useEffect)(() => {
 				if (inputActions === void 0) return;
 				const onKeyDown = (event) => {
@@ -268,6 +283,13 @@ window.__ModuleLoader__.load({
 					if (!(card instanceof HTMLElement) || !card.contains(target) || target.closest(".dsh-sa-tray") !== null) return;
 					if (target.closest("[data-composer-input=\"true\"]") === null) return;
 					if (card.querySelector("[data-composer-quote]") !== null || hasOpenPopupMenu()) return;
+					if (event.ctrlKey || event.metaKey) {
+						if (sendOnlyRef.current()) {
+							event.preventDefault();
+							event.stopImmediatePropagation();
+						}
+						return;
+					}
 					if (liveRef.current.attachments === 0) {
 						if (submitRef.current()) {
 							event.preventDefault();
@@ -344,7 +366,7 @@ window.__ModuleLoader__.load({
 				"aria-label": t("annotations"),
 				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-sa-tray__list",
-					children: saved.map((annotation) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					children: displayed.map((annotation) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: "dsh-sa-pill",
 						"data-dsh-sa-card": annotation.id,
 						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
@@ -550,6 +572,20 @@ window.__ModuleLoader__.load({
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M8 13V3.4M3.9 7.3 8 3.2l4.1 4.1" })
 			});
 		}
+		function TrashGlyph() {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
+				viewBox: "0 0 16 16",
+				width: "15",
+				height: "15",
+				fill: "none",
+				stroke: "currentColor",
+				strokeWidth: "1.4",
+				strokeLinecap: "round",
+				strokeLinejoin: "round",
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M2.8 4.4h10.4M6.2 4.4V2.9h3.6v1.5M4.1 4.4l.6 8.3c.1.4.4.6.8.6h5c.4 0 .7-.2.8-.6l.6-8.3M6.7 6.9v3.9M9.3 6.9v3.9" })
+			});
+		}
 		function isMacPlatform() {
 			return typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/u.test(navigator.platform);
 		}
@@ -573,6 +609,7 @@ window.__ModuleLoader__.load({
 			const sendRef = (0, react.useRef)(null);
 			const tipRef = (0, react.useRef)(null);
 			const isNew = annotation.kind === "new";
+			const isSavedEdit = !isNew;
 			const liveRef = (0, react.useRef)({
 				comment,
 				busy
@@ -611,8 +648,8 @@ window.__ModuleLoader__.load({
 				const input = inputRef.current;
 				if (input === null) return;
 				input.style.height = "auto";
-				input.style.height = `${Math.min(Math.max(input.scrollHeight, 26), 96)}px`;
-			}, [comment]);
+				input.style.height = `${Math.min(Math.max(input.scrollHeight, isSavedEdit ? 38 : 26), isSavedEdit ? 120 : 96)}px`;
+			}, [comment, isSavedEdit]);
 			(0, react.useLayoutEffect)(() => {
 				position();
 			});
@@ -664,8 +701,7 @@ window.__ModuleLoader__.load({
 					if (target instanceof Element && target.closest(`[data-dsh-sa-number="${CSS.escape(annotation.id)}"]`) !== null) return;
 					if (liveRef.current.busy) return;
 					const value = liveRef.current.comment;
-					if (annotation.kind === "new") if (value.trim() === "") actions.cancel(sessionId);
-					else actions.add(sessionId, annotation.id, value);
+					if (annotation.kind === "new") actions.add(sessionId, annotation.id, value);
 					else actions.save(sessionId, annotation.id, value);
 				};
 				document.addEventListener("pointerdown", onPointerDown, true);
@@ -733,14 +769,15 @@ window.__ModuleLoader__.load({
 				} else if (event.key === "Escape") {
 					event.preventDefault();
 					event.stopPropagation();
-					if (!busy) actions.cancel(sessionId);
+					if (!busy) if (annotation.kind === "new") actions.add(sessionId, annotation.id, annotation.comment);
+					else actions.cancel(sessionId);
 				}
 			};
 			const modifier = isMacPlatform() ? "⌘" : "Ctrl ";
 			const tipId = `dsh-sa-tip-${annotation.id}`;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
 				ref: rootRef,
-				className: "dsh-sa-editor dsh-sa-float",
+				className: `dsh-sa-editor dsh-sa-float${isSavedEdit ? " dsh-sa-float--edit" : ""}`,
 				"data-dsh-sa-float": "true",
 				"aria-label": `${t("annotation")} ${annotation.num}`,
 				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("textarea", {
@@ -756,7 +793,39 @@ window.__ModuleLoader__.load({
 						setComment(event.target.value);
 					},
 					onKeyDown
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				}), isSavedEdit ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-sa-editor__bar",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "dsh-sa-icon-btn dsh-sa-icon-btn--danger",
+							"aria-label": t("deleteAnnotation"),
+							title: t("deleteAnnotation"),
+							disabled: busy,
+							onClick: () => {
+								actions.remove(sessionId, annotation.id);
+							},
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TrashGlyph, {})
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { className: "dsh-sa-spacer" }),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "dsh-sa-btn dsh-sa-btn--quiet",
+							disabled: busy,
+							onClick: () => {
+								actions.cancel(sessionId);
+							},
+							children: t("cancel")
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "dsh-sa-btn dsh-sa-btn--primary",
+							disabled: busy,
+							onClick: commitAndFocusComposer,
+							children: t("save")
+						})
+					]
+				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-sa-editor__send-wrap",
 					onMouseEnter: () => {
 						setTipOpen(true);
@@ -774,7 +843,7 @@ window.__ModuleLoader__.load({
 						ref: sendRef,
 						type: "button",
 						className: "dsh-sa-send",
-						"aria-label": isNew ? t("addAnnotation") : t("saveAnnotation"),
+						"aria-label": t("addAnnotation"),
 						"aria-describedby": tipOpen ? tipId : void 0,
 						disabled: busy,
 						onClick: commitAndFocusComposer,
@@ -1160,6 +1229,8 @@ window.__ModuleLoader__.load({
 			commentLabel: "Comment",
 			placeholder: "Add an optional comment…",
 			save: "Save",
+			cancel: "Cancel",
+			deleteAnnotation: "Delete annotation",
 			addAnnotation: "Add annotation",
 			saveAnnotation: "Save annotation",
 			annotations: "Annotations",
@@ -1176,6 +1247,8 @@ window.__ModuleLoader__.load({
 			commentLabel: "评论",
 			placeholder: "加一条评论（可不填）…",
 			save: "保存",
+			cancel: "取消",
+			deleteAnnotation: "删除注解",
 			addAnnotation: "添加注解",
 			saveAnnotation: "保存注解",
 			annotations: "注解",
@@ -1414,6 +1487,65 @@ window.__ModuleLoader__.load({
   pointer-events: auto;
   box-sizing: border-box;
 }
+.dsh-sa-editor.dsh-sa-float--edit {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: min(430px, calc(100vw - 24px));
+  padding: 10px 10px 8px 16px;
+  border-radius: 20px;
+}
+.dsh-sa-float--edit .dsh-sa-editor__input {
+  width: 100%;
+  padding: 6px 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.dsh-sa-editor__bar { display: flex; align-items: center; gap: 4px; padding: 2px 2px 0 0; }
+.dsh-sa-spacer { flex: 1; }
+.dsh-sa-icon-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #969ca6);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.dsh-sa-icon-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.12)); color: var(--dsw-alias-label-primary, #f9fafb); }
+.dsh-sa-icon-btn--danger:hover { background: var(--dsw-alias-interactive-bg-hover-danger, rgba(242, 90, 90, 0.14)); color: var(--dsw-alias-state-error-primary, #f26a6a); }
+.dsh-sa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.dsh-sa-btn--quiet { background: transparent; color: var(--dsw-alias-label-secondary, #b9bec7); }
+.dsh-sa-btn--quiet:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.12)); color: var(--dsw-alias-label-primary, #f9fafb); }
+.dsh-sa-btn--primary {
+  background: var(--dsw-alias-button-primary-fill, #f9fafb);
+  color: var(--dsw-alias-label-primary-foreground, #151517);
+  font-weight: 600;
+}
+.dsh-sa-btn--primary:hover { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-button-primary-fill, #ffffff)); }
+.dsh-sa-btn:disabled, .dsh-sa-icon-btn:disabled { opacity: 0.5; cursor: default; }
 .dsh-sa-editor__input {
   flex: 1;
   min-width: 0;
@@ -1642,13 +1774,14 @@ window.__ModuleLoader__.load({
   -webkit-text-fill-color: transparent !important;
   caret-color: transparent !important;
 }
-.dsh-sa-plus:focus-visible, .dsh-sa-pill__main:focus-visible, .dsh-sa-pill__remove:focus-visible {
+.dsh-sa-plus:focus-visible, .dsh-sa-pill__main:focus-visible, .dsh-sa-pill__remove:focus-visible,
+.dsh-sa-btn:focus-visible, .dsh-sa-icon-btn:focus-visible {
   outline: 2px solid var(--dsw-alias-border-selected, #7aaaff);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-sa-plus { animation: none; }
-  .dsh-sa-plus, .dsh-sa-send, .dsh-sa-pill__remove { transition: none; }
+  .dsh-sa-plus, .dsh-sa-send, .dsh-sa-pill__remove, .dsh-sa-btn, .dsh-sa-icon-btn { transition: none; }
 }
 `;
 		//#endregion

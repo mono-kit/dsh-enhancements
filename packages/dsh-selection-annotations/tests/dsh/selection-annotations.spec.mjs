@@ -57,6 +57,32 @@ async function pickSourceText(page) {
   })
 }
 
+async function selectUserMessageText(page) {
+  return page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-chat-flow-kind="user"] [data-text-interaction-source]')]
+      .find(element => {
+        const rect = element.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && (element.textContent ?? '').trim().length >= 8
+      })
+    if (source === undefined) return null
+    const walker = document.createTreeWalker(source, NodeFilter.SHOW_TEXT)
+    let node
+    while ((node = walker.nextNode()) !== null) {
+      const text = node.textContent ?? ''
+      const start = text.search(/\S/u)
+      if (start === -1 || text.trim().length < 8) continue
+      const range = document.createRange()
+      range.setStart(node, start)
+      range.setEnd(node, Math.min(text.length, start + Math.min(20, text.trim().length)))
+      const selection = window.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      return { quote: selection.toString() }
+    }
+    return null
+  })
+}
+
 async function selectForNewAnnotation(page) {
   const picked = await pickSourceText(page)
   assert.ok(picked !== null && picked.quote.length >= 2, 'a settled assistant text source was selectable')
@@ -137,6 +163,14 @@ export default {
     await page.waitForTimeout(400)
     assert.equal((await userTexts(page)).length, 1, 'one prompt was sent before annotating')
 
+    // The + entry is only for assistant/model replies, never for the user's own messages.
+    const userSelection = await selectUserMessageText(page)
+    assert.ok(userSelection !== null && userSelection.quote.length >= 2, 'the user message was selectable')
+    await page.waitForTimeout(400)
+    assert.equal(await page.locator('.dsh-sa-plus').count(), 0, 'selecting text in a user reply must not offer the annotation +')
+    assert.equal(await page.locator('.dsh-sa-number').count(), 0)
+    note('Selecting text in a user message never shows the annotation +; only settled assistant replies are annotatable.')
+
     // Keep a draft in the composer; selecting and annotating must not change it.
     await composer.fill('Draft stays here')
     const picked = await selectForNewAnnotation(page)
@@ -192,7 +226,12 @@ export default {
     assert.equal(placement.inComposerCard, false, 'a new comment is not edited inside the composer')
     assert.equal(placement.inOverlay, true, 'the comment pill lives in the transcript overlay')
     assert.equal(placement.editorButtons, 1, 'the comment pill has exactly one arrow button, not Add/Send buttons')
-    assert.equal(placement.trayCount, 0, 'no saved card appears in the composer before the comment is added')
+    assert.equal(placement.trayCount, 1, 'the annotation block is generated in the composer immediately when + is pressed')
+    await page.locator('[data-dsh-sa-card]').first().waitFor({ state: 'visible', timeout: 5000 })
+    const initialGeneratedCard = await page.locator('[data-dsh-sa-card]').first().innerText()
+    const initialQuoteNeedle = picked.quote.replace(/\s+/gu, ' ').trim().slice(0, 6)
+    assert.ok(initialGeneratedCard.includes(initialQuoteNeedle),
+      `the immediate composer block already quotes the selection with no comment typed: ${JSON.stringify({ initialGeneratedCard, initialQuoteNeedle })}`)
     assert.equal(placement.highlightMarks, 0, 'no blue highlight layer is drawn over the selected text')
     await screenshot('02-floating-comment-pill', 'Clicking + floats a pill above the selection with one circular arrow; the number sits at the selection end')
 
@@ -330,15 +369,31 @@ export default {
     const reopened = await page.locator('.dsh-sa-float').boundingBox()
     assert.ok(reopened !== null && reopened.y + reopened.height <= pickedTwo.top + 2,
       `clicking a saved card reopens the comment pill above its selection: ${JSON.stringify({ reopened, pickedTwo })}`)
-    assert.equal(await page.locator('.dsh-sa-float button').count(), 1, 'editing a saved card still has only the arrow button')
-    await page.locator('.dsh-sa-float .dsh-sa-send').hover()
-    await waitForTooltip(page, 'visible')
-    const savedTip = (await page.locator('.dsh-sa-tip[role="tooltip"]').innerText()).replace(/\s+/gu, ' ').trim()
-    assert.match(savedTip, /(Save|保存)/u)
-    assert.match(savedTip, /(Send|发送)/u)
-    await screenshot('08-saved-card-hover-help', 'Editing a saved card reopens the floating pill; its arrow hover help offers Save (Enter) and Send (Cmd/Ctrl+Enter)')
-    await page.mouse.move(8, 8)
-    await waitForTooltip(page, 'hidden')
+    assert.equal(await page.locator('.dsh-sa-float--edit').count(), 1, 'reopening a generated annotation uses the second-time edit card layout')
+    assert.equal(await page.locator('.dsh-sa-float button').count(), 3, 'the saved-annotation edit card offers delete, cancel and save controls')
+    assert.equal(await page.locator('.dsh-sa-float .dsh-sa-icon-btn--danger').count(), 1)
+    assert.match(await page.locator('.dsh-sa-float .dsh-sa-btn--quiet').innerText(), /^(Cancel|取消)$/u)
+    assert.match(await page.locator('.dsh-sa-float .dsh-sa-btn--primary').innerText(), /^(Save|保存)$/u)
+    await screenshot('08-saved-card-edit-controls', 'Clicking a generated annotation block opens the second-time edit card with delete, Cancel and Save controls')
+    // Save closes the edit card without changing the comment.
+    await page.locator('.dsh-sa-float .dsh-sa-btn--primary').click()
+    await page.locator('.dsh-sa-float').waitFor({ state: 'detached', timeout: 5000 })
+    assert.match(await page.locator('[data-dsh-sa-card]').first().innerText(), /annotation two/u)
+    // Reopen, modify the comment, then Cancel: edits are discarded and the saved card stays.
+    await page.locator('[data-dsh-sa-card] .dsh-sa-pill__main').first().click()
+    await savedEditor.waitFor({ state: 'visible', timeout: 5000 })
+    assert.equal(await savedEditor.inputValue(), 'annotation two')
+    await savedEditor.fill('annotation two changed')
+    await page.locator('.dsh-sa-float .dsh-sa-btn--quiet').click()
+    await page.locator('.dsh-sa-float').waitFor({ state: 'detached', timeout: 5000 })
+    const afterCancel = await page.locator('[data-dsh-sa-card]').first().innerText()
+    assert.match(afterCancel, /annotation two/u)
+    assert.ok(!afterCancel.includes('annotation two changed'), 'Cancel discards uncommitted comment edits')
+    // Reopen again for the accelerated quick-send test.
+    await page.locator('[data-dsh-sa-card] .dsh-sa-pill__main').first().click()
+    await savedEditor.waitFor({ state: 'visible', timeout: 5000 })
+    assert.equal(await savedEditor.inputValue(), 'annotation two')
+    note('Reopening an already-generated annotation shows the second-time edit card with delete, Cancel and Save; Save closes, Cancel discards comment edits and keeps the saved block.')
 
     const beforeQuickSend = (await userTexts(page)).length
     const modifier = await page.evaluate(() => /Mac|iPod|iPhone|iPad/u.test(navigator.platform) ? 'Meta' : 'Control')
@@ -352,7 +407,7 @@ export default {
     }, beforeQuickSend, { timeout: 20000 })
     const quickMessage = (await userTexts(page)).at(-1)
     assert.ok(quickMessage.includes('annotation two') && quickMessage.includes('annotation three'), quickMessage)
-    assert.ok(!quickMessage.includes('Second draft stays'), 'Cmd/Ctrl+Enter on the arrow sends only the annotations')
+    assert.ok(!quickMessage.includes('Second draft stays'), 'Cmd/Ctrl+Enter on the saved edit card sends only the annotations')
     assert.equal((await composer.textContent())?.trim(), 'Second draft stays', 'quick-sending annotations does not touch the draft')
     assertNoJsonFlash(await composerSamples(page), 'quick send from the arrow')
     assert.equal(await page.locator('.dsh-sa-number').count(), 0)
@@ -365,7 +420,7 @@ export default {
     assert.match(quickSent.text, /annotation two/u)
     assert.match(quickSent.text, /annotation three/u)
     await screenshot('09-quick-send-draft-intact', 'Cmd/Ctrl+Enter on the arrow sends the saved annotations immediately; the composer draft remains')
-    note('Clicking the arrow adds/saves only; Cmd/Ctrl+Enter on it sends all saved annotations immediately through the Session conversation scope while the composer draft stays intact.')
+    note('Clicking the arrow on a new annotation saves it; Cmd/Ctrl+Enter on the saved edit card sends all saved annotations immediately through the Session conversation scope while the composer draft stays intact.')
 
     // Native composer Enter also carries a later annotation with the typed draft.
     await page.waitForTimeout(1000)
@@ -427,6 +482,12 @@ export default {
     const pickedSix = await selectForNewAnnotation(page)
     await page.locator('.dsh-sa-plus').click()
     await page.locator('.dsh-sa-float .dsh-sa-editor__input').waitFor({ state: 'visible', timeout: 8000 })
+    await page.locator('[data-dsh-sa-card]').first().waitFor({ state: 'visible', timeout: 5000 })
+    assert.equal(await page.locator('[data-dsh-sa-card]').count(), 1, 'pressing + immediately generates the annotation block in the composer')
+    const quoteNeedle = pickedSix.quote.replace(/\s+/gu, ' ').trim().slice(0, 6)
+    const emptyCommentCard = await page.locator('[data-dsh-sa-card]').first().innerText()
+    assert.ok(emptyCommentCard.includes(quoteNeedle), `the generated block quotes the selected text before any comment is written: ${JSON.stringify({ emptyCommentCard, quoteNeedle })}`)
+    note('Pressing + immediately generates the annotation block (quoted text) in the composer even before an optional comment is written.')
     await page.locator('.dsh-sa-float .dsh-sa-editor__input').fill('annotation six')
     // Clicking outside commits a freshly written comment and hides the pill.
     await page.mouse.click(720, 520)
@@ -445,7 +506,6 @@ export default {
     }, undefined, { timeout: 3000 })
     const hoverContent = await page.locator('.dsh-sa-hovercard').innerText()
     assert.match(hoverContent, /annotation six/u, 'badge hover preview shows the comment')
-    const quoteNeedle = pickedSix.quote.replace(/\s+/gu, ' ').trim().slice(0, 6)
     assert.ok(hoverContent.includes(quoteNeedle), `badge hover preview shows the quoted text: ${JSON.stringify({ hoverContent, quoteNeedle })}`)
     await screenshot('12-badge-hover-content', 'Hovering the numbered badge shows a content popup with the quote and comment')
     await page.mouse.move(8, 8)
@@ -475,16 +535,22 @@ export default {
     assert.equal(await page.locator('[data-dsh-sa-card]').count(), 1, 'clicking outside a saved-card editor closes it and keeps the card')
     note('Clicking a numbered badge opens its floating editor immediately; clicking elsewhere hides the editor.')
 
-    // An empty new annotation is discarded when clicking outside.
+    // A newly selected annotation becomes a composer block immediately, even without a comment;
+    // clicking outside keeps that block and only closes the optional comment editor.
     await page.waitForTimeout(300)
     await selectForNewAnnotation(page)
     await page.locator('.dsh-sa-plus').click()
     await page.locator('.dsh-sa-float .dsh-sa-editor__input').waitFor({ state: 'visible', timeout: 8000 })
     assert.equal(await page.locator('.dsh-sa-number').count(), 2, 'the provisional new annotation has a badge while editing')
+    await page.waitForFunction(() => document.querySelectorAll('[data-dsh-sa-card]').length === 2, undefined, { timeout: 5000 })
     await page.mouse.click(720, 520)
     await page.locator('.dsh-sa-float').waitFor({ state: 'detached', timeout: 5000 })
-    assert.equal(await page.locator('.dsh-sa-number').count(), 1, 'clicking outside discards an empty new annotation')
-    assert.equal(await page.locator('[data-dsh-sa-card]').count(), 1)
+    assert.equal(await page.locator('.dsh-sa-number').count(), 2, 'clicking outside keeps the empty-comment annotation block and badge')
+    assert.equal(await page.locator('[data-dsh-sa-card]').count(), 2)
+    note('Even with no comment typed, selecting text with + generates a composer annotation block; clicking outside keeps it and only hides the editor.')
+    await page.locator('[data-dsh-sa-card] .dsh-sa-pill__remove').last().click()
+    await page.waitForFunction(() => document.querySelectorAll('[data-dsh-sa-card]').length === 1
+      && document.querySelectorAll('.dsh-sa-number').length === 1, undefined, { timeout: 5000 })
 
     // The badge is attached to the scroller's own content layer, so scrolling moves it natively
     // (already aligned in the same task, before any JavaScript animation frame can run).
@@ -602,5 +668,47 @@ export default {
       `the settled pill is horizontally near the revealed selection: ${JSON.stringify(settled)}`)
     await screenshot('11-reveal-before-edit', 'Clicking a saved card scrolls to its badge first, then opens the floating pill above that selection')
     note('Clicking a saved card first scrolls the transcript to its numbered badge, then opens the floating comment pill above the revealed selection.')
+
+    // The trash button on the second-time edit card deletes the annotation and its badge.
+    await page.locator('.dsh-sa-float .dsh-sa-icon-btn--danger').click()
+    await page.locator('.dsh-sa-float').waitFor({ state: 'detached', timeout: 5000 })
+    await page.locator('.dsh-sa-tray').waitFor({ state: 'detached', timeout: 5000 })
+    assert.equal(await page.locator('.dsh-sa-number').count(), 0, 'Delete removes both the composer block and its transcript badge')
+    note('The second-time edit card\'s trash button deletes the annotation block and its badge.')
+
+    // Cmd/Ctrl+Enter in the composer sends only the staged annotations; the typed prompt stays.
+    await page.waitForTimeout(400)
+    await composer.fill('Keep this draft')
+    await selectForNewAnnotation(page)
+    await page.locator('.dsh-sa-plus').click()
+    await page.locator('.dsh-sa-float .dsh-sa-editor__input').waitFor({ state: 'visible', timeout: 8000 })
+    await page.locator('.dsh-sa-float .dsh-sa-editor__input').fill('annotation seven')
+    await page.keyboard.press('Enter')
+    await page.locator('.dsh-sa-float').waitFor({ state: 'detached', timeout: 5000 })
+    await page.locator('[data-dsh-sa-card]').first().waitFor({ state: 'visible', timeout: 5000 })
+    const beforeAccelerated = (await userTexts(page)).length
+    await watchComposer(page)
+    await composer.click()
+    await page.keyboard.press(`${modifier}+Enter`)
+    await page.waitForFunction((count) => {
+      const users = [...document.querySelectorAll('[data-chat-flow-kind="user"]')]
+      return document.querySelector('.dsh-sa-tray') === null && users.length === count + 1
+        && (users.at(-1).textContent ?? '').includes('annotation seven')
+    }, beforeAccelerated, { timeout: 20000 })
+    const acceleratedMessage = (await userTexts(page)).at(-1)
+    assert.match(acceleratedMessage, /annotation seven/u)
+    assert.ok(!acceleratedMessage.includes('Keep this draft'), 'Cmd/Ctrl+Enter sends annotations only, never the composer draft')
+    assert.equal((await composer.textContent())?.trim(), 'Keep this draft', 'Cmd/Ctrl+Enter leaves the composer draft untouched')
+    assertNoJsonFlash(await composerSamples(page), 'Cmd/Ctrl+Enter in the composer')
+    const acceleratedSent = await page.evaluate(() => {
+      const nodes = [...document.querySelectorAll('[data-dsh-sa-sent]')]
+      const last = nodes.at(-1)
+      return { cards: last?.querySelectorAll('[data-dsh-sa-sent-card]').length ?? 0, text: last?.textContent ?? '' }
+    })
+    assert.equal(acceleratedSent.cards, 1)
+    assert.match(acceleratedSent.text, /annotation seven/u)
+    assert.equal(await page.locator('.dsh-sa-number').count(), 0)
+    await screenshot('12-composer-cmd-enter-annotations-only', 'Cmd/Ctrl+Enter in the composer sends only annotation seven and leaves Keep this draft untouched')
+    note('Cmd/Ctrl+Enter in the composer sends only the staged annotation(s); the typed composer draft is neither sent nor cleared.')
   },
 }

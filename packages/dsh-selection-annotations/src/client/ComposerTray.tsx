@@ -69,8 +69,13 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
   const attachments = useInputSafe(state => state.attachmentIds?.length ?? 0)
 
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion)
-  const saved = store.getSaved(sessionId)
-  const hasAny = saved.length > 0
+  const editing = store.getEditing(sessionId)
+  // A freshly selected annotation is generated in the composer immediately, even before the
+  // optional comment is written, so include the annotation currently being edited in the tray.
+  const displayed = [...store.getAnnotations(sessionId)]
+    .filter(annotation => annotation.kind === 'saved' || annotation.id === editing?.id)
+    .sort((a, b) => a.num - b.num)
+  const hasAny = displayed.length > 0
   const [error, setError] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const pendingRef = useRef<PendingComposerSend | null>(null)
@@ -203,6 +208,24 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
   const submitRef = useRef(submitWithAnnotations)
   submitRef.current = submitWithAnnotations
 
+  // Cmd/Ctrl+Enter in the composer is annotation-only: send the staged annotations through the
+  // conversation scope and leave the typed prompt, attachments and draft completely untouched.
+  const sendAnnotationsOnly = (): boolean => {
+    const ready = store.getSaved(sessionId)
+    if (ready.length === 0) return false
+    if (sendingRef.current) return true
+    sendingRef.current = true
+    setError(null)
+    void actions.sendAll(sessionId).catch((caught: unknown) => {
+      setError(`${t('sendFailed')} ${caught instanceof Error ? caught.message : String(caught)}`)
+    }).finally(() => {
+      sendingRef.current = false
+    })
+    return true
+  }
+  const sendOnlyRef = useRef(sendAnnotationsOnly)
+  sendOnlyRef.current = sendAnnotationsOnly
+
   // Native composer submit carries annotations by adding them to the plain-text draft at the last moment.
   useEffect(() => {
     if (inputActions === undefined) return
@@ -216,6 +239,13 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
       if (!(card instanceof HTMLElement) || !card.contains(target) || target.closest('.dsh-sa-tray') !== null) return
       if (target.closest('[data-composer-input="true"]') === null) return
       if (card.querySelector('[data-composer-quote]') !== null || hasOpenPopupMenu()) return
+      if (event.ctrlKey || event.metaKey) {
+        if (sendOnlyRef.current()) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+        }
+        return
+      }
       if (liveRef.current.attachments === 0) {
         if (submitRef.current()) {
           event.preventDefault()
@@ -292,7 +322,7 @@ export function ComposerTray({ sessionId, store, actions, t, inputActions, useIn
   return (
     <div ref={rootRef} className="dsh-sa-tray" data-dsh-sa-tray="" aria-label={t('annotations')}>
       <div className="dsh-sa-tray__list">
-        {saved.map(annotation => (
+        {displayed.map(annotation => (
           <div key={annotation.id} className="dsh-sa-pill" data-dsh-sa-card={annotation.id}>
             <button
               type="button"

@@ -23,6 +23,14 @@ function ArrowGlyph(): ReactNode {
   )
 }
 
+function TrashGlyph(): ReactNode {
+  return (
+    <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.8 4.4h10.4M6.2 4.4V2.9h3.6v1.5M4.1 4.4l.6 8.3c.1.4.4.6.8.6h5c.4 0 .7-.2.8-.6l.6-8.3M6.7 6.9v3.9M9.3 6.9v3.9" />
+    </svg>
+  )
+}
+
 function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/u.test(navigator.platform)
 }
@@ -48,6 +56,7 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
   const sendRef = useRef<HTMLButtonElement | null>(null)
   const tipRef = useRef<HTMLDivElement | null>(null)
   const isNew = annotation.kind === 'new'
+  const isSavedEdit = !isNew
   const liveRef = useRef({ comment, busy })
   liveRef.current = { comment, busy }
 
@@ -83,8 +92,8 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
     const input = inputRef.current
     if (input === null) return
     input.style.height = 'auto'
-    input.style.height = `${Math.min(Math.max(input.scrollHeight, 26), 96)}px`
-  }, [comment])
+    input.style.height = `${Math.min(Math.max(input.scrollHeight, isSavedEdit ? 38 : 26), isSavedEdit ? 120 : 96)}px`
+  }, [comment, isSavedEdit])
 
   // Runs after the auto-grow effect above, so the popup measures its final height.
   useLayoutEffect(() => { position() })
@@ -142,8 +151,9 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
       if (liveRef.current.busy) return
       const value = liveRef.current.comment
       if (annotation.kind === 'new') {
-        if (value.trim() === '') actions.cancel(sessionId)
-        else actions.add(sessionId, annotation.id, value)
+        // The block was generated in the composer as soon as + was pressed; clicking elsewhere
+        // just saves the optional comment (even when empty) and closes the editor.
+        actions.add(sessionId, annotation.id, value)
       } else {
         actions.save(sessionId, annotation.id, value)
       }
@@ -206,7 +216,11 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
     } else if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      if (!busy) actions.cancel(sessionId)
+      if (!busy) {
+        // Esc discards uncommitted comment text but keeps the already-generated annotation block.
+        if (annotation.kind === 'new') actions.add(sessionId, annotation.id, annotation.comment)
+        else actions.cancel(sessionId)
+      }
     }
   }
 
@@ -217,7 +231,7 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
     <>
       <section
         ref={rootRef}
-        className="dsh-sa-editor dsh-sa-float"
+        className={`dsh-sa-editor dsh-sa-float${isSavedEdit ? ' dsh-sa-float--edit' : ''}`}
         data-dsh-sa-float="true"
         aria-label={`${t('annotation')} ${annotation.num}`}
       >
@@ -233,25 +247,57 @@ export function FloatingEditor({ annotation, sessionId, actions, t }: FloatingEd
           onChange={(event) => { setComment(event.target.value) }}
           onKeyDown={onKeyDown}
         />
-        <div
-          className="dsh-sa-editor__send-wrap"
-          onMouseEnter={() => { setTipOpen(true) }}
-          onMouseLeave={() => { setTipOpen(false) }}
-          onFocus={() => { setTipOpen(true) }}
-          onBlur={() => { setTipOpen(false) }}
-        >
-          <button
-            ref={sendRef}
-            type="button"
-            className="dsh-sa-send"
-            aria-label={isNew ? t('addAnnotation') : t('saveAnnotation')}
-            aria-describedby={tipOpen ? tipId : undefined}
-            disabled={busy}
-            onClick={commitAndFocusComposer}
+        {isSavedEdit ? (
+          <div className="dsh-sa-editor__bar">
+            <button
+              type="button"
+              className="dsh-sa-icon-btn dsh-sa-icon-btn--danger"
+              aria-label={t('deleteAnnotation')}
+              title={t('deleteAnnotation')}
+              disabled={busy}
+              onClick={() => { actions.remove(sessionId, annotation.id) }}
+            >
+              <TrashGlyph />
+            </button>
+            <span className="dsh-sa-spacer" />
+            <button
+              type="button"
+              className="dsh-sa-btn dsh-sa-btn--quiet"
+              disabled={busy}
+              onClick={() => { actions.cancel(sessionId) }}
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="button"
+              className="dsh-sa-btn dsh-sa-btn--primary"
+              disabled={busy}
+              onClick={commitAndFocusComposer}
+            >
+              {t('save')}
+            </button>
+          </div>
+        ) : (
+          <div
+            className="dsh-sa-editor__send-wrap"
+            onMouseEnter={() => { setTipOpen(true) }}
+            onMouseLeave={() => { setTipOpen(false) }}
+            onFocus={() => { setTipOpen(true) }}
+            onBlur={() => { setTipOpen(false) }}
           >
-            <ArrowGlyph />
-          </button>
-        </div>
+            <button
+              ref={sendRef}
+              type="button"
+              className="dsh-sa-send"
+              aria-label={t('addAnnotation')}
+              aria-describedby={tipOpen ? tipId : undefined}
+              disabled={busy}
+              onClick={commitAndFocusComposer}
+            >
+              <ArrowGlyph />
+            </button>
+          </div>
+        )}
       </section>
       {tipOpen && createPortal(
         <div
