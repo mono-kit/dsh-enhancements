@@ -12,7 +12,7 @@ All notable changes to `@monozx/dsh-selection-annotations` are documented in thi
 - Preserve uncommitted editor text across keyboard card switches and Session changes: switching commits the previous draft and promotes a provisional annotation instead of deleting it or orphaning extra `new` entries. Cancel/Esc still discards only the draft.
 - Keep saved cards editable when their live Range is gone by anchoring the editor above that Session's visible composer; also stop stale reveal scroll callbacks, reposition the shortcut popup on scroll/resize, and avoid splitting emoji surrogate pairs in excerpts.
 
-## 0.1.0
+### Initial 0.1.0 notes
 
 - Initial release: a 20px neutral `+` directly left of the first selected character in a settled assistant reply, a blue numbered badge at the selection end with a compact floating comment pill above the selection, and DSH's native Quote text / Side conversation actions untouched.
 - Floating comment pill: 294px wide, about 36px tall single-line, one circular arrow button; `Enter`/arrow click commits to a saved card, `Cmd/Ctrl+Enter` quick-sends all saved annotations through the Session conversation scope without touching the composer draft; hovering/focusing the first-time arrow shows Add + Send shortcut help only then.
