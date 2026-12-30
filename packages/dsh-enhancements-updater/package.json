@@ -1,6 +1,6 @@
 {
   "name": "@monozx/dsh-enhancements-updater",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "description": "A minimal runtime-compatible install and update hub for this repository's whitelisted DSH enhancement bundles.",
   "license": "MIT",

@@ -6,6 +6,21 @@ Entries are generated from Conventional Commits by `pnpm release dsh-enhancement
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/mono-kit/dsh-enhancements/compare/dsh-enhancements-updater@0.1.1...dsh-enhancements-updater@0.2.0) - 2026-12-30
+
+### Breaking Changes
+
+- **dsh:** Target DSH 0.4.0-rc.1 ([27f9a7a](https://github.com/mono-kit/dsh-enhancements/commit/27f9a7a9cf8be793f0d82c7cb831d7391269dd2c))
+
+### Compatibility
+
+- Validate the uiConversation text-rule service ([fd5b49b](https://github.com/mono-kit/dsh-enhancements/commit/fd5b49bf2415e690ae9e6a5e87a85433dc453361))
+
+### Added
+
+- **worktree-manager:** Add cross-session manager ([1e2944a](https://github.com/mono-kit/dsh-enhancements/commit/1e2944a07b9deb35711d1b7644c0de33d03ca2e3))
+- **dsh:** Target DSH 0.4.0-rc.1 ([27f9a7a](https://github.com/mono-kit/dsh-enhancements/commit/27f9a7a9cf8be793f0d82c7cb831d7391269dd2c))
+
 ## [0.1.1](https://github.com/mono-kit/dsh-enhancements/compare/dsh-enhancements-updater@0.1.0...dsh-enhancements-updater@0.1.1) - 2026-12-27
 
 ### Fixed
