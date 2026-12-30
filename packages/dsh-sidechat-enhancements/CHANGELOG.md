@@ -6,6 +6,16 @@ Entries are generated from Conventional Commits by `pnpm release dsh-sidechat-en
 
 ## [Unreleased]
 
+## [0.4.2](https://github.com/mono-kit/dsh-enhancements/compare/dsh-sidechat-enhancements@0.4.1...dsh-sidechat-enhancements@0.4.2) - 2026-12-30
+
+### Compatibility
+
+- Validate the uiConversation text-rule service ([fd5b49b](https://github.com/mono-kit/dsh-enhancements/commit/fd5b49bf2415e690ae9e6a5e87a85433dc453361))
+
+### Added
+
+- **worktree-manager:** Add cross-session manager ([1e2944a](https://github.com/mono-kit/dsh-enhancements/commit/1e2944a07b9deb35711d1b7644c0de33d03ca2e3))
+
 ## [0.4.1](https://github.com/mono-kit/dsh-enhancements/compare/dsh-sidechat-enhancements@0.4.0...dsh-sidechat-enhancements@0.4.1) - 2026-12-28
 
 ### Fixed
