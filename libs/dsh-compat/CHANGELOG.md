@@ -6,6 +6,17 @@ Entries are generated from Conventional Commits by `pnpm release dsh-compat`. Ol
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/mono-kit/dsh-enhancements/compare/dsh-compat@0.2.0...dsh-compat@0.3.0) - 2026-12-30
+
+### Compatibility
+
+- Validate the uiConversation text-rule service ([fd5b49b](https://github.com/mono-kit/dsh-enhancements/commit/fd5b49bf2415e690ae9e6a5e87a85433dc453361))
+- Recognize colon-spelled capability paths ([0f84a08](https://github.com/mono-kit/dsh-enhancements/commit/0f84a08e1b97d1bc86ed39429299226ce9e7aea6))
+
+### Added
+
+- **worktree-manager:** Add cross-session manager ([1e2944a](https://github.com/mono-kit/dsh-enhancements/commit/1e2944a07b9deb35711d1b7644c0de33d03ca2e3))
+
 ## [0.2.0](https://github.com/mono-kit/dsh-enhancements/compare/dsh-compat@0.1.1-alpha.0...dsh-compat@0.2.0) - 2026-12-26
 
 ### Added
