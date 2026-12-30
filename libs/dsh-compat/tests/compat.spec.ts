@@ -113,6 +113,17 @@ describe('wrapDshContext', () => {
     expect(wrapped.get('uiWorkspace')).toBeUndefined()
   })
 
+  it('validates the uiConversation user-text rule service used for sent annotation rendering', () => {
+    const userText = { register: vi.fn() }
+    const uiConversation = { userText }
+    const services: Record<string, unknown> = { uiConversation }
+    const wrapped = wrapDshContext({ get: (name: string) => services[name] })
+    expect(wrapped.get('uiConversation')).toBe(uiConversation)
+
+    delete (userText as { register?: unknown }).register
+    expect(wrapped.get('uiConversation')).toBeUndefined()
+  })
+
   it('checks the sidechat Remote namespace existence and method shape with both spellings', () => {
     const sidechat = { archiveUnused: vi.fn(), fork: vi.fn() }
     for (const name of ['remote.sidechat', 'remote:sidechat']) {

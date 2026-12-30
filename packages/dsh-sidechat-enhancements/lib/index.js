@@ -76,6 +76,10 @@ function sidebarRightCheck(value) {
 	if (value === null || typeof value !== "object" && typeof value !== "function") return "service is missing";
 	return methodsCheck("sidebarRight.openTabs", value.openTabs, ["getSnapshot", "subscribe"])();
 }
+function uiConversationCheck(value) {
+	if (value === null || typeof value !== "object" && typeof value !== "function") return "service is missing";
+	return methodsCheck("uiConversation.userText", value.userText, ["register"])();
+}
 function resolveCapability(ctx, path) {
 	const parts = path.split(".");
 	if (parts.some((part) => part.length === 0)) return {
@@ -150,6 +154,7 @@ const checks = /* @__PURE__ */ new Map([
 	["locale", (value) => methodsCheck("locale", value, ["register", "bind"])()],
 	["layout", (value) => methodsCheck("layout", value, ["selectPanel", "beginNavigation"])()],
 	["uiWorkspace", (value) => methodsCheck("uiWorkspace", value, ["openSession"])()],
+	["uiConversation", uiConversationCheck],
 	["shortcuts", (value) => methodsCheck("shortcuts", value, ["edit", "describeBinding"])()],
 	["sidebarRightTabs", (value) => methodsCheck("sidebarRightTabs", value, ["register"])()],
 	["remote", (value) => methodsCheck("remote", value, ["$on"])()],

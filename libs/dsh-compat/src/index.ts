@@ -54,6 +54,11 @@ function sidebarRightCheck(value: unknown): boolean | string {
   return methodsCheck('sidebarRight.openTabs', (value as Record<string, unknown>).openTabs, ['getSnapshot', 'subscribe'])()
 }
 
+function uiConversationCheck(value: unknown): boolean | string {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return 'service is missing'
+  return methodsCheck('uiConversation.userText', (value as Record<string, unknown>).userText, ['register'])()
+}
+
 type CapabilityGroups = Readonly<Record<string, readonly string[]>>
 
 /** Feature-specific sub-shapes checked in addition to the service-level surfaces. */
@@ -155,6 +160,7 @@ const checks = new Map<string, SurfaceCheck>([
   ['locale', value => methodsCheck('locale', value, ['register', 'bind'])()],
   ['layout', value => methodsCheck('layout', value, ['selectPanel', 'beginNavigation'])()],
   ['uiWorkspace', value => methodsCheck('uiWorkspace', value, ['openSession'])()],
+  ['uiConversation', uiConversationCheck],
   ['shortcuts', value => methodsCheck('shortcuts', value, ['edit', 'describeBinding'])()],
   ['sidebarRightTabs', value => methodsCheck('sidebarRightTabs', value, ['register'])()],
   ['remote', value => methodsCheck('remote', value, ['$on'])()],
