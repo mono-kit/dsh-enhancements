@@ -60,6 +60,12 @@ All notable changes to `@monozx/dsh-worktree-manager` are documented in this fil
   risk, native `flock` occupancy leases, local status/notes, guarded removal,
   four agent tools, a Worktrees panel and a Session environment summary row.
 
+## [0.1.1](https://github.com/mono-kit/dsh-enhancements/compare/dsh-worktree-manager@0.1.0...dsh-worktree-manager@0.1.1) - 2026-12-30
+
+### Compatibility
+
+- Validate the uiConversation text-rule service ([fd5b49b](https://github.com/mono-kit/dsh-enhancements/commit/fd5b49bf2415e690ae9e6a5e87a85433dc453361))
+
 ## [0.1.0](https://github.com/mono-kit/dsh-enhancements/releases/tag/dsh-worktree-manager@0.1.0) - 2026-12-28
 
 ### Added

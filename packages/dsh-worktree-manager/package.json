@@ -1,6 +1,6 @@
 {
   "name": "@monozx/dsh-worktree-manager",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "A safe worktree manager for DSH: inventory, status and notes, live occupancy leases, guarded removal, a Worktrees panel and agent tools.",
   "license": "MIT",
